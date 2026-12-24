@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/in/visheshraghuvanshi/Voffice">
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-table-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-shape-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-textbox-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-chart-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-comment-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-merge-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-borders-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-fill-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-freeze-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-filter-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-marker-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-pen-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-sign-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-notes-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-break-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-spacing-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-page-setup-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-erase-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-form-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-group-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-order-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-layout-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-transition-symbolic.svg</file>
+  </gresource>
+</gresources>

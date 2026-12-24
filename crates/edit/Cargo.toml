@@ -1,0 +1,19 @@
+[package]
+name = "voffice-edit"
+description = "The editing steps of Voffice for Linux, with undo, without a user interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+documents-core = { workspace = true }
+
+voffice-draw = { workspace = true }
+unicode-segmentation = "1"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+voffice-files = { workspace = true }

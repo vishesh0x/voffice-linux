@@ -8,14 +8,14 @@ use documents_core::slides::{layout, theme};
 use documents_core::{legacy, office_logic, office_more};
 
 pub struct DeckFile {
-    editor: Box<dyn DeckEditor>,
+    editor: Box<dyn DeckEditor + Send>,
     /// "pptx" or "odp": the package that the editor holds.
     package: &'static str,
 }
 
 impl DeckFile {
     fn from_package(bytes: &[u8], package: &'static str) -> Result<DeckFile, Problem> {
-        let editor: Box<dyn DeckEditor> = match package {
+        let editor: Box<dyn DeckEditor + Send> = match package {
             "odp" => Box::new(OdpDoc::from_bytes(bytes).map_err(Problem::core)?),
             _ => Box::new(PptxDoc::from_bytes(bytes).map_err(Problem::core)?),
         };

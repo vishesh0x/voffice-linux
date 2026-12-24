@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/files", "crates/draw", "crates/app"]
+members = ["crates/files", "crates/draw", "crates/edit", "crates/app"]
 # voffice-core is a git submodule with its own workspace.
 exclude = ["core"]
 resolver = "2"
@@ -14,6 +14,7 @@ rust-version = "1.92"
 documents-core = { path = "core/rust/core" }
 voffice-files = { path = "crates/files" }
 voffice-draw = { path = "crates/draw" }
+voffice-edit = { path = "crates/edit" }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
 cairo = { package = "cairo-rs", version = "0.22", features = ["pdf", "v1_16"] }

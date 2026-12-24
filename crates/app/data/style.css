@@ -1,0 +1,62 @@
+/* Paper Mono: headings and numbers. Atkinson: names of files and longer words. The system font: every control. */
+.mono, .folio, .heading1, .heading2, .label-caps, .data { font-family: "Paper Mono", monospace; }
+.folio { font-size: 0.86em; }
+.heading1 { font-size: 1.75em; font-weight: 600; letter-spacing: -0.6px; color: @v_ink; }
+.heading2 { font-size: 1.1em; font-weight: 600; color: @v_ink; }
+.label-caps { font-size: 0.75em; font-weight: 600; letter-spacing: 0.6px; color: @v_ink2; }
+.data { font-size: 0.86em; color: @v_ink2; }
+.name { font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 500; }
+.words { font-family: "Atkinson Hyperlegible Next", sans-serif; color: @v_ink2; }
+
+.sticker {
+  font-family: "Paper Mono", monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.8px;
+  padding: 2px 6px; border-radius: 4px; min-height: 0;
+}
+
+.paper { background: @v_paper; color: @v_ink; }
+.desk { background: @v_desk; }
+canvas { background: @v_desk; }
+canvas:focus-visible { outline: none; }
+
+.thumb { background: #FFFFFF; border: 1px solid @v_rule; border-radius: 2px; }
+.file-row { border-radius: 6px; padding: 6px 10px; }
+.file-list { background: transparent; }
+.file-list > row { border-radius: 6px; margin: 1px 0; padding: 0; }
+
+.sheet-card {
+  background: @v_card; color: @v_ink; border: 1px solid @v_rule; border-radius: 6px; padding: 10px; box-shadow: none;
+  transition: transform 180ms cubic-bezier(.2, 1.3, .4, 1), box-shadow 180ms;
+}
+.sheet-card:hover { transform: translateY(-3px) rotate(-0.8deg); box-shadow: 0 3px 8px alpha(black, .14); }
+.sheet-card.even:hover { transform: translateY(-3px) rotate(0.8deg); }
+.sheet-card:active { transform: translateY(1px); box-shadow: none; }
+
+.stamp {
+  font-family: "Paper Mono", monospace; font-size: 0.8em; font-weight: 800; letter-spacing: 1.2px; color: @v_red_text;
+  border: 1.5px solid @v_red; border-radius: 3px; padding: 1px 7px; transform: rotate(-4deg);
+  animation: stamp-lands 160ms cubic-bezier(.2, 1.5, .5, 1);
+}
+@keyframes stamp-lands {
+  from { transform: rotate(-4deg) scale(1.35); opacity: 0; }
+  to { transform: rotate(-4deg) scale(1); opacity: 1; }
+}
+
+.folio-bar { padding: 2px 8px; min-height: 30px; border-top: 1px solid alpha(@v_rule, .7); }
+.folio-bar button { min-height: 24px; min-width: 24px; padding: 0 6px; }
+.format-bar { padding: 4px 8px; }
+.format-bar button, .format-bar menubutton > button, .format-bar dropdown > button, .format-bar entry, .format-bar spinbutton { min-height: 30px; }
+.format-bar separator { margin: 6px 4px; }
+
+.drop-here { outline: 2px dashed @v_red; outline-offset: -8px; }
+
+.sheet-tab { border-radius: 0; padding: 3px 12px; }
+.sheet-tab.current { font-weight: 700; box-shadow: inset 0 -2px @v_red; }
+.formula-bar { padding: 4px 8px; border-bottom: 1px solid alpha(@v_rule, .7); }
+.cell-name { font-family: "Paper Mono", monospace; }
+.cell-entry { border-radius: 0; padding: 0 3px; min-height: 0; background: #FFFFFF; color: #000000; caret-color: #000000; outline: 2px solid @v_red; }
+
+.swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 4px; border: 1px solid alpha(@v_ink, .25); }
+.page-thumb { padding: 6px; border-radius: 6px; }
+.comment-card { background: @v_card; border: 1px solid @v_rule; border-radius: 6px; padding: 10px; }
+.slide-notes { background: @v_card; }
+.show { background: black; }

@@ -736,6 +736,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glib-build-tools"
+version = "0.22.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f9871f38b67853c358b8190f77b9f878eb27d933a950f1045b244c4559a9f5f0"
+
+[[package]]
 name = "glib-macros"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2079,6 +2085,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
+
+[[package]]
 name = "vello_common"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2121,11 +2133,13 @@ name = "voffice"
 version = "0.1.0"
 dependencies = [
  "documents-core",
+ "glib-build-tools",
  "gtk4",
  "hayro",
  "image",
  "libadwaita",
  "voffice-draw",
+ "voffice-edit",
  "voffice-files",
 ]
 
@@ -2138,6 +2152,16 @@ dependencies = [
  "image",
  "pango",
  "pangocairo",
+ "voffice-files",
+]
+
+[[package]]
+name = "voffice-edit"
+version = "0.1.0"
+dependencies = [
+ "documents-core",
+ "unicode-segmentation",
+ "voffice-draw",
  "voffice-files",
 ]
 
