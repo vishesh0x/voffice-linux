@@ -1,0 +1,176 @@
+//! What a document window needs from the view of each kind of file.
+
+use crate::strip::Zoom;
+use gtk::prelude::*;
+use gtk::{gio, glib};
+use std::cell::RefCell;
+use std::rc::Rc;
+use voffice_draw::export::Pages;
+use voffice_files::Content;
+
+type Say = Box<dyn Fn(&str)>;
+
+/// The way from an editor back to its window.
+#[derive(Default)]
+pub struct Host {
+    window: glib::WeakRef<adw::ApplicationWindow>,
+    changed: RefCell<Option<Box<dyn Fn()>>>,
+    folio: RefCell<Option<Box<dyn Fn()>>>,
+    say: RefCell<Option<Say>>,
+    stamp: RefCell<Option<Say>>,
+}
+
+impl Host {
+    pub fn window(&self) -> Option<adw::ApplicationWindow> {
+        self.window.upgrade()
+    }
+
+    /// The document changed.
+    pub fn changed(&self) {
+        if let Some(f) = &*self.changed.borrow() {
+            f();
+        }
+        self.folio();
+    }
+
+    /// The page, the selection or the zoom changed.
+    pub fn folio(&self) {
+        if let Some(f) = &*self.folio.borrow() {
+            f();
+        }
+    }
+
+    /// A short message in the bar at the bottom.
+    pub fn say(&self, t: &str) {
+        if let Some(f) = &*self.say.borrow() {
+            f(t);
+        }
+    }
+
+    /// The rubber stamp: only for a first save, an export, and a PDF tool that is done.
+    pub fn stamp(&self, t: &str) {
+        if let Some(f) = &*self.stamp.borrow() {
+            f(t);
+        }
+    }
+
+    pub fn connect(&self, w: &adw::ApplicationWindow, changed: impl Fn() + 'static, folio: impl Fn() + 'static, say: impl Fn(&str) + 'static, stamp: impl Fn(&str) + 'static) {
+        self.window.set(Some(w));
+        self.changed.replace(Some(Box::new(changed)));
+        self.folio.replace(Some(Box::new(folio)));
+        self.say.replace(Some(Box::new(say)));
+        self.stamp.replace(Some(Box::new(stamp)));
+    }
+}
+
+/// What the bar at the bottom shows.
+#[derive(Default, Clone, PartialEq)]
+pub struct Folio {
+    /// "Page 2 of 14", or the sheet's selection.
+    pub place: String,
+    /// Words, or the sum of the selected cells.
+    pub count: String,
+    /// The zoom in percent.
+    pub zoom: f64,
+}
+
+/// How the find bar looks for text.
+#[derive(Default, Clone, PartialEq)]
+pub struct Query {
+    pub text: String,
+    pub case: bool,
+    pub whole: bool,
+}
+
+pub trait Editor {
+    /// The part that shows the document.
+    fn view(&self) -> gtk::Widget;
+    /// The row of tools over the document.
+    fn tools(&self) -> Option<gtk::Widget>;
+    /// The list at the side: headings, slides or pages.
+    fn side(&self) -> Option<gtk::Widget>;
+    /// The window opens with the list at the side.
+    fn side_first(&self) -> bool {
+        false
+    }
+    /// The commands, with the prefix "ed".
+    fn actions(&self) -> gio::SimpleActionGroup;
+    /// Takes over what is still being typed (a cell, a slide's text).
+    fn commit(&self) {}
+    /// Lends the content for a save.
+    fn with_content(&self, f: &mut dyn FnMut(&mut Content));
+    /// A number for the state of the document: the same number is the same document.
+    fn revision(&self) -> u64;
+    fn undo(&self);
+    fn redo(&self);
+    /// (undo, redo)
+    fn can(&self) -> (bool, bool);
+    fn zoom(&self, z: Zoom);
+    fn folio(&self) -> Folio;
+    /// Goes to a page, a slide or a cell that the user typed.
+    fn go(&self, _place: &str) {}
+    /// Marks every match and selects one. Returns (which one from 1, how many).
+    fn find(&self, _q: &Query, _step: i32) -> (usize, usize) {
+        (0, 0)
+    }
+    fn can_replace(&self) -> bool {
+        false
+    }
+    fn replace(&self, _q: &Query, _with: &str) {}
+    fn replace_all(&self, _q: &Query, _with: &str) -> usize {
+        0
+    }
+    /// The pages for the printer or a PDF file.
+    fn pages(&self) -> Result<Box<dyn Pages>, String>;
+    /// A PDF file that is made another way than from `pages`.
+    fn own_pdf(&self) -> Option<Vec<u8>> {
+        None
+    }
+    fn focus(&self);
+    /// The light and dark setting changed.
+    fn restyle(&self) {}
+    /// Warnings that stay over the document: (text, button, action).
+    fn notes(&self) -> Vec<(String, Option<(String, String)>)> {
+        Vec::new()
+    }
+}
+
+/// Draws a file's first page, small, for the lists of files. Runs on another thread.
+pub fn first_page(content: Content, width: f64) -> Option<(Vec<u8>, i32, i32, i32)> {
+    use gtk::cairo;
+    let mut pages: Box<dyn Pages> = match content {
+        Content::Word(d) => Box::new(voffice_draw::export::DocPages::new(&d)),
+        Content::Sheet(w) => {
+            let i = w.current;
+            Box::new(voffice_draw::export::SheetPages::new(w.book, &[i]))
+        }
+        Content::Slides(mut d) => Box::new(voffice_draw::export::DeckPages::new(d.deck(), true)),
+        Content::Pdf(b) => return crate::pdf::render::thumb(b, width),
+        Content::Picture(b) => {
+            let img = image::DynamicImage::ImageRgba8(voffice_draw::pics::decode(&b)?).thumbnail(width as u32, width as u32 * 2).to_rgba8();
+            let mut s = voffice_draw::pics::surface(&img)?;
+            s.flush();
+            let (w, h, stride) = (s.width(), s.height(), s.stride());
+            let data = s.data().ok()?.to_vec();
+            return Some((data, w, h, stride));
+        }
+    };
+    let (w, h) = pages.size(0);
+    let k = width / w;
+    let mut s = cairo::ImageSurface::create(cairo::Format::ARgb32, width as i32, (h * k).min(width * 2.0) as i32).ok()?;
+    {
+        let cr = cairo::Context::new(&s).ok()?;
+        cr.scale(k, k);
+        pages.draw(&cr, 0);
+    }
+    s.flush();
+    let (w, h, stride) = (s.width(), s.height(), s.stride());
+    let data = s.data().ok()?.to_vec();
+    Some((data, w, h, stride))
+}
+
+pub fn texture((data, w, h, stride): (Vec<u8>, i32, i32, i32)) -> gtk::gdk::Texture {
+    gtk::gdk::MemoryTexture::new(w, h, gtk::gdk::MemoryFormat::B8g8r8a8Premultiplied, &glib::Bytes::from_owned(data), stride as usize).upcast()
+}
+
+pub type Ed = Rc<dyn Editor>;

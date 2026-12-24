@@ -19,6 +19,8 @@ gtk = { workspace = true }
 adw = { workspace = true }
 hayro = { workspace = true }
 image = { workspace = true }
+pangocairo = { workspace = true }
+async-channel = "2"
 
 [build-dependencies]
 glib-build-tools = "0.22"

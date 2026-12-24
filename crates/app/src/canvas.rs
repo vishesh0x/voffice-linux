@@ -168,7 +168,7 @@ mod imp {
             s.push('\0');
             Some(glib::Bytes::from_owned(s.into_bytes()))
         }
-        fn contents_at(&self, offset: u32, granularity: gtk::AccessibleTextGranularity) -> Option<(glib::Bytes, u32, u32)> {
+        fn contents_at(&self, offset: u32, granularity: gtk::AccessibleTextGranularity) -> Option<(u32, u32, glib::Bytes)> {
             use gtk::AccessibleTextGranularity as G;
             let r = self.reader.borrow().clone()?;
             let chars: Vec<char> = r.text().chars().collect();
@@ -188,17 +188,11 @@ mod imp {
             };
             let mut s: String = chars[a..b].iter().collect();
             s.push('\0');
-            Some((glib::Bytes::from_owned(s.into_bytes()), a as u32, b as u32))
+            Some((a as u32, b as u32, glib::Bytes::from_owned(s.into_bytes())))
         }
         fn selection(&self) -> Vec<gtk::AccessibleTextRange> {
             let s = self.reader.borrow().as_ref().and_then(|r| r.selection());
             s.map(|(a, b)| vec![gtk::AccessibleTextRange::new(a as usize, (b - a) as usize)]).unwrap_or_default()
-        }
-        fn extents(&self, _: u32, _: u32) -> Option<gtk::graphene::Rect> {
-            None
-        }
-        fn offset(&self, _: &gtk::graphene::Point) -> Option<u32> {
-            None
         }
     }
 }

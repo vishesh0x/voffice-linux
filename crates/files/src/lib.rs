@@ -211,6 +211,8 @@ pub fn open_bytes(name: &str, bytes: Vec<u8>, password: Option<&str>) -> Result<
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prepared {
     pub bytes: Vec<u8>,
+    /// The file without its password, when `bytes` has one.
+    pub plain: Option<Vec<u8>>,
     pub losses: Vec<save_loss::Loss>,
 }
 
@@ -225,7 +227,10 @@ pub fn prepare(content: &mut Content, origin: &Origin, name: &str) -> Result<Pre
         Content::Sheet(w) => w.write(name)?,
         Content::Slides(d) => d.write(name)?,
         Content::Pdf(b) => match &origin.password {
-            Some(p) => documents_core::pdf::protect(b, p).map_err(Problem::core)?,
+            Some(p) => {
+                let bytes = documents_core::pdf::protect(b, p).map_err(Problem::core)?;
+                return Ok(Prepared { bytes, plain: Some(b.clone()), losses: Vec::new() });
+            }
             None => b.clone(),
         },
         Content::Picture(b) => b.clone(),
@@ -234,15 +239,16 @@ pub fn prepare(content: &mut Content, origin: &Origin, name: &str) -> Result<Pre
         // A writer that fails gives no bytes. An empty file must never go over a good one.
         return Err(Problem::new("Voffice could not make the file. Your changes are still open and nothing was written."));
     }
-    let mut out = Prepared { bytes: saved, losses: Vec::new() };
+    let mut out = Prepared { bytes: saved, plain: None, losses: Vec::new() };
     let kind = save_loss::PkgKind::from_name(name);
     let same = kind.is_some() && kind == save_loss::PkgKind::from_name(&origin.format);
     if let (true, Some(kind), false) = (same, kind, origin.original.is_empty()) {
         let r = save_loss::report(kind, &origin.original, out.bytes);
-        out = Prepared { bytes: r.bytes, losses: r.losses };
+        out = Prepared { bytes: r.bytes, plain: None, losses: r.losses };
     }
     if let (Some(p), true) = (&origin.password, matches!(ext.as_str(), "docx" | "xlsx" | "pptx")) {
-        out.bytes = office_crypto::encrypt(&out.bytes, p).map_err(Problem::core)?;
+        let locked = office_crypto::encrypt(&out.bytes, p).map_err(Problem::core)?;
+        out.plain = Some(std::mem::replace(&mut out.bytes, locked));
     }
     Ok(out)
 }

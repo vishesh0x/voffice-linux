@@ -1,0 +1,135 @@
+//! PDF pages as pictures, made by hayro on a thread of their own.
+
+use gtk::{gdk, glib};
+use hayro::hayro_interpret::InterpreterSettings;
+use hayro::hayro_syntax::Pdf;
+use hayro::kurbo::Affine;
+use hayro::vello_cpu::color::palette::css::WHITE;
+use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
+use hayro::{render_into, RenderCache, RenderSettings};
+use hayro::hayro_interpret::util::TransformExt;
+use std::sync::mpsc;
+use std::sync::Arc;
+
+/// A part of a page: the page, screen pixels for each point, and the box in pixels.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Part {
+    pub page: usize,
+    /// Pixels for each point, times 1024.
+    pub scale: u32,
+    pub x: i32,
+    pub y: i32,
+    pub w: u16,
+    pub h: u16,
+}
+
+fn draw<'a>(pdf: &'a Pdf, cache: &RenderCache<'a>, set: &InterpreterSettings, p: Part) -> Option<Pixmap> {
+    let pages = pdf.pages();
+    let page = pages.get(p.page)?;
+    let mut ctx = RenderContext::new(p.w, p.h);
+    let k = f64::from(p.scale) / 1024.0;
+    let t = Affine::translate((-f64::from(p.x), -f64::from(p.y))) * Affine::scale(k) * page.initial_transform(true).to_kurbo();
+    render_into(page, cache, set, &RenderSettings::default(), &mut ctx, t);
+    ctx.flush();
+    let mut out = Pixmap::new(p.w, p.h);
+    ctx.render_with(&mut out, &mut Resources::default(), RasterizerSettings { target_init: TargetInit::Clear(WHITE), ..Default::default() });
+    Some(out)
+}
+
+/// The sizes of the pages in points, as they are shown (turned pages are turned).
+pub fn sizes(bytes: &Arc<Vec<u8>>) -> Vec<(f64, f64)> {
+    let Ok(pdf) = Pdf::new(bytes.clone()) else { return Vec::new() };
+    pdf.pages().iter().map(|p| p.render_dimensions()).map(|(w, h)| (f64::from(w).clamp(1.0, 14_400.0), f64::from(h).clamp(1.0, 14_400.0))).collect()
+}
+
+/// The first page, small, for the lists of files, as Cairo pixels.
+pub fn thumb(bytes: Vec<u8>, width: f64) -> Option<(Vec<u8>, i32, i32, i32)> {
+    let pdf = Pdf::new(Arc::new(bytes)).ok()?;
+    let (w, h) = pdf.pages().first()?.render_dimensions();
+    let k = width / f64::from(w);
+    let part = Part { page: 0, scale: (k * 1024.0) as u32, x: 0, y: 0, w: width as u16, h: (f64::from(h) * k).clamp(1.0, width * 2.0) as u16 };
+    let m = draw(&pdf, &RenderCache::new(), &InterpreterSettings::default(), part)?;
+    let mut d = m.data_as_u8_slice().to_vec();
+    d.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
+    Some((d, i32::from(part.w), i32::from(part.h), i32::from(part.w) * 4))
+}
+
+pub enum Ask {
+    /// Draw this part of the file with this number.
+    Part(u64, Part),
+    File(u64, Arc<Vec<u8>>),
+}
+
+/// The drawing thread of one window. It ends when the window drops this.
+pub struct Worker {
+    send: mpsc::Sender<Ask>,
+}
+
+impl Worker {
+    /// `done(file, part, picture)` runs on the main thread.
+    pub fn new(done: impl Fn(u64, Part, gdk::Texture) + 'static) -> Worker {
+        let (send, get) = mpsc::channel::<Ask>();
+        let (out, back) = async_channel::unbounded::<(u64, Part, gdk::Texture)>();
+        std::thread::spawn(move || work(&get, &out));
+        glib::spawn_future_local(async move {
+            while let Ok((f, p, t)) = back.recv().await {
+                done(f, p, t);
+            }
+        });
+        Worker { send }
+    }
+
+    pub fn ask(&self, a: Ask) {
+        let _ = self.send.send(a);
+    }
+}
+
+fn work(get: &mpsc::Receiver<Ask>, out: &async_channel::Sender<(u64, Part, gdk::Texture)>) {
+    let set = InterpreterSettings::default();
+    let mut next: Option<(u64, Arc<Vec<u8>>)> = None;
+    loop {
+        let (id, bytes) = match next.take() {
+            Some(f) => f,
+            None => match get.recv() {
+                Ok(Ask::File(id, b)) => (id, b),
+                Ok(Ask::Part(..)) => continue,
+                Err(_) => return,
+            },
+        };
+        let Ok(pdf) = Pdf::new(bytes) else { continue };
+        let cache = RenderCache::new();
+        while next.is_none() {
+            // The newest request first: it is what the user looks at now.
+            let Ok(first) = get.recv() else { return };
+            let mut asks = vec![first];
+            asks.extend(get.try_iter());
+            while let Some(a) = asks.pop() {
+                match a {
+                    Ask::File(id, b) => {
+                        next = Some((id, b));
+                        break;
+                    }
+                    Ask::Part(f, p) if f == id => {
+                        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| draw(&pdf, &cache, &set, p))).ok().flatten();
+                        let t = match made {
+                            Some(m) => texture(&m, p),
+                            // A page that cannot be drawn shows as an empty page.
+                            None => texture(&Pixmap::new(p.w, p.h), p),
+                        };
+                        if out.send_blocking((id, p, t)).is_err() {
+                            return;
+                        }
+                        asks.extend(get.try_iter());
+                    }
+                    Ask::Part(..) => {}
+                }
+            }
+        }
+    }
+}
+
+fn texture(m: &Pixmap, p: Part) -> gdk::Texture {
+    use gtk::prelude::*;
+    let b = glib::Bytes::from(m.data_as_u8_slice());
+    gdk::MemoryTexture::new(i32::from(p.w), i32::from(p.h), gdk::MemoryFormat::R8g8b8a8Premultiplied, &b, usize::from(p.w) * 4).upcast()
+}
