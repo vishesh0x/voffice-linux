@@ -1,0 +1,23 @@
+[package]
+name = "voffice"
+description = "Voffice for Linux: documents, sheets, slides and PDF files, offline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "voffice"
+path = "src/main.rs"
+
+[dependencies]
+documents-core = { workspace = true }
+voffice-files = { workspace = true }
+voffice-draw = { workspace = true }
+gtk = { workspace = true }
+adw = { workspace = true }
+hayro = { workspace = true }
+image = { workspace = true }
+
+[lints]
+workspace = true

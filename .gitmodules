@@ -1,0 +1,4 @@
+[submodule "core"]
+	path = core
+	url = https://github.com/vishesh0x/voffice-core
+	branch = main

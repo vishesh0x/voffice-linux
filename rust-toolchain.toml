@@ -1,0 +1,5 @@
+# The same pinned version as voffice-core, so that a new Rust release cannot change a build without a commit.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

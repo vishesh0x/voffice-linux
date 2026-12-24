@@ -1,0 +1,17 @@
+[package]
+name = "voffice-files"
+description = "Opens and saves files for Voffice on Linux: format detection, safe saving, save-loss checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+documents-core = { workspace = true }
+sha2 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

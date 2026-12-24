@@ -1,0 +1,40 @@
+[workspace]
+members = ["crates/files", "crates/draw", "crates/app"]
+# voffice-core is a git submodule with its own workspace.
+exclude = ["core"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.92"
+
+[workspace.dependencies]
+documents-core = { path = "core/rust/core" }
+voffice-files = { path = "crates/files" }
+voffice-draw = { path = "crates/draw" }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+cairo = { package = "cairo-rs", version = "0.22", features = ["pdf", "v1_16"] }
+pango = { version = "0.22", features = ["v1_50"] }
+pangocairo = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tiff"] }
+hayro = "0.10"
+
+[profile.dev]
+opt-level = 1
+
+# The readers, the PDF rasterizer and the picture decoders are too slow without optimisation.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"
+
+[workspace.lints.clippy]
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+perf = { level = "warn", priority = -1 }

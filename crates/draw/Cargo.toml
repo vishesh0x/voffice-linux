@@ -1,0 +1,17 @@
+[package]
+name = "voffice-draw"
+description = "Draws Voffice documents, sheets and slides with Cairo and Pango: on the screen, on paper and into PDF files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+documents-core = { workspace = true }
+cairo = { workspace = true }
+pango = { workspace = true }
+pangocairo = { workspace = true }
+image = { workspace = true }
+
+[lints]
+workspace = true
