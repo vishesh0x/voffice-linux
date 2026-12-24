@@ -7,7 +7,7 @@ use gtk::prelude::*;
 use gtk::glib;
 use std::cell::RefCell;
 use std::rc::Rc;
-use voffice_edit::word::Kind;
+use documents_core::edit::word::Kind;
 
 pub struct Panel {
     pub root: gtk::Widget,

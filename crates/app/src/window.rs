@@ -407,7 +407,8 @@ impl DocWin {
         let started = std::time::Instant::now();
         let ext = voffice_files::writable(self.family).first().map_or("", |e| e.0);
         // A password also protects the copy.
-        let origin = Origin { original: Default::default(), ..self.origin.borrow().clone() };
+        let mut origin = self.origin.borrow().clone();
+        origin.original = Default::default();
         let mut made = None;
         self.ed.with_content(&mut |c| made = voffice_files::prepare(c, &origin, &format!("x.{ext}")).ok());
         if let Some(p) = made {
@@ -1083,7 +1084,7 @@ pub fn open_left(app: &adw::Application, copy: &Path, name: &str, place: Option<
                 Err(e) => return library::say(&app, &e.to_string()),
             }
         };
-        let mut origin = Origin { path: None, stamp: None, password: copy_origin.password.clone(), ..copy_origin };
+        let mut origin = Origin { path: None, stamp: None, ..copy_origin };
         if let Some(p) = place {
             let ext = documents_core::office_logic::format_ext(&p.to_string_lossy());
             if voffice_files::writable(content.family()).iter().any(|w| w.0 == ext) {

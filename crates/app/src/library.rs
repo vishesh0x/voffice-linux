@@ -491,7 +491,7 @@ fn file_name(p: &Path) -> String {
 fn thumb(path: &Path, pic: &gtk::Picture) {
     let Ok(m) = std::fs::metadata(path) else { return };
     let when = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
-    let key = voffice_files::disk::short_hash(format!("{}|{when}|{}|2", path.display(), m.len()).as_bytes());
+    let key = voffice_files::short_hash(format!("{}|{when}|{}|2", path.display(), m.len()).as_bytes());
     let cache = glib::user_cache_dir().join("voffice/thumbs").join(format!("{key}.png"));
     if let Some(t) = THUMBS.with(|t| t.borrow().get(&cache).cloned()) {
         pic.set_paintable(Some(&t));

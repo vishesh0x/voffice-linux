@@ -401,6 +401,7 @@ dependencies = [
  "rsa",
  "sha1",
  "sha2",
+ "unicode-segmentation",
  "zip",
 ]
 
@@ -2194,7 +2195,6 @@ dependencies = [
  "libadwaita",
  "pangocairo",
  "voffice-draw",
- "voffice-edit",
  "voffice-files",
 ]
 
@@ -2207,16 +2207,6 @@ dependencies = [
  "image",
  "pango",
  "pangocairo",
- "voffice-files",
-]
-
-[[package]]
-name = "voffice-edit"
-version = "0.1.0"
-dependencies = [
- "documents-core",
- "unicode-segmentation",
- "voffice-draw",
  "voffice-files",
 ]
 

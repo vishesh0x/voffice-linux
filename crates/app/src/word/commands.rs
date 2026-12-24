@@ -6,7 +6,7 @@ use documents_core::doc::{PStyle, Run};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use std::rc::Rc;
-use voffice_edit::word::{Kind, WordEdit};
+use documents_core::edit::word::{Kind, WordEdit};
 
 pub const STYLES: [(PStyle, &str, &str); 13] = [
     (PStyle::Body, "body", "Body text"),
@@ -180,7 +180,7 @@ pub fn add(v: &Rc<WordView>) {
                 e.selected_runs().iter().map(|r| r.text.as_str()).collect()
             } else {
                 let t = e.text_at(&e.head.at);
-                let (a, b) = voffice_edit::text::word_at(&t, e.head.off);
+                let (a, b) = documents_core::edit::text::word_at(&t, e.head.off);
                 t[a..b].into()
             };
             if t == t.to_lowercase() { 2 } else if t == t.to_uppercase() { 3 } else { 1 }

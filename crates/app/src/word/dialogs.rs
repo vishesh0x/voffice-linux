@@ -7,7 +7,7 @@ use adw::prelude::*;
 use documents_core::doc::{PageSetup, Run};
 use gtk::glib;
 use std::rc::Rc;
-use voffice_edit::word::Kind;
+use documents_core::edit::word::Kind;
 
 fn go(f: impl std::future::Future<Output = ()> + 'static) {
     glib::spawn_future_local(f);
@@ -138,7 +138,7 @@ pub fn text_box(v: &Rc<WordView>, i: Option<usize>) {
 }
 
 fn now() -> String {
-    voffice_files::disk::utc_stamp(std::time::SystemTime::now())
+    voffice_files::utc_stamp(std::time::SystemTime::now())
 }
 
 pub fn comment(v: &Rc<WordView>) {

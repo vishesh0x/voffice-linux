@@ -6,4 +6,5 @@ pub mod flow;
 pub mod paint;
 
 pub use block::{Block, BlockKind, Line, ParaLay, TableLay};
-pub use flow::{Addr, DocLayout, Item, Layouter, Page, Place, Pos, View};
+pub use documents_core::edit::{Addr, Pos};
+pub use flow::{DocLayout, Item, Layouter, Page, Place, View};

@@ -1,7 +1,8 @@
 //! Pages for printing and PDF files, for every kind of document.
 
 use crate::ink::Ink;
-use crate::sheet::{self, Grid, Look, Painter};
+use crate::sheet::{self, Look, Painter};
+use documents_core::sheet_grid::{self, Grid, PagePart};
 use crate::slide;
 use crate::word::{paint, DocLayout, Layouter, View};
 use cairo::{Context, PdfSurface};
@@ -73,8 +74,7 @@ impl Pages for DeckPages {
 pub struct SheetPages {
     book: Book,
     grids: Vec<(usize, Grid)>,
-    /// (grid, first row, last row, first column, last column)
-    parts: Vec<(usize, u32, u32, u32, u32)>,
+    parts: Vec<PagePart>,
     painter: Painter,
     size: (f64, f64),
 }
@@ -87,62 +87,14 @@ impl SheetPages {
     /// `sheets`: which sheets, in order.
     pub fn new(book: Book, sheets: &[usize]) -> SheetPages {
         let mut out = SheetPages { grids: Vec::new(), parts: Vec::new(), painter: Painter::default(), size: (595.3, 841.9), book };
-        let usable = |portrait: bool| if portrait { ((595.3 - 2.0 * MARGIN) / K, (841.9 - 2.0 * MARGIN) / K) } else { ((841.9 - 2.0 * MARGIN) / K, (595.3 - 2.0 * MARGIN) / K) };
-        let extent = |s: &documents_core::Sheet, g: &Grid| {
-            let (mut rows, mut cols) = (s.rows().max(1), s.cols().max(1));
-            // Pictures and charts count too.
-            for b in s.pictures.iter().map(|p| sheet::picture_box(g, p)).chain((0..s.charts.len()).map(|k| sheet::chart_box(g, s, k))) {
-                rows = rows.max(g.rows.at(b.1 + b.3) + 1);
-                cols = cols.max(g.cols.at(b.0 + b.2) + 1);
-            }
-            (rows, cols)
-        };
-        let made: Vec<(usize, Grid, u32, u32)> = sheets
-            .iter()
-            .filter_map(|&i| out.book.sheets.get(i).map(|s| (i, s)))
-            .filter(|(_, s)| s.rows() > 0 || !s.charts.is_empty() || !s.pictures.is_empty())
-            .map(|(i, s)| {
-                let g = Grid::of(s);
-                let (r, c) = extent(s, &g);
-                (i, g, r, c)
-            })
-            .collect();
-        // Wide sheets print across the long side.
-        let wide = made.iter().any(|(_, g, _, c)| g.cols.pos(*c) > usable(true).0);
-        if wide {
-            out.size = (841.9, 595.3);
+        let room = |w: f64, h: f64| ((w - 2.0 * MARGIN) / K, (h - 2.0 * MARGIN) / K);
+        let (short, long) = out.size;
+        let paper = sheet_grid::paper(&out.book, sheets, room(short, long), room(long, short), &mut sheet::measure);
+        if paper.landscape {
+            out.size = (long, short);
         }
-        let (w, h) = usable(!wide);
-        for (i, g, rows, cols) in made {
-            let split = |a: &sheet::Axis, n: u32, room: f64| {
-                let mut v = Vec::new();
-                let mut from = 0;
-                while from < n {
-                    let mut to = from;
-                    while to + 1 < n && a.pos(to + 2) - a.pos(from) <= room {
-                        to += 1;
-                    }
-                    v.push((from, to));
-                    from = to + 1;
-                }
-                v
-            };
-            let k = out.grids.len();
-            for (c1, c2) in split(&g.cols, cols, w) {
-                for (r1, r2) in split(&g.rows, rows, h) {
-                    // A page of only hidden rows or columns has nothing on it.
-                    if g.cols.pos(c2 + 1) > g.cols.pos(c1) && g.rows.pos(r2 + 1) > g.rows.pos(r1) {
-                        out.parts.push((k, r1, r2, c1, c2));
-                    }
-                }
-            }
-            out.grids.push((i, g));
-        }
-        if out.parts.is_empty() {
-            let i = sheets.first().copied().unwrap_or(0).min(out.book.sheets.len().saturating_sub(1));
-            out.grids.push((i, Grid::of(&out.book.sheets[i])));
-            out.parts.push((out.grids.len() - 1, 0, 0, 0, 0));
-        }
+        out.parts = paper.parts;
+        out.grids = paper.grids;
         // Printed sheets have no frozen part.
         for s in &mut out.book.sheets {
             s.freeze_rows = 0;
@@ -160,10 +112,10 @@ impl Pages for SheetPages {
         self.size
     }
     fn draw(&mut self, cr: &Context, page: usize) {
-        let Some(&(k, r1, r2, c1, c2)) = self.parts.get(page) else { return };
+        let Some(&PagePart { grid: k, r1, r2, c1, c2 }) = self.parts.get(page) else { return };
         let (i, g) = &self.grids[k];
         let (x, y) = (g.cols.pos(c1), g.rows.pos(r1));
-        let v = sheet::View { x, y, w: g.cols.pos(c2 + 1) - x, h: g.rows.pos(r2 + 1) - y, zoom: 1.0, headers: false };
+        let v = sheet_grid::View { x, y, w: g.cols.pos(c2 + 1) - x, h: g.rows.pos(r2 + 1) - y, zoom: 1.0, headers: false };
         cr.fill_rect(0.0, 0.0, self.size.0, self.size.1, 0xFFFF_FFFF);
         cr.saved(|cr| {
             cr.translate(MARGIN, MARGIN);

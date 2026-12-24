@@ -6,192 +6,10 @@ use crate::fonts::{self, pt, units};
 use crate::ink::{mix, Ink};
 use crate::pics;
 use cairo::Context;
-use documents_core::core_more::cond_meets;
-use documents_core::sheet_analysis as an;
-use documents_core::{col_name, Book, Border, CellFmt, ChartSpec, CondRule, Sheet, Value};
+use documents_core::sheet_grid::{chart_box, font_px, picture_box, CellLook, CondLooks, Grid, View, COLS};
+use documents_core::{col_name, Book, Border, CellFmt, ChartSpec, Sheet, Value};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-
-pub const ROWS: u32 = 1_048_576;
-pub const COLS: u32 = 16_384;
-const COL_W: f64 = 72.0;
-const ROW_H: f64 = 20.0;
-
-/// The sizes of the rows or columns: a default, and the ones that differ.
-#[derive(Clone, Debug)]
-pub struct Axis {
-    pub default: f64,
-    pub count: u32,
-    /// (index, size, how much all special ones before this one add to the default)
-    special: Vec<(u32, f64, f64)>,
-}
-
-impl Axis {
-    pub fn new(default: f64, count: u32, sizes: impl IntoIterator<Item = (u32, f64)>) -> Axis {
-        let map: std::collections::BTreeMap<u32, f64> = sizes.into_iter().filter(|(i, _)| *i < count).collect();
-        let mut add = 0.0;
-        let special = map
-            .into_iter()
-            .map(|(i, s)| {
-                let e = (i, s, add);
-                add += s - default;
-                e
-            })
-            .collect();
-        Axis { default, count, special }
-    }
-
-    pub fn size(&self, i: u32) -> f64 {
-        self.special.binary_search_by_key(&i, |e| e.0).map_or(self.default, |k| self.special[k].1)
-    }
-
-    /// Where row or column `i` starts.
-    pub fn pos(&self, i: u32) -> f64 {
-        let k = self.special.partition_point(|e| e.0 < i);
-        let add = k.checked_sub(1).map_or(0.0, |k| self.special[k].2 + self.special[k].1 - self.default);
-        f64::from(i) * self.default + add
-    }
-
-    /// The row or column at a place (the last one past the end). Hidden ones are never the answer.
-    pub fn at(&self, p: f64) -> u32 {
-        let (mut lo, mut hi) = (0u32, self.count - 1);
-        while lo < hi {
-            let mid = lo + (hi - lo).div_ceil(2);
-            if self.pos(mid) <= p { lo = mid } else { hi = mid - 1 }
-        }
-        lo
-    }
-
-    pub fn total(&self) -> f64 {
-        self.pos(self.count)
-    }
-
-    pub fn hidden(&self, i: u32) -> bool {
-        self.size(i) <= 0.0
-    }
-
-    /// The next one that shows from `i` in a direction, or `i` when there is none.
-    pub fn step(&self, i: u32, forward: bool) -> u32 {
-        let mut k = i;
-        loop {
-            k = match (forward, k) {
-                (true, k) if k + 1 < self.count => k + 1,
-                (false, k) if k > 0 => k - 1,
-                _ => return i,
-            };
-            if !self.hidden(k) {
-                return k;
-            }
-        }
-    }
-}
-
-pub fn col_px(chars: f32) -> f64 {
-    (f64::from(chars.clamp(0.0, 255.0)) * 7.0 + 5.0).round()
-}
-
-pub fn px_col(px: f64) -> f32 {
-    ((px - 5.0) / 7.0).clamp(0.0, 255.0) as f32
-}
-
-#[derive(Clone, Debug)]
-pub struct Grid {
-    pub cols: Axis,
-    pub rows: Axis,
-}
-
-impl Grid {
-    pub fn of(s: &Sheet) -> Grid {
-        let mut cw: HashMap<u32, f64> = s.col_width_entries().into_iter().map(|(c, w)| (c, col_px(w))).collect();
-        s.hidden_cols.iter().for_each(|c| _ = cw.insert(*c, 0.0));
-        let cols = Axis::new(COL_W, COLS, cw);
-        let mut rh: HashMap<u32, f64> = s.row_heights.iter().map(|(r, h)| (*r, f64::from(*h) * 4.0 / 3.0)).collect();
-        // Rows without a height of their own grow with their text, as in Excel.
-        let mut need: HashMap<u32, f64> = HashMap::new();
-        for (r, c, f) in s.fmt_entries() {
-            if rh.contains_key(&r) || (!f.wrap && f.size <= 24) || need.len() > 5000 {
-                continue;
-            }
-            let mut h = f64::from(if f.size > 0 { f.size } else { 22 }) / 2.0 * 4.0 / 3.0 * 1.36;
-            // Excel leaves merged cells out when it fits a row.
-            if f.wrap && !s.merges.iter().any(|m| (m[0]..=m[2]).contains(&r) && (m[1]..=m[3]).contains(&c)) {
-                let t = s.raw(r, c);
-                if t.len() > 3 && t.len() < 20_000 && !t.starts_with('=') {
-                    let l = cell_layout(&t, &f);
-                    l.set_width(units((cols.size(c) - 8.0).max(8.0)));
-                    l.set_wrap(pango::WrapMode::WordChar);
-                    h = h.max(fonts::size(&l).1 + 4.0);
-                }
-            }
-            let e = need.entry(r).or_insert(0.0);
-            *e = e.max(h);
-        }
-        rh.extend(need.into_iter().filter(|(_, h)| *h > ROW_H).map(|(r, h)| (r, h.min(546.0))));
-        s.hidden_rows.iter().for_each(|r| _ = rh.insert(*r, 0.0));
-        if let Some(f) = &s.filter {
-            (f.row + 1..s.rows()).filter(|r| !s.row_visible(*r)).for_each(|r| _ = rh.insert(r, 0.0));
-        }
-        Grid { cols, rows: Axis::new(ROW_H, ROWS, rh) }
-    }
-}
-
-/// The part of a sheet that a widget shows. `x` and `y` are how far the moving part is scrolled, in sheet pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct View {
-    pub x: f64,
-    pub y: f64,
-    pub w: f64,
-    pub h: f64,
-    pub zoom: f64,
-    pub headers: bool,
-}
-
-impl View {
-    pub fn head(&self) -> (f64, f64) {
-        if self.headers { ((46.0 * self.zoom).max(34.0).round(), (22.0 * self.zoom).max(18.0).round()) } else { (0.0, 0.0) }
-    }
-
-    /// Where a sheet x is on the widget, for a column.
-    fn place(a: &Axis, frozen: u32, scroll: f64, zoom: f64, head: f64, p: f64) -> f64 {
-        let edge = a.pos(frozen);
-        head + if p < edge { p } else { p - scroll } * zoom
-    }
-
-    /// The box of a range of cells on the widget. A range over the frozen edge gets its whole box.
-    pub fn rect(&self, g: &Grid, s: &Sheet, r1: u32, c1: u32, r2: u32, c2: u32) -> (f64, f64, f64, f64) {
-        let (hw, hh) = self.head();
-        let px = |c: u32, p: f64| if c < s.freeze_cols { hw + p * self.zoom } else { hw + (p - self.x) * self.zoom };
-        let py = |r: u32, p: f64| if r < s.freeze_rows { hh + p * self.zoom } else { hh + (p - self.y) * self.zoom };
-        let (x0, y0) = (px(c1, g.cols.pos(c1)), py(r1, g.rows.pos(r1)));
-        let (x1, y1) = (px(c2, g.cols.pos(c2 + 1)), py(r2, g.rows.pos(r2 + 1)));
-        (x0, y0, x1 - x0, y1 - y0)
-    }
-
-    /// The cell at a place of the widget.
-    pub fn cell_at(&self, g: &Grid, s: &Sheet, x: f64, y: f64) -> (u32, u32) {
-        let (hw, hh) = self.head();
-        let un = |a: &Axis, frozen: u32, scroll: f64, p: f64| {
-            let p = p.max(0.0) / self.zoom;
-            a.at(if p < a.pos(frozen) { p } else { p + scroll })
-        };
-        (un(&g.rows, s.freeze_rows, self.y, y - hh), un(&g.cols, s.freeze_cols, self.x, x - hw))
-    }
-
-    /// The scroll that brings a cell into view, or the current one.
-    pub fn reveal(&self, g: &Grid, s: &Sheet, r: u32, c: u32) -> (f64, f64) {
-        let (hw, hh) = self.head();
-        let fit = |a: &Axis, frozen: u32, i: u32, scroll: f64, room: f64| {
-            if i < frozen {
-                return scroll;
-            }
-            let edge = a.pos(frozen);
-            let (p0, p1) = (a.pos(i), a.pos(i + 1));
-            let room = room / self.zoom - edge;
-            if p0 - scroll < edge { p0 - edge } else if p1 - scroll > edge + room { (p1 - edge - room).min(p0 - edge) } else { scroll }
-        };
-        (fit(&g.cols, s.freeze_cols, c, self.x, self.w - hw), fit(&g.rows, s.freeze_rows, r, self.y, self.h - hh))
-    }
-}
 
 /// The colours of the parts that are the app's and not the file's.
 #[derive(Clone, Copy, Debug)]
@@ -210,10 +28,6 @@ impl Look {
 const INK: u32 = 0xFF1A_1917;
 const NEGATIVE: u32 = 0xFFC0_0000;
 
-fn font_px(f: &CellFmt) -> f64 {
-    f64::from(if f.size > 0 { f.size } else { 22 }) / 2.0 * 4.0 / 3.0
-}
-
 fn cell_layout(text: &str, f: &CellFmt) -> pango::Layout {
     let l = fonts::layout(text, &fonts::desc(Some("Calibri"), font_px(f), f.bold, f.italic));
     if f.underline {
@@ -224,24 +38,33 @@ fn cell_layout(text: &str, f: &CellFmt) -> pango::Layout {
     l
 }
 
+/// The size of a text in the look of a cell, for the core's arithmetic of sheets.
+pub fn measure(t: &str, f: &CellFmt, wrap: Option<f64>) -> (f64, f64) {
+    let l = cell_layout(t, f);
+    if let Some(w) = wrap {
+        l.set_width(units(w));
+        l.set_wrap(pango::WrapMode::WordChar);
+        return fonts::size(&l);
+    }
+    (pt(l.size().0), pt(l.size().1))
+}
+
+/// The sizes of the rows and columns of a sheet, with rows that grow with their text.
+pub fn grid(s: &Sheet) -> Grid {
+    Grid::of(s, &mut measure)
+}
+
 /// Keeps what is slow to make between two drawings: text layouts, and the numbers behind conditional formats.
 #[derive(Default)]
 pub struct Painter {
     layouts: HashMap<u64, (pango::Layout, bool)>,
-    stats: HashMap<usize, Vec<f64>>,
-}
-
-struct CellLook {
-    fmt: CellFmt,
-    fill: u32,
-    bar: Option<(f64, f64, u32)>,
-    icon: Option<(u8, usize)>,
+    looks: CondLooks,
 }
 
 impl Painter {
     /// Call after a change of cells or formats.
     pub fn changed(&mut self) {
-        self.stats.clear();
+        self.looks.clear();
     }
 
     fn text(&mut self, t: &str, f: &CellFmt, width: Option<f64>) -> pango::Layout {
@@ -259,97 +82,6 @@ impl Painter {
         });
         e.1 = true;
         e.0.clone()
-    }
-
-    fn stats(&mut self, k: usize, rule: &CondRule, book: &Book, i: usize) -> &[f64] {
-        self.stats.entry(k).or_insert_with(|| {
-            let s = &book.sheets[i];
-            let (r2, c2) = (rule.r2.min(s.rows()), rule.c2.min(s.cols()));
-            let mut v = Vec::new();
-            for r in rule.r1..=r2 {
-                for c in rule.c1..=c2 {
-                    if let Value::Number(n) = s.value_in(r, c, &book.sheets) {
-                        if n.is_finite() {
-                            v.push(n);
-                        }
-                    }
-                }
-            }
-            v.sort_by(f64::total_cmp);
-            v
-        })
-    }
-
-    /// The format of a cell with its conditional formats applied.
-    fn look(&mut self, book: &Book, i: usize, r: u32, c: u32, v: &Value, shown: &str) -> CellLook {
-        let s = &book.sheets[i];
-        let fmt = s.fmt_of(r, c);
-        let mut out = CellLook { fill: fmt.fill, fmt, bar: None, icon: None };
-        let num = if let Value::Number(n) = v { Some(*n).filter(|n| n.is_finite()) } else { None };
-        let mut cell_rule = false;
-        for (k, rule) in s.cond.iter().enumerate() {
-            if r < rule.r1 || r > rule.r2 || c < rule.c1 || c > rule.c2 {
-                continue;
-            }
-            let hit = match rule.kind {
-                0 => !cell_rule && cond_meets(i32::from(rule.op), &rule.v1, &rule.v2, num, shown),
-                1..=4 => {
-                    let Some(n) = num else { continue };
-                    let vals = self.stats(k, rule, book, i);
-                    let (Some(&lo), Some(&hi)) = (vals.first(), vals.last()) else { continue };
-                    match rule.kind {
-                        1 => {
-                            let lo = rule.v1.trim().parse().unwrap_or(lo);
-                            let hi = rule.v2.trim().parse().unwrap_or(hi);
-                            // Bars start at zero when the numbers are all on one side of it.
-                            let (lo, hi) = if rule.v1.trim().is_empty() && lo > 0.0 { (0.0, hi) } else { (lo, hi) };
-                            let f = |v: f64| if hi > lo { ((v - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.5 };
-                            let zero = f(0.0f64.clamp(lo.min(hi), hi.max(lo)));
-                            out.bar = Some((zero.min(f(n)), zero.max(f(n)), rule.fill));
-                            false
-                        }
-                        2 => {
-                            let rgb = an::Rgb::from_argb;
-                            let col = if rule.color2 == 0 {
-                                an::color_scale_2(n, lo, hi, rgb(rule.fill), rgb(rule.color3))
-                            } else {
-                                let p = rule.v1.trim().parse::<f64>().ok().filter(|p| (0.0..=100.0).contains(p)).unwrap_or(50.0);
-                                let mid = an::percentile(vals, p / 100.0).unwrap_or((lo + hi) / 2.0);
-                                an::color_scale_3(n, lo, mid, hi, rgb(rule.fill), rgb(rule.color2), rgb(rule.color3))
-                            };
-                            out.fill = col.to_argb() | 0xFF00_0000;
-                            false
-                        }
-                        3 => {
-                            let at = if hi > lo { (n - lo) / (hi - lo) * 100.0 } else { 50.0 };
-                            let own: Vec<f64> = rule.v1.split(',').filter_map(|t| t.trim().parse().ok()).collect();
-                            let own = if own.is_empty() { vec![33.0, 67.0] } else { own };
-                            out.icon = Some((rule.op, own.iter().filter(|t| at >= **t).count().min(2)));
-                            false
-                        }
-                        _ => {
-                            let avg = vals.iter().sum::<f64>() / vals.len() as f64;
-                            let count = rule.v1.trim().trim_end_matches('%').parse::<f64>().unwrap_or(10.0);
-                            let k = if rule.v2 == "%" { count / 100.0 * vals.len() as f64 } else { count };
-                            let k = (k.ceil().max(1.0) as usize).min(vals.len());
-                            match rule.op { 2 => n > avg, 3 => n < avg, 1 => n <= vals[k - 1], _ => n >= vals[vals.len() - k] }
-                        }
-                    }
-                }
-                _ => false,
-            };
-            if hit {
-                cell_rule |= rule.kind == 0;
-                if rule.fill != 0 {
-                    out.fill = rule.fill;
-                }
-                if rule.color != 0 {
-                    out.fmt.color = rule.color;
-                }
-                out.fmt.bold |= rule.bold;
-            }
-        }
-        out
     }
 
     /// Draws the sheet for a widget of the size of the view.
@@ -451,7 +183,7 @@ impl Painter {
             let used = r < has_rows && c < has_cols;
             let value = if used { s.value_in(r, c, &book.sheets) } else { Value::Text(String::new()) };
             let shown = if used { s.shown_in(r, c, &book.sheets) } else { String::new() };
-            let k = self.look(book, i, r, c, &value, &shown);
+            let k = self.looks.look(book, i, r, c, &value, &shown);
             if k.fill >> 24 != 0 {
                 cr.fill_rect(cx, cy, cw, ch, k.fill);
             }
@@ -643,18 +375,6 @@ impl Painter {
     }
 }
 
-pub fn picture_box(g: &Grid, p: &documents_core::SheetPic) -> (f64, f64, f64, f64) {
-    let px = |emu: i64| emu as f64 / 9525.0;
-    (g.cols.pos(p.col) + px(p.dx), g.rows.pos(p.row) + px(p.dy), px(p.cx).max(1.0), px(p.cy).max(1.0))
-}
-
-/// Where chart `k` floats. The core keeps no place for a chart, so it is on the right of its cells, and the next ones under it.
-pub fn chart_box(g: &Grid, s: &Sheet, k: usize) -> (f64, f64, f64, f64) {
-    let (w, h) = (460.0, 280.0);
-    let right = s.cols().min(COLS - 1);
-    (g.cols.pos(right) + g.cols.default, 20.0 + k as f64 * (h + 20.0), w, h)
-}
-
 fn sheet_chart(cr: &Context, book: &Book, i: usize, spec: &ChartSpec, (x, y, w, h): (f64, f64, f64, f64)) {
     // The values come from the whole workbook, so a chart over formulas that read other sheets is right too.
     let s = &book.sheets[i];
@@ -765,17 +485,4 @@ fn sparkline(cr: &Context, book: &Book, i: usize, sp: &documents_core::Sparkline
             cr.fill_rect(bx, at(v.max(0.0)), slot * 0.8, (at(v.min(0.0)) - at(v.max(0.0))).max(0.5), c);
         }
     }
-}
-
-/// How wide a column must be to show all its text, in pixels.
-pub fn fit_col(book: &Book, i: usize, c: u32) -> f64 {
-    let s = &book.sheets[i];
-    let mut w: f64 = 0.0;
-    for r in (0..s.rows()).take(20_000) {
-        let t = s.shown_in(r, c, &book.sheets);
-        if !t.is_empty() && !s.merges.iter().any(|m| m[0] <= r && r <= m[2] && m[1] <= c && c <= m[3] && m[1] != m[3]) {
-            w = w.max(pt(cell_layout(&t, &s.fmt_of(r, c)).size().0));
-        }
-    }
-    if w == 0.0 { COL_W } else { (w + 10.0).clamp(20.0, 700.0) }
 }

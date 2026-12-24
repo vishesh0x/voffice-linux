@@ -3,6 +3,7 @@
 use crate::fonts::{self, pt, units};
 use crate::pics;
 use pango::prelude::FontExt;
+use documents_core::edit::place::{cell_paras, note_marks, spaces};
 use documents_core::doc::{lists, Doc, Edge, Look, PStyle, Para, Run, Table, TextBox};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -351,23 +352,6 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, number: i32, env: Env) -> Pa
     }
 }
 
-/// Footnote marks in a text: (byte position, note number).
-pub fn note_marks(text: &str, count: usize) -> Vec<(usize, usize)> {
-    use documents_core::doc::notes;
-    if !text.contains(|c| notes::is_sup(c)) {
-        return Vec::new();
-    }
-    let mut at = 0;
-    let mut out = Vec::new();
-    for (piece, n) in notes::split(text, count) {
-        if n > 0 {
-            out.push((at, n));
-        }
-        at += piece.len();
-    }
-    out
-}
-
 pub fn text_box(t: &TextBox, align: i32, look: &Look, width: f64) -> BoxLay {
     let w = (width * 0.6).max(60.0).min(width);
     let mut d = fonts::desc(Some(&look.font), f64::from(look.size_pt), false, false);
@@ -461,24 +445,6 @@ pub fn table(t: &Table, body: &Look, width: f64, page_h: f64, env: Env, depth: u
         ys.push(ys[ys.len() - 1] + h);
     }
     TableLay { id: next_id(), xs, ys, cells, pad, borders: t.borders, border_style: t.border_style, lines: t.lines.clone(), repeat_header: t.repeat_header }
-}
-
-/// The paragraphs of a table cell: the formatted ones of the file, or plain ones made from the cell's text.
-pub fn cell_paras(t: &Table, r: usize, c: usize) -> Vec<Para> {
-    if let Some(ps) = t.rich_at(r, c).filter(|ps| !ps.is_empty()) {
-        return ps.clone();
-    }
-    let s = t.rows.get(r).and_then(|row| row.get(c)).map_or("", String::as_str);
-    s.split('\n').map(|l| Para::text_para(PStyle::Body, l)).collect()
-}
-
-/// The space over and under a paragraph, with the rule of styles that leave it out between two of their own.
-pub fn spaces(ps: &[Para], i: usize, look: &Look) -> (f64, f64) {
-    let p = &ps[i];
-    let same = |o: Option<&Para>| o.is_some_and(|o| !o.is_block() && o.style == p.style && o.style_id == p.style_id);
-    let before = if look.contextual && i > 0 && same(ps.get(i - 1)) { 0.0 } else { p.before.unwrap_or(look.before) };
-    let after = if look.contextual && same(ps.get(i + 1)) { 0.0 } else { p.after.unwrap_or(look.after) };
-    (f64::from(before.clamp(0.0, 1600.0)), f64::from(after.clamp(0.0, 1600.0)))
 }
 
 /// Paragraphs under each other in a cell. `plain` is the look of paragraphs that have the body style there.

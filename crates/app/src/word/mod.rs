@@ -18,7 +18,7 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 use voffice_draw::export::{DocPages, Pages};
 use voffice_draw::word::{paint, Addr, DocLayout, Item, Layouter, Pos, View};
-use voffice_edit::word::{Kind, WordEdit};
+use documents_core::edit::word::{Kind, WordEdit};
 use voffice_files::Content;
 
 pub struct WordView {
@@ -439,7 +439,7 @@ impl WordView {
                 (_, Some(i)) => (Pos::new(Addr::body(i), 0), Pos::new(Addr::body(i), 1)),
                 (2, _) => {
                     let t = e.text_at(&hit.pos.at);
-                    let (a, b) = voffice_edit::text::word_at(&t, hit.pos.off);
+                    let (a, b) = documents_core::edit::text::word_at(&t, hit.pos.off);
                     (Pos::new(hit.pos.at, a), Pos::new(hit.pos.at, b))
                 }
                 (n, _) if n >= 3 => (Pos::new(hit.pos.at, 0), Pos::new(hit.pos.at, e.text_at(&hit.pos.at).len())),
@@ -1027,7 +1027,7 @@ impl WordView {
             if let Some(t) = &p.table {
                 for r in 0..t.rows.len() {
                     for c in 0..t.rows[r].len() {
-                        for (k, q) in voffice_draw::word::block::cell_paras(t, r, c).iter().enumerate() {
+                        for (k, q) in documents_core::edit::place::cell_paras(t, r, c).iter().enumerate() {
                             add(Addr::cell(i, r, c, k), &q.text());
                         }
                     }

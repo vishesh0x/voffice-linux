@@ -38,10 +38,11 @@ fn main() {
             }
         }
         Content::Sheet(w) => {
-            use voffice_draw::sheet::{Grid, Look, Painter, View};
+            use documents_core::sheet_grid::View;
+            use voffice_draw::sheet::{self, Look, Painter};
             for i in 0..w.book.sheets.len() {
                 let t = std::time::Instant::now();
-                let g = Grid::of(&w.book.sheets[i]);
+                let g = sheet::grid(&w.book.sheets[i]);
                 let v = View { x: 0.0, y: 0.0, w: 1200.0, h: 700.0, zoom: k, headers: true };
                 let mut p = Painter::default();
                 save(out, &format!("s{}.png", i + 1), v.w, v.h, 1.0, |cr| {

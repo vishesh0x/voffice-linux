@@ -4,46 +4,12 @@
 use super::block::{self, Block, BlockKind, BoxLay, Env, ParaLay, PicLay, TableLay};
 use crate::fonts::{pt, units};
 use documents_core::doc::{lists, notes, paging, Doc, Look, PStyle, PageSetup, Para, Run};
+use documents_core::edit::place::{spaces, Addr, Pos};
 use documents_core::office_more::page_sane;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-
-/// Which paragraph: of the body, or number `sub` in a cell of the table that body paragraph `para` holds.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
-pub struct Addr {
-    pub para: usize,
-    pub cell: Option<(usize, usize)>,
-    pub sub: usize,
-}
-
-impl Addr {
-    pub fn body(para: usize) -> Addr {
-        Addr { para, cell: None, sub: 0 }
-    }
-    pub fn cell(para: usize, r: usize, c: usize, sub: usize) -> Addr {
-        Addr { para, cell: Some((r, c)), sub }
-    }
-    /// Whether two paragraphs are in the same text: both in the body, or both in one cell.
-    pub fn same_story(&self, o: &Addr) -> bool {
-        self.cell == o.cell && (self.cell.is_none() || self.para == o.para)
-    }
-}
-
-/// A place between two characters: `off` counts bytes of the paragraph's text. For a picture or a table, 0 is before it
-/// and 1 is after it.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
-pub struct Pos {
-    pub at: Addr,
-    pub off: usize,
-}
-
-impl Pos {
-    pub fn new(at: Addr, off: usize) -> Pos {
-        Pos { at, off }
-    }
-}
 
 #[derive(Clone)]
 pub enum Item {
@@ -305,7 +271,7 @@ impl Layouter {
             }
             let look = look!(p);
             let kind = kind!(i);
-            let (before, after) = block::spaces(ps, i, &look);
+            let (before, after) = spaces(ps, i, &look);
             match kind {
                 BlockKind::Picture(lay) => {
                     if lay.h > f.room() && !f.at_top() {
@@ -385,7 +351,7 @@ impl Layouter {
                             let BlockKind::Text(b) = kind!(j) else { break };
                             let l = look!(q);
                             let (kn, kl, wc) = q.keeps(&l);
-                            let (bf, af) = block::spaces(ps, j, &l);
+                            let (bf, af) = spaces(ps, j, &l);
                             let bf = if j > i { bf } else { 0.0 };
                             if j > i && !kn {
                                 let hs: Vec<f32> = b.lines.iter().map(|l| l.height as f32).collect();

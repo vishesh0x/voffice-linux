@@ -6,7 +6,7 @@ use crate::ui;
 use documents_core::doc::PStyle;
 use gtk::prelude::*;
 use std::rc::Rc;
-use voffice_edit::word::Kind;
+use documents_core::edit::word::Kind;
 
 pub const TABLE: [(&str, &str); 27] = [
     ("", ""),

@@ -1,7 +1,7 @@
 //! Reading and writing on the disk. A save writes a new file next to the old one, makes sure that it is on the disk,
 //! and then puts it in the place of the old one in one step. Until that step the old file is untouched.
 
-use crate::{Problem, MAX_BYTES};
+use documents_core::file::{short_hash, Problem, MAX_BYTES};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -159,25 +159,4 @@ pub fn state_dir() -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
     let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
     base.unwrap_or_else(|| home().join(".local/state")).join("voffice")
-}
-
-/// Sixteen hex digits that name a piece of data.
-pub fn short_hash(data: &[u8]) -> String {
-    Sha256::digest(data).iter().take(8).map(|b| format!("{b:02x}")).collect()
-}
-
-/// "2026-12-24T16:57:20Z".
-pub fn utc_stamp(t: SystemTime) -> String {
-    let secs = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    let (days, s) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-    // Days to a calendar date (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3600, s / 60 % 60, s % 60)
 }
