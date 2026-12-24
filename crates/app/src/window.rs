@@ -165,6 +165,8 @@ pub fn show(app: &adw::Application, content: Content, origin: Origin, name: &str
     let host = Rc::new(Host::default());
     let ed: Ed = match content {
         Content::Word(d) => word::WordView::new(*d, host.clone()),
+        Content::Sheet(w) => crate::sheet::SheetView::new(w, host.clone()),
+        Content::Slides(d) => crate::deck::DeckView::new(d, host.clone()),
         _ => crate::other::view(content, host.clone()),
     };
     let w = DocWin::new(app, ed, family, origin, name, &host);

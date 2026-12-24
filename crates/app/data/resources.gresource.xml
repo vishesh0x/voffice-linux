@@ -7,6 +7,8 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-chart-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-comment-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-merge-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-digits-more-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-digits-less-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-borders-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-fill-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-freeze-symbolic.svg</file>

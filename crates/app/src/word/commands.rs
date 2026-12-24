@@ -227,14 +227,7 @@ pub fn add(v: &Rc<WordView>) {
         let v = v.clone();
         glib::spawn_future_local(async move {
             let Some((bytes, ext)) = v.selected_object().and_then(|i| v.ed.borrow().doc.paras[i].image.as_ref().map(|m| (m.bytes.clone(), m.ext.clone()))) else { return };
-            let d = gtk::FileDialog::builder().title("Save picture").initial_name(format!("Picture.{}", if ext == "jpeg" { "jpg" } else { ext.as_str() })).build();
-            let Ok(f) = d.save_future(v.host.window().as_ref()).await else { return };
-            if let Some(p) = f.path() {
-                match voffice_files::disk::write(&p, &bytes) {
-                    Ok(_) => v.host.say("Picture saved."),
-                    Err(e) => v.host.say(&e.to_string()),
-                }
-            }
+            ui::save_bytes(v.host.window().map(|w| w.upcast()), &format!("Picture.{ext}"), bytes, &v.host).await;
         });
     });
     choice(v, "picture-width", "", |v, x| {

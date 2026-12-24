@@ -5,6 +5,8 @@ mod dialogs;
 mod panel;
 mod tools;
 
+pub use dialogs::clean_link;
+
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};

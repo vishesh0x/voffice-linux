@@ -5,8 +5,9 @@ use crate::fonts::{self, pt, units};
 use crate::ink::{luminance, rgba, Ink};
 use crate::pics;
 use cairo::Context;
+
 use documents_core::slides::geom::{self, PathCmd, SubPath};
-use documents_core::slides::model::{Deck, SChart, SShape, SlideM};
+use documents_core::slides::model::{Deck, SChart, SLine, SShape, SlideM};
 use documents_core::slides::paint as rules;
 use documents_core::slides::style::{Dash, Fill, Shadow};
 
@@ -360,6 +361,89 @@ pub struct TextLine {
     pub bullet: Option<(pango::Layout, f64)>,
 }
 
+/// The looks of the parts of a line, for a line that is not all the same.
+fn looks(ln: &SLine, scale: f64) -> pango::AttrList {
+    let a = fonts::no_hyphens();
+    let put = |mut x: pango::Attribute, from: usize, to: usize| {
+        x.set_start_index(from as u32);
+        x.set_end_index(to as u32);
+        a.insert(x);
+    };
+    let under = || pango::Attribute::from(pango::AttrInt::new_underline(pango::Underline::SingleLine));
+    if ln.runs.len() < 2 {
+        if ln.underline {
+            put(under(), 0, ln.text.len());
+        }
+        return a;
+    }
+    // Places in `runs` count from the words after a list number.
+    let (base, mut from) = (ln.prefix.len(), 0);
+    for r in &ln.runs {
+        let (x, y) = (base + from, (base + r.end).min(ln.text.len()));
+        from = r.end;
+        if x >= y {
+            continue;
+        }
+        put(pango::AttrFontDesc::new(&fonts::desc(r.font.as_deref(), (f64::from(r.size_pt) * scale).max(1.0), r.bold, r.italic)).into(), x, y);
+        if r.underline {
+            put(under(), x, y);
+        }
+        if let Some(c) = r.color {
+            let c = c as u32;
+            let f = |s: u32| ((c >> s) & 0xFF) as u16 * 257;
+            put(pango::AttrColor::new_foreground(f(16), f(8), f(0)).into(), x, y);
+            if c >> 24 != 0xFF {
+                put(pango::AttrInt::new_foreground_alpha(f(24).max(1)).into(), x, y);
+            }
+        }
+    }
+    a
+}
+
+impl TextLine {
+    /// Boxes behind a part of the line (bytes of its layout), in points of the slide from the corner of the shape.
+    pub fn boxes(&self, from: usize, to: usize) -> Vec<(f64, f64, f64, f64)> {
+        let mut out = Vec::new();
+        let mut it = self.layout.iter();
+        loop {
+            if let Some(l) = it.line_readonly() {
+                let (a, b) = (l.start_index() as usize, (l.start_index() + l.length()) as usize);
+                if from <= b && to >= a && from < to {
+                    let (_, r) = it.line_extents();
+                    let x = l.x_ranges(from.max(a) as i32, to.min(b) as i32);
+                    out.extend(x.chunks(2).filter(|c| c.len() == 2).map(|c| (self.x + pt(c[0]), self.y + pt(r.y()), pt(c[1] - c[0]), pt(r.height()))));
+                }
+            }
+            if !it.next_line() {
+                return out;
+            }
+        }
+    }
+
+    /// The caret before a byte of the layout: (x, y, height).
+    pub fn caret(&self, at: usize) -> (f64, f64, f64) {
+        let r = self.layout.cursor_pos(at.min(self.layout.text().len()) as i32).0;
+        (self.x + pt(r.x()), self.y + pt(r.y()), pt(r.height()))
+    }
+
+    /// The byte of the layout that is nearest to a point.
+    pub fn at(&self, x: f64, y: f64) -> usize {
+        let (_, i, t) = self.layout.xy_to_index(units(x - self.x), units((y - self.y).clamp(0.0, (self.h - 0.5).max(0.0))));
+        let text = self.layout.text();
+        let mut i = i as usize;
+        for _ in 0..t {
+            i += text.get(i..).and_then(|s| s.chars().next()).map_or(0, char::len_utf8);
+        }
+        i.min(text.len())
+    }
+}
+
+/// The place in the text of a shape that is nearest to a point: (paragraph, byte of its words).
+pub fn text_at(lines: &[TextLine], sh: &SShape, x: f64, y: f64) -> (usize, usize) {
+    let Some(i) = lines.iter().position(|l| y < l.y + l.h).or(lines.len().checked_sub(1)) else { return (0, 0) };
+    (i, lines[i].at(x, y).saturating_sub(sh.lines.get(i).map_or(0, |l| l.prefix.len())))
+}
+
 /// The text of a shape laid out in its box of `w` x `h` points.
 pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
     let ins: Vec<f64> = if sh.insets.len() == 4 { sh.insets.iter().map(|v| f64::from(*v)).collect() } else { vec![7.2, 3.6, 7.2, 3.6] };
@@ -382,10 +466,8 @@ pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
             let size = (f64::from(ln.size_pt) * scale).max(1.0);
             let d = fonts::desc(ln.font.as_deref(), size, ln.bold, ln.italic);
             let l = fonts::layout(&ln.text, &d);
-            if ln.underline {
-                let a = fonts::no_hyphens();
-                a.insert(pango::AttrInt::new_underline(pango::Underline::SingleLine));
-                l.set_attributes(Some(&a));
+            if ln.underline || ln.runs.len() > 1 {
+                l.set_attributes(Some(&looks(ln, scale)));
             }
             let indent = f64::from(ln.level) * 27.0 * scale + if ln.bullet { size * 1.1 } else { 0.0 };
             let avail = (inner_w - indent).max(4.0);
@@ -444,4 +526,21 @@ fn text(cr: &Context, sh: &SShape, w: f64, h: f64, k: f64, dark: bool) {
             }
         }
     });
+}
+
+/// A small picture of a shape for a menu, in the source colour of the context.
+pub fn icon(cr: &Context, kind: &str, w: f64, h: f64, arrow: bool) {
+    let o = geom::outline(kind, w as f32, h as f32, &[]);
+    cr.set_line_width(1.3);
+    cr.set_line_join(cairo::LineJoin::Round);
+    for p in o.paths.iter().filter(|p| p.stroke || p.fill) {
+        trace(cr, p);
+        let _ = cr.stroke();
+    }
+    if arrow {
+        if let Some([_, (from, tip)]) = ends_of(&o.paths) {
+            trace(cr, &geom::arrow_head(1, from, tip, 1.6));
+            let _ = cr.fill();
+        }
+    }
 }

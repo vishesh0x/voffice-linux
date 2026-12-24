@@ -578,3 +578,139 @@ pub fn table_button(pick: impl Fn(usize, usize) + 'static) -> gtk::MenuButton {
     name(&b, "Insert table");
     b
 }
+
+/// The commands of a view: each one gets the view, as long as the view lives.
+pub struct Acts<V: 'static> {
+    pub group: gio::SimpleActionGroup,
+    pub me: std::rc::Weak<V>,
+}
+
+impl<V: 'static> Acts<V> {
+    pub fn on(&self, id: &str, f: impl Fn(&Rc<V>) + 'static) {
+        let me = self.me.clone();
+        action(&self.group, id, move || {
+            if let Some(v) = me.upgrade() {
+                f(&v);
+            }
+        });
+    }
+
+    /// A command with a text, as in "ed.border::1".
+    pub fn with(&self, id: &str, f: impl Fn(&Rc<V>, &str) + 'static) {
+        let me = self.me.clone();
+        action_with(&self.group, id, move |t| {
+            if let Some(v) = me.upgrade() {
+                f(&v, t);
+            }
+        });
+    }
+
+    pub fn switch(&self, id: &str, f: impl Fn(&Rc<V>) + 'static) {
+        let me = self.me.clone();
+        switch(&self.group, id, false, move || {
+            if let Some(v) = me.upgrade() {
+                f(&v);
+            }
+        });
+    }
+
+    pub fn choice(&self, id: &str, first: &str, f: impl Fn(&Rc<V>, &str) + 'static) {
+        let me = self.me.clone();
+        choice(&self.group, id, first, move |t| {
+            if let Some(v) = me.upgrade() {
+                f(&v, t);
+            }
+        });
+    }
+}
+
+/// A callback that holds a view only weakly.
+pub fn weak<V: 'static>(me: &std::rc::Weak<V>, f: impl Fn(&Rc<V>) + 'static) -> impl Fn() + 'static {
+    let me = me.clone();
+    move || {
+        if let Some(v) = me.upgrade() {
+            f(&v);
+        }
+    }
+}
+
+/// A button with a word that opens a menu.
+pub fn word_menu(label: &str, tip: &str, items: &[(&str, &str)]) -> gtk::MenuButton {
+    let b = gtk::MenuButton::builder().label(label).tooltip_text(tip).menu_model(&menu(items)).focus_on_click(false).build();
+    b.add_css_class("flat");
+    name(&b, tip);
+    b
+}
+
+/// A line of a form.
+pub enum Field<'a> {
+    Text(&'a str, String),
+    /// (title, choices, which one)
+    Pick(&'a str, Vec<String>, usize),
+    Switch(&'a str, bool),
+    /// (title, value, least, most, digits after the point)
+    Number(&'a str, f64, f64, f64, u32),
+}
+
+/// Asks for several things at once. A choice gives its number, a switch gives "1" or "".
+pub async fn form(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, fields: &[Field<'_>], ok: &str) -> Option<Vec<String>> {
+    let d = adw::AlertDialog::builder().heading(title).body(body).default_response("ok").close_response("cancel").build();
+    d.add_responses(&[("cancel", "Cancel"), ("ok", ok)]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
+    list.add_css_class("boxed-list");
+    let mut read: Vec<Box<dyn Fn() -> String>> = Vec::new();
+    for (i, f) in fields.iter().enumerate() {
+        let row: gtk::Widget = match f {
+            Field::Text(t, v) => {
+                let r = adw::EntryRow::builder().title(*t).text(v).activates_default(true).build();
+                let x = r.clone();
+                read.push(Box::new(move || x.text().to_string()));
+                r.upcast()
+            }
+            Field::Pick(t, l, at) => {
+                let l: Vec<&str> = l.iter().map(String::as_str).collect();
+                let r = adw::ComboRow::builder().title(*t).model(&gtk::StringList::new(&l)).selected(*at as u32).build();
+                let x = r.clone();
+                read.push(Box::new(move || x.selected().to_string()));
+                r.upcast()
+            }
+            Field::Switch(t, on) => {
+                let r = adw::SwitchRow::builder().title(*t).active(*on).build();
+                let x = r.clone();
+                read.push(Box::new(move || if x.is_active() { "1".into() } else { String::new() }));
+                r.upcast()
+            }
+            Field::Number(t, v, lo, hi, digits) => {
+                let r = adw::SpinRow::with_range(*lo, *hi, 1.0);
+                r.set_title(t);
+                r.set_digits(*digits);
+                r.set_value(*v);
+                let x = r.clone();
+                read.push(Box::new(move || {
+                    x.update();
+                    x.value().to_string()
+                }));
+                r.upcast()
+            }
+        };
+        list.append(&row);
+        if i == 0 {
+            d.set_focus(Some(&row));
+        }
+    }
+    d.set_extra_child(Some(&list));
+    let r = d.choose_future(Some(parent)).await;
+    (r == "ok").then(|| read.iter().map(|f| f()).collect())
+}
+
+/// Asks for a place and writes bytes there.
+pub async fn save_bytes(win: Option<gtk::Window>, name: &str, bytes: Vec<u8>, host: &crate::editor::Host) {
+    let d = gtk::FileDialog::builder().title("Save").initial_name(name.replace(".jpeg", ".jpg")).build();
+    let Ok(f) = d.save_future(win.as_ref()).await else { return };
+    let Some(p) = f.path() else { return };
+    match voffice_files::disk::write(&p, &bytes) {
+        Ok(_) => host.say(&format!("Saved as {}.", p.file_name().unwrap_or_default().to_string_lossy())),
+        Err(e) => host.say(&e.to_string()),
+    }
+}

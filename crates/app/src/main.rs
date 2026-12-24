@@ -2,6 +2,7 @@
 
 mod brand;
 mod canvas;
+mod deck;
 mod editor;
 mod library;
 mod pdf;
@@ -13,6 +14,7 @@ mod other;
 mod print;
 mod recover;
 mod settings;
+mod sheet;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
