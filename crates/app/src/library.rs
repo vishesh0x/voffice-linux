@@ -370,9 +370,11 @@ impl Library {
         let st = kind.sticker();
         st.set_halign(gtk::Align::End);
         st.set_valign(gtk::Align::End);
-        let o = gtk::Overlay::builder().child(&pic).width_request(52).build();
-        pic.set_halign(gtk::Align::Start);
+        let o = gtk::Overlay::builder().child(&pic).width_request(96).build();
+        // All names start at one line, also next to a wide slide.
+        pic.set_halign(gtk::Align::Center);
         pic.set_margin_bottom(5);
+        st.set_margin_end(2);
         o.add_overlay(&st);
         b.append(&o);
         let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).hexpand(true).spacing(2).build();
@@ -453,9 +455,14 @@ impl Library {
             st.set_halign(gtk::Align::Start);
             col.append(&st);
             if !small {
-                let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::ScaleDown).height_request(120).margin_top(2).accessible_role(gtk::AccessibleRole::Presentation).build();
+                // The top of the page looks out of the lower edge of a small desk.
+                let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).height_request(118).margin_top(12).margin_start(18).margin_end(18).valign(gtk::Align::End).accessible_role(gtk::AccessibleRole::Presentation).build();
+                pic.add_css_class("tile-page");
                 template_thumb(id, *family, &pic);
-                col.append(&pic);
+                let desk = gtk::Box::builder().orientation(gtk::Orientation::Vertical).margin_top(4).overflow(gtk::Overflow::Hidden).build();
+                desk.add_css_class("tile-desk");
+                desk.append(&pic);
+                col.append(&desk);
             }
             let n = gtk::Label::builder().label(*name).xalign(0.0).margin_top(4).build();
             n.add_css_class("name");
@@ -535,13 +542,16 @@ fn template_thumb(id: &'static str, family: Family, pic: &gtk::Picture) {
     let pic = pic.downgrade();
     glib::spawn_future_local(async move {
         let name = id.split_once(':').map_or("blank", |x| x.1);
-        let made = gio::spawn_blocking(move || {
+        let made = gio::spawn_blocking(move || -> Option<gdk::Texture> {
             let c = match family {
                 Family::Sheet => voffice_files::Content::Sheet(voffice_files::workbook::Workbook::template(name)),
                 Family::Slides => voffice_files::Content::Slides(voffice_files::deck::DeckFile::template(name).ok()?),
                 _ => voffice_files::Content::Word(Box::new(voffice_files::word::template(name))),
             };
-            editor::first_page(c, 240.0).map(editor::texture)
+            let (mut d, w, h, stride) = editor::first_page(c, 480.0)?;
+            let h = h.min(w * 9 / 16);
+            d.truncate((h * stride) as usize);
+            Some(editor::texture((d, w, h, stride)))
         })
         .await;
         if let (Ok(Some(t)), Some(p)) = (made, pic.upgrade()) {

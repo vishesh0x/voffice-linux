@@ -71,3 +71,5 @@ canvas:focus-visible { outline: none; }
 .pdf-field-l { font-size: 1.1em; }
 .sign-pad { background: #FFFEFA; border: 1px solid @v_rule; border-radius: 6px; }
 .on > button { background: @v_red_wash; }
+.tile-desk { background: @v_desk; border-radius: 4px; }
+.tile-page { background: #FFFFFF; box-shadow: 0 1px 4px alpha(black, .18); }

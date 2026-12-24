@@ -138,6 +138,7 @@ pub trait Editor {
 /// Draws a file's first page, small, for the lists of files. Runs on another thread.
 pub fn first_page(content: Content, width: f64) -> Option<(Vec<u8>, i32, i32, i32)> {
     use gtk::cairo;
+    let sheet = matches!(content, Content::Sheet(_));
     let mut pages: Box<dyn Pages> = match content {
         Content::Word(d) => Box::new(voffice_draw::export::DocPages::new(&d)),
         Content::Sheet(w) => {
@@ -161,6 +162,14 @@ pub fn first_page(content: Content, width: f64) -> Option<(Vec<u8>, i32, i32, i3
     {
         let cr = cairo::Context::new(&s).ok()?;
         cr.scale(k, k);
+        if sheet {
+            // Paper has no cell lines, but without them a small sheet does not look like one.
+            use voffice_draw::ink::Ink;
+            cr.fill_rect(0.0, 0.0, w, h, 0xFFFF_FFFF);
+            (1..(h / 20.0) as i32).for_each(|i| cr.fill_rect(0.0, f64::from(i) * 20.0, w, 0.8, 0xFFE2_E0DA));
+            (1..(w / 64.0) as i32 + 1).for_each(|i| cr.fill_rect(f64::from(i) * 64.0, 0.0, 0.8, h, 0xFFE2_E0DA));
+            cr.set_operator(cairo::Operator::Multiply);
+        }
         pages.draw(&cr, 0);
     }
     s.flush();
