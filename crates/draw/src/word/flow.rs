@@ -1,0 +1,808 @@
+//! Puts laid-out blocks on pages, and answers where things are. The core decides where a paragraph breaks
+//! (keep with next, keep lines together, widows and orphans); here is only the arithmetic of frames.
+
+use super::block::{self, Block, BlockKind, BoxLay, Env, ParaLay, PicLay, TableLay};
+use crate::fonts::{pt, units};
+use documents_core::doc::{lists, notes, paging, Doc, Look, PStyle, PageSetup, Para, Run};
+use documents_core::office_more::page_sane;
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+/// Which paragraph: of the body, or number `sub` in a cell of the table that body paragraph `para` holds.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+pub struct Addr {
+    pub para: usize,
+    pub cell: Option<(usize, usize)>,
+    pub sub: usize,
+}
+
+impl Addr {
+    pub fn body(para: usize) -> Addr {
+        Addr { para, cell: None, sub: 0 }
+    }
+    pub fn cell(para: usize, r: usize, c: usize, sub: usize) -> Addr {
+        Addr { para, cell: Some((r, c)), sub }
+    }
+    /// Whether two paragraphs are in the same text: both in the body, or both in one cell.
+    pub fn same_story(&self, o: &Addr) -> bool {
+        self.cell == o.cell && (self.cell.is_none() || self.para == o.para)
+    }
+}
+
+/// A place between two characters: `off` counts bytes of the paragraph's text. For a picture or a table, 0 is before it
+/// and 1 is after it.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+pub struct Pos {
+    pub at: Addr,
+    pub off: usize,
+}
+
+impl Pos {
+    pub fn new(at: Addr, off: usize) -> Pos {
+        Pos { at, off }
+    }
+}
+
+#[derive(Clone)]
+pub enum Item {
+    /// Lines `first..end` of a paragraph. `y` is the top of line `first`.
+    Text { para: usize, lay: Rc<ParaLay>, first: usize, end: usize, x: f64, y: f64, number: u32 },
+    /// Row `row` of a table. When a row is taller than a page, `from` is where this piece starts in it.
+    Row { para: usize, lay: Rc<TableLay>, row: usize, x: f64, y: f64, from: f64, h: f64, repeated: bool },
+    Picture { para: usize, lay: Rc<PicLay>, x: f64, y: f64 },
+    Box { para: usize, lay: Rc<BoxLay>, x: f64, y: f64 },
+    /// A footnote at the bottom of the page, or an endnote after the text.
+    Note { lay: Rc<ParaLay>, x: f64, y: f64 },
+}
+
+impl Item {
+    pub fn para(&self) -> Option<usize> {
+        match self {
+            Item::Text { para, .. } | Item::Row { para, .. } | Item::Picture { para, .. } | Item::Box { para, .. } => Some(*para),
+            Item::Note { .. } => None,
+        }
+    }
+
+    /// x, y, width, height on the page (the width of a text item is that of its lines' column).
+    pub fn rect(&self) -> (f64, f64, f64, f64) {
+        match self {
+            Item::Text { lay, first, end, x, y, .. } => {
+                let h = lay.lines[*first..*end].iter().map(|l| l.height).sum();
+                (*x, *y, lay.x + pt(lay.layout.width()).max(8.0), h)
+            }
+            Item::Row { lay, x, y, h, .. } => (*x, *y, *lay.xs.last().unwrap_or(&0.0), *h),
+            Item::Picture { lay, x, y, .. } => (*x + lay.x, *y, lay.w, lay.h),
+            Item::Box { lay, x, y, .. } => (*x + lay.x, *y, lay.w, lay.h),
+            Item::Note { lay, x, y } => (*x, *y, pt(lay.layout.width()), lay.height),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct Page {
+    pub items: Vec<Item>,
+    /// The height of the rule over the footnotes, when the page has some.
+    pub notes_rule: Option<f64>,
+    /// The section that the page starts in, from 0.
+    pub section: usize,
+}
+
+/// Where a caret is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub page: usize,
+    pub x: f64,
+    pub y: f64,
+    pub h: f64,
+}
+
+/// What is under a point of a page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    pub pos: Pos,
+    /// A picture, or a text box, that the point is on.
+    pub object: Option<usize>,
+    /// The point is on text or an object, not in a margin.
+    pub inside: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct View {
+    pub show_changes: bool,
+}
+
+pub struct DocLayout {
+    pub pages: Vec<Page>,
+    pub setup: PageSetup,
+    /// False when the time ran out: the pages at the end are missing, and the next run goes on.
+    pub done: bool,
+    /// The items of each body paragraph as (page, item).
+    index: Vec<Vec<(u32, u32)>>,
+}
+
+/// Lays out documents and remembers each paragraph, so that a changed letter lays out one paragraph again.
+#[derive(Default)]
+pub struct Layouter {
+    cache: HashMap<u64, (BlockKind, u32)>,
+    run: u32,
+}
+
+struct Frames<'a> {
+    setup: &'a PageSetup,
+    pages: Vec<Page>,
+    cols: usize,
+    col: usize,
+    col_w: f64,
+    y: f64,
+    top: f64,
+    notes_h: f64,
+    notes: Vec<Rc<ParaLay>>,
+    section: usize,
+}
+
+/// The rule and the space over the first footnote of a page.
+const NOTE_GAP: f64 = 10.0;
+
+impl Frames<'_> {
+    fn left(&self) -> f64 {
+        f64::from(self.setup.left) + self.col as f64 * (self.col_w + f64::from(self.setup.col_gap))
+    }
+    fn floor(&self) -> f64 {
+        f64::from(self.setup.h - self.setup.bottom)
+    }
+    fn room(&self) -> f64 {
+        self.floor() - self.notes_h - self.y
+    }
+    fn frame(&self) -> f64 {
+        self.floor() - self.top
+    }
+    fn at_top(&self) -> bool {
+        self.y <= self.top + 0.01
+    }
+    fn put(&mut self, item: Item) {
+        if let Some(p) = self.pages.last_mut() {
+            p.items.push(item);
+        }
+    }
+    fn finish_page(&mut self) {
+        let mut y = self.floor() - self.notes_h + NOTE_GAP;
+        let x = f64::from(self.setup.left);
+        let notes = std::mem::take(&mut self.notes);
+        if let (Some(p), false) = (self.pages.last_mut(), notes.is_empty()) {
+            p.notes_rule = Some(y - NOTE_GAP / 2.0);
+            for lay in notes {
+                let h = lay.height + 2.0;
+                p.items.push(Item::Note { lay, x, y });
+                y += h;
+            }
+        }
+        self.notes_h = 0.0;
+    }
+    fn new_page(&mut self) {
+        self.finish_page();
+        self.pages.push(Page { section: self.section, ..Default::default() });
+        self.col = 0;
+        self.y = self.top;
+    }
+    fn next_frame(&mut self) {
+        if self.col + 1 < self.cols {
+            self.col += 1;
+            self.y = self.top;
+        } else {
+            self.new_page();
+        }
+    }
+    fn add_notes(&mut self, more: impl Iterator<Item = Rc<ParaLay>>) {
+        for n in more {
+            if self.notes.is_empty() {
+                self.notes_h += NOTE_GAP;
+            }
+            self.notes_h += n.height + 2.0;
+            self.notes.push(n);
+        }
+    }
+}
+
+impl Layouter {
+    fn cached(&mut self, key: u64, make: impl FnOnce() -> BlockKind) -> BlockKind {
+        let run = self.run;
+        let e = self.cache.entry(key).or_insert_with(|| (make(), run));
+        e.1 = run;
+        e.0.clone()
+    }
+
+    fn note(&mut self, mark: &str, text: &str, look: &Look, width: f64, env: Env) -> Rc<ParaLay> {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (7u8, mark, text, units(width)).hash(&mut h);
+        block::hash_look(&mut h, look);
+        let k = self.cached(h.finish(), || {
+            let size = (look.size_pt - 1.5).max(6.0);
+            let l = Look { size_pt: size, before: 0.0, after: 0.0, line: 1.0, ..look.clone() };
+            let p = Para::new(PStyle::Body, vec![Run::plain(format!("{mark} {text}"))]);
+            BlockKind::Text(Rc::new(block::paragraph(&p, &l, width, 0, Env { doc: &EMPTY.with(|d| d.clone()), ..env })))
+        });
+        match k {
+            BlockKind::Text(p) => p,
+            _ => unreachable!("a note is text"),
+        }
+    }
+
+    /// Lays out the whole document, or as much as the budget allows.
+    pub fn run(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> DocLayout {
+        let started = Instant::now();
+        self.run = self.run.wrapping_add(1);
+        let setup = page_sane(&doc.looks.page);
+        let env = Env { doc, show_changes: view.show_changes };
+        let cols = setup.cols.clamp(1, 4) as usize;
+        let gap = if cols > 1 { f64::from(setup.col_gap) } else { 0.0 };
+        let text_w = f64::from(setup.text_width());
+        let col_w = ((text_w - gap * (cols - 1) as f64) / cols as f64).max(20.0);
+        let top = f64::from(setup.top);
+        let page_h = f64::from(setup.h - setup.top - setup.bottom).max(20.0);
+        let mut f = Frames { setup: &setup, pages: vec![Page::default()], cols, col: 0, col_w, y: top, top, notes_h: 0.0, notes: Vec::new(), section: 0 };
+        let ps = &doc.paras;
+        let numbers = lists::numbers(ps);
+        let body = doc.looks.body();
+        let mut done = true;
+        let mut line_no = 1u32;
+        // The looks by style are looked up often, and `of` copies one each time.
+        let mut look_cache: HashMap<(Option<String>, PStyle), Rc<Look>> = HashMap::new();
+
+        macro_rules! look {
+            ($p:expr) => {{
+                let p: &Para = $p;
+                look_cache.entry((p.style_id.clone(), p.style)).or_insert_with(|| Rc::new(doc.looks.of(p))).clone()
+            }};
+        }
+        macro_rules! kind {
+            ($i:expr) => {{
+                let i: usize = $i;
+                let p = &ps[i];
+                let look = look!(p);
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                block::hash_para(&mut h, p);
+                block::hash_look(&mut h, &look);
+                (units(col_w), numbers[i], view.show_changes, doc.footnotes.len()).hash(&mut h);
+                if lists::is_list(p) {
+                    doc.looks.bullet(p.level).hash(&mut h);
+                }
+                if p.image.is_some() {
+                    units(page_h).hash(&mut h);
+                }
+                if p.table.is_some() {
+                    block::hash_look(&mut h, &body);
+                }
+                self.cached(h.finish(), || {
+                    if let Some(im) = &p.image {
+                        BlockKind::Picture(Rc::new(block::picture(p, im, col_w, page_h)))
+                    } else if let Some(t) = &p.table {
+                        BlockKind::Table(Rc::new(block::table(t, &body, col_w, page_h, env, 0)))
+                    } else if let Some(t) = &p.text_box {
+                        BlockKind::Box(Rc::new(block::text_box(t, p.align, &look, col_w)))
+                    } else {
+                        BlockKind::Text(Rc::new(block::paragraph(p, &look, col_w, numbers[i], env)))
+                    }
+                })
+            }};
+        }
+        macro_rules! note {
+            ($n:expr) => {{
+                let n: usize = $n;
+                let t = doc.footnotes.get(n - 1).map_or("", String::as_str);
+                self.note(&notes::sup(n), t, &body, text_w, env)
+            }};
+        }
+
+        for (i, p) in ps.iter().enumerate() {
+            if budget.is_some_and(|b| i % 16 == 0 && started.elapsed() > b) {
+                done = false;
+                break;
+            }
+            if p.page_break && i > 0 && !(f.at_top() && f.col == 0) {
+                f.new_page();
+            }
+            let look = look!(p);
+            let kind = kind!(i);
+            let (before, after) = block::spaces(ps, i, &look);
+            match kind {
+                BlockKind::Picture(lay) => {
+                    if lay.h > f.room() && !f.at_top() {
+                        f.next_frame();
+                    }
+                    let (x, y) = (f.left(), f.y);
+                    f.y += lay.h + 6.0;
+                    f.put(Item::Picture { para: i, lay, x, y });
+                }
+                BlockKind::Box(lay) => {
+                    if lay.h + 8.0 > f.room() && !f.at_top() {
+                        f.next_frame();
+                    }
+                    let (x, y) = (f.left(), f.y + 4.0);
+                    f.y += lay.h + 12.0;
+                    f.put(Item::Box { para: i, lay, x, y });
+                }
+                BlockKind::Table(lay) => {
+                    for row in 0..lay.rows() {
+                        let row_notes: Vec<Rc<ParaLay>> = lay.cells.iter().filter(|k| k.r == row).flat_map(|k| k.notes.iter().copied()).map(|n| note!(n)).collect();
+                        let extra: f64 = row_notes.iter().map(|n| n.height + 2.0).sum::<f64>() + if row_notes.is_empty() { 0.0 } else { NOTE_GAP };
+                        let h = lay.ys[row + 1] - lay.ys[row];
+                        let head = if lay.repeat_header && row > 0 { lay.ys[1] } else { 0.0 };
+                        let turn = |f: &mut Frames| {
+                            f.next_frame();
+                            if head > 0.0 && head < f.frame() / 2.0 {
+                                let (x, y) = (f.left(), f.y);
+                                f.put(Item::Row { para: i, lay: lay.clone(), row: 0, x, y, from: 0.0, h: head, repeated: true });
+                                f.y += head;
+                            }
+                        };
+                        if h + extra > f.room() && !f.at_top() && h + extra <= f.frame() - head {
+                            turn(&mut f);
+                        }
+                        f.add_notes(row_notes.into_iter());
+                        // A row taller than a page goes on over pages, cut between lines.
+                        let mut from = 0.0;
+                        loop {
+                            let room = f.room();
+                            if h - from <= room + 0.01 {
+                                let (x, y) = (f.left(), f.y);
+                                f.put(Item::Row { para: i, lay: lay.clone(), row, x, y, from, h: h - from, repeated: false });
+                                f.y += h - from;
+                                break;
+                            }
+                            let cut = row_cut(&lay, row, from, room);
+                            if cut <= from + 0.5 {
+                                if f.at_top() {
+                                    // Nothing fits even on an empty page: cut where the page ends.
+                                    let (x, y) = (f.left(), f.y);
+                                    f.put(Item::Row { para: i, lay: lay.clone(), row, x, y, from, h: room.max(1.0), repeated: false });
+                                    from += room.max(1.0);
+                                }
+                            } else {
+                                let (x, y) = (f.left(), f.y);
+                                f.put(Item::Row { para: i, lay: lay.clone(), row, x, y, from, h: cut - from, repeated: false });
+                                from = cut;
+                            }
+                            f.next_frame();
+                        }
+                    }
+                    f.y += 6.0;
+                }
+                BlockKind::Text(lay) => {
+                    let (keep_next, keep_lines, widow) = p.keeps(&look);
+                    if keep_next && !f.at_top() {
+                        let mut need = 0.0f64;
+                        let mut j = i;
+                        while j < ps.len() && need <= f.frame() {
+                            let q = &ps[j];
+                            if q.is_block() {
+                                if let (true, BlockKind::Table(t)) = (j > i, kind!(j)) {
+                                    need += t.ys.get(1).copied().unwrap_or(0.0);
+                                }
+                                break;
+                            }
+                            let BlockKind::Text(b) = kind!(j) else { break };
+                            let l = look!(q);
+                            let (kn, kl, wc) = q.keeps(&l);
+                            let (bf, af) = block::spaces(ps, j, &l);
+                            let bf = if j > i { bf } else { 0.0 };
+                            if j > i && !kn {
+                                let hs: Vec<f32> = b.lines.iter().map(|l| l.height as f32).collect();
+                                need += bf + f64::from(paging::kept_height(&hs, kl, wc));
+                                break;
+                            }
+                            need += bf + b.height + af;
+                            if !kn {
+                                break;
+                            }
+                            j += 1;
+                        }
+                        if paging::break_before(need as f32, (f.room() - before) as f32, f.frame() as f32, false) {
+                            f.next_frame();
+                        }
+                    }
+                    if !f.at_top() {
+                        f.y += before;
+                    }
+                    // A line and the footnotes that it names go on one page, so they count together.
+                    let with_notes = lay.lines.iter().any(|l| !l.notes.is_empty());
+                    let heights: Vec<f32> = if with_notes {
+                        lay.lines.iter().map(|l| (l.height + l.notes.iter().map(|&n| note!(n).height + 2.0).sum::<f64>() + if l.notes.is_empty() { 0.0 } else { NOTE_GAP }) as f32).collect()
+                    } else {
+                        lay.lines.iter().map(|l| l.height as f32).collect()
+                    };
+                    let total: f64 = heights.iter().map(|h| f64::from(*h)).sum();
+                    let plan = if total <= f.room() + 0.05 { vec![heights.len() as u32] } else { paging::split_lines(&heights, f.room() as f32, f.frame() as f32, f.at_top(), keep_lines, widow) };
+                    let mut line = 0usize;
+                    for (k, n) in plan.iter().enumerate() {
+                        if k > 0 {
+                            f.next_frame();
+                        }
+                        let end = (line + *n as usize).min(lay.lines.len());
+                        if end <= line {
+                            continue;
+                        }
+                        if with_notes {
+                            let named: Vec<usize> = lay.lines[line..end].iter().flat_map(|l| l.notes.iter().copied()).collect();
+                            let all: Vec<Rc<ParaLay>> = named.into_iter().map(|n| note!(n)).collect();
+                            f.add_notes(all.into_iter());
+                        }
+                        let (x, y) = (f.left(), f.y);
+                        f.put(Item::Text { para: i, lay: lay.clone(), first: line, end, x, y, number: line_no });
+                        line_no += (end - line) as u32;
+                        f.y += lay.lines[line..end].iter().map(|l| l.height).sum::<f64>();
+                        line = end;
+                    }
+                    if lay.rule != 0 {
+                        f.y += 5.0;
+                    }
+                    f.y += after;
+                }
+            }
+            if p.section_break && i + 1 < ps.len() {
+                f.section += 1;
+                f.new_page();
+            }
+        }
+        if done && !doc.endnotes.is_empty() {
+            f.y += 12.0;
+            for (k, t) in doc.endnotes.iter().enumerate() {
+                let lay = self.note(&documents_core::doc::endnotes::sup(k + 1), t, &body, col_w, env);
+                if lay.height > f.room() && !f.at_top() {
+                    f.next_frame();
+                }
+                let (x, y) = (f.left(), f.y);
+                f.y += lay.height + 2.0;
+                f.put(Item::Note { lay, x, y });
+            }
+        }
+        f.finish_page();
+        let pages = f.pages;
+        if done {
+            // What was not used in the last two runs goes (two, so that Undo finds its paragraphs).
+            let run = self.run;
+            self.cache.retain(|_, v| run.wrapping_sub(v.1) < 2);
+        }
+        let mut index = vec![Vec::new(); ps.len()];
+        for (pi, page) in pages.iter().enumerate() {
+            for (ii, it) in page.items.iter().enumerate() {
+                if let (Some(p), false) = (it.para(), matches!(it, Item::Row { repeated: true, .. })) {
+                    index[p].push((pi as u32, ii as u32));
+                }
+            }
+        }
+        DocLayout { pages, setup, done, index }
+    }
+}
+
+thread_local! {
+    static EMPTY: Doc = Doc::new(Vec::new(), documents_core::doc::Looks::default());
+}
+
+/// Where a tall row is cut: the lowest place under `room` where no line of any cell is cut in two.
+fn row_cut(t: &TableLay, row: usize, from: f64, room: f64) -> f64 {
+    let limit = from + room;
+    let mut edges: Vec<(f64, f64)> = Vec::new();
+    for k in t.cells.iter().filter(|k| k.r == row) {
+        let y0 = t.content_y(k);
+        for b in &k.blocks {
+            match &b.kind {
+                BlockKind::Text(p) => edges.extend(p.lines.iter().map(|l| (y0 + b.y + l.top, y0 + b.y + l.top + l.height))),
+                _ => edges.push((y0 + b.y, y0 + b.y + b.h)),
+            }
+        }
+    }
+    let ok = |c: f64| !edges.iter().any(|(a, b)| *a < c - 0.01 && *b > c + 0.01);
+    if ok(limit) {
+        return limit;
+    }
+    edges.iter().flat_map(|e| [e.0, e.1]).filter(|c| *c <= limit && *c > from && ok(*c)).fold(from, f64::max)
+}
+
+/// One run of lines on a page with its address: the parts that an editor works with.
+pub struct Frag<'a> {
+    pub at: Addr,
+    pub lay: &'a ParaLay,
+    pub first: usize,
+    pub end: usize,
+    pub x: f64,
+    pub y: f64,
+    /// Left and right edge of the column or cell.
+    pub span: (f64, f64),
+}
+
+impl Frag<'_> {
+    pub fn line_y(&self, k: usize) -> f64 {
+        self.y + self.lay.lines[k].top - self.lay.lines[self.first].top
+    }
+}
+
+impl DocLayout {
+    pub fn size(&self) -> (f64, f64) {
+        (f64::from(self.setup.w), f64::from(self.setup.h))
+    }
+
+    /// The first page that a body paragraph is on.
+    pub fn page_of(&self, para: usize) -> Option<usize> {
+        self.index.get(para)?.first().map(|(p, _)| *p as usize)
+    }
+
+    fn item_frags<'a>(it: &'a Item, out: &mut Vec<Frag<'a>>) {
+        match it {
+            Item::Text { para, lay, first, end, x, y, .. } => {
+                let w = lay.x + pt(lay.layout.width());
+                out.push(Frag { at: Addr::body(*para), lay, first: *first, end: *end, x: *x + lay.x, y: *y, span: (*x, *x + w) });
+            }
+            Item::Row { para, lay, row, x, y, from, h, repeated: false } => {
+                for k in lay.cells.iter().filter(|k| k.r == *row) {
+                    let y0 = lay.content_y(k) - from;
+                    for b in &k.blocks {
+                        let BlockKind::Text(p) = &b.kind else { continue };
+                        // Only the lines of this piece of the row (a merged cell may go on under it).
+                        let max = if k.rs > 1 { f64::MAX } else { *h + 0.5 };
+                        let seen = |l: &block::Line| y0 + b.y + l.top >= -0.5 && y0 + b.y + l.top + l.height * 0.5 <= max;
+                        let Some(first) = p.lines.iter().position(seen) else { continue };
+                        let end = p.lines.iter().rposition(seen).map_or(first, |e| e + 1);
+                        out.push(Frag {
+                            at: Addr::cell(*para, k.r, k.c, b.para),
+                            lay: p,
+                            first,
+                            end,
+                            x: x + k.x + lay.pad + p.x,
+                            y: y + y0 + b.y + p.lines[first].top,
+                            span: (x + k.x, x + k.x + k.w),
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Every piece of text on a page.
+    pub fn frags(&self, page: usize) -> Vec<Frag<'_>> {
+        let mut out = Vec::new();
+        if let Some(p) = self.pages.get(page) {
+            p.items.iter().for_each(|it| Self::item_frags(it, &mut out));
+        }
+        out
+    }
+
+    fn frags_of(&self, para: usize) -> Vec<(usize, Frag<'_>)> {
+        let mut out = Vec::new();
+        for (p, i) in self.index.get(para).map_or(&[][..], Vec::as_slice) {
+            let mut v = Vec::new();
+            Self::item_frags(&self.pages[*p as usize].items[*i as usize], &mut v);
+            out.extend(v.into_iter().map(|f| (*p as usize, f)));
+        }
+        out
+    }
+
+    /// The box of a picture, a text box or a table on its first page.
+    pub fn object_rect(&self, para: usize) -> Option<(usize, (f64, f64, f64, f64))> {
+        let v = self.index.get(para)?;
+        let (p, i) = v.first()?;
+        let mut r = self.pages[*p as usize].items[*i as usize].rect();
+        for (q, j) in v.iter().skip(1).filter(|(q, _)| q == p) {
+            let o = self.pages[*q as usize].items[*j as usize].rect();
+            r.3 = (o.1 + o.3 - r.1).max(r.3);
+        }
+        Some((*p as usize, r))
+    }
+
+    /// Where the caret for a position is.
+    pub fn caret(&self, pos: Pos) -> Option<Place> {
+        let mut best = None;
+        for (page, f) in self.frags_of(pos.at.para).into_iter().filter(|(_, f)| f.at == pos.at) {
+            for k in f.first..f.end {
+                let l = &f.lay.lines[k];
+                if l.start <= pos.off && pos.off <= l.start + l.len {
+                    let x = f.x + l.x + pt(l.line.index_to_x(pos.off as i32, false));
+                    best = Some(Place { page, x, y: f.line_y(k), h: l.height });
+                }
+            }
+        }
+        best.or_else(|| {
+            let (page, (x, y, w, h)) = self.object_rect(pos.at.para)?;
+            Some(Place { page, x: if pos.off == 0 { x } else { x + w }, y, h: h.min(400.0) })
+        })
+    }
+
+    /// First and last position of the line that a position is on.
+    pub fn line_ends(&self, pos: Pos) -> (usize, usize) {
+        let mut best = (pos.off, pos.off);
+        for (_, f) in self.frags_of(pos.at.para).into_iter().filter(|(_, f)| f.at == pos.at) {
+            for l in &f.lay.lines[f.first..f.end] {
+                if l.start <= pos.off && pos.off <= l.start + l.len {
+                    let text = f.lay.layout.text();
+                    let s = text.get(l.start..l.start + l.len).unwrap_or("");
+                    // The space at a soft break belongs to this line, but the caret after it is on the next one.
+                    let soft = l.start + l.len < f.lay.text_len && !text[l.start + l.len..].starts_with('\n');
+                    let end = if soft { l.start + s.trim_end_matches(' ').len().max(s.len().saturating_sub(1)) } else { l.start + l.len };
+                    best = (l.start, end);
+                }
+            }
+        }
+        best
+    }
+
+    fn at_x(f: &Frag, k: usize, x: f64) -> usize {
+        let l = &f.lay.lines[k];
+        if l.len == 0 {
+            return l.start;
+        }
+        let hit = l.line.x_to_index(units(x - f.x - l.x));
+        let (index, trailing) = (hit.index().max(0) as usize, hit.trailing());
+        let text = f.lay.layout.text();
+        let mut off = index.min(text.len());
+        for _ in 0..trailing {
+            off += text[off..].chars().next().map_or(0, char::len_utf8);
+        }
+        let end = l.start + l.len;
+        // At a soft break the end of the line is also the start of the next: stay on this line.
+        if off >= end && end < f.lay.text_len && !text[end..].starts_with('\n') {
+            off = end - text[l.start..end].chars().next_back().map_or(0, char::len_utf8);
+        }
+        off.min(end)
+    }
+
+    /// What is at a point of a page. Outside of the text it gives the nearest place.
+    pub fn hit(&self, page: usize, x: f64, y: f64) -> Option<Hit> {
+        let p = self.pages.get(page)?;
+        let away = |a: f64, lo: f64, hi: f64| (lo - a).max(a - hi).max(0.0);
+        let near = p
+            .items
+            .iter()
+            .filter(|i| i.para().is_some() && !matches!(i, Item::Row { repeated: true, .. }))
+            .map(|i| (i, i.rect()))
+            // A column beside the point is nearer than a line over it.
+            .min_by(|(_, a), (_, b)| {
+                let d = |r: &(f64, f64, f64, f64)| away(y, r.1, r.1 + r.3) + 3.0 * away(x, r.0 - 12.0, r.0 + r.2 + 12.0);
+                d(a).total_cmp(&d(b))
+            })?;
+        let (it, r) = near;
+        let on = away(x, r.0, r.0 + r.2) == 0.0 && away(y, r.1, r.1 + r.3) == 0.0;
+        let para = it.para()?;
+        if matches!(it, Item::Picture { .. } | Item::Box { .. }) {
+            let after = if on { x > r.0 + r.2 / 2.0 } else { y > r.1 + r.3 || x > r.0 + r.2 };
+            return Some(Hit { pos: Pos::new(Addr::body(para), usize::from(after)), object: on.then_some(para), inside: on });
+        }
+        let mut fr = Vec::new();
+        Self::item_frags(it, &mut fr);
+        // In a table: the cell of the point first, then the nearest line in it.
+        let best = fr.iter().min_by(|a, b| {
+            let d = |f: &Frag| {
+                let bottom = f.line_y(f.end - 1) + f.lay.lines[f.end - 1].height;
+                1000.0 * away(x, f.span.0, f.span.1) + away(y, f.y, bottom)
+            };
+            d(a).total_cmp(&d(b))
+        });
+        let Some(f) = best else { return Some(Hit { pos: Pos::new(Addr::body(para), 0), object: None, inside: false }) };
+        let k = (f.first..f.end).find(|&k| y < f.line_y(k) + f.lay.lines[k].height).unwrap_or(f.end - 1);
+        let l = &f.lay.lines[k];
+        let inside = on && x >= f.x + l.x - 2.0 && x <= f.x + l.x + l.width + 2.0;
+        Some(Hit { pos: Pos::new(f.at, Self::at_x(f, k, x)), object: None, inside })
+    }
+
+    /// The position one line up or down, as near to `goal` (an x on the page) as possible.
+    pub fn vertical(&self, pos: Pos, down: bool, goal: f64) -> Option<Pos> {
+        let c = self.caret(pos)?;
+        let mut page = c.page;
+        let mut from = if down { c.y + c.h - 0.5 } else { c.y + 0.5 };
+        loop {
+            let fr = self.frags(page);
+            let mut best: Option<(f64, usize, usize)> = None;
+            for (i, f) in fr.iter().enumerate() {
+                for k in f.first..f.end {
+                    let (top, h) = (f.line_y(k), f.lay.lines[k].height);
+                    let dy = if down { top - from } else { from - (top + h) };
+                    if dy < -0.6 {
+                        continue;
+                    }
+                    let dx = (f.span.0 - goal).max(goal - f.span.1).max(0.0);
+                    let d = dy + 3.0 * dx;
+                    if best.is_none_or(|b| d < b.0) {
+                        best = Some((d, i, k));
+                    }
+                }
+            }
+            if let Some((_, i, k)) = best {
+                return Some(Pos::new(fr[i].at, Self::at_x(&fr[i], k, goal)));
+            }
+            if down {
+                page += 1;
+                from = 0.0;
+                if page >= self.pages.len() {
+                    return None;
+                }
+            } else {
+                page = page.checked_sub(1)?;
+                from = self.size().1;
+            }
+        }
+    }
+
+    /// The boxes to mark for a selection from `a` to `b` in one story (a <= b), as (page, x, y, w, h).
+    pub fn marked(&self, a: Pos, b: Pos) -> Vec<(usize, f64, f64, f64, f64)> {
+        let mut out = Vec::new();
+        for para in a.at.para..=b.at.para {
+            if a.at.cell.is_none() {
+                // Whole tables and pictures between the ends.
+                let whole = (para > a.at.para || a.off == 0) && (para < b.at.para || b.off > 0);
+                for (p, i) in self.index.get(para).map_or(&[][..], Vec::as_slice) {
+                    let it = &self.pages[*p as usize].items[*i as usize];
+                    if whole && !matches!(it, Item::Text { .. }) {
+                        let r = it.rect();
+                        out.push((*p as usize, r.0, r.1, r.2, r.3));
+                    }
+                }
+            }
+            for (page, f) in self.frags_of(para) {
+                if !f.at.same_story(&a.at) {
+                    continue;
+                }
+                let key = (f.at.para, f.at.sub);
+                let (ka, kb) = ((a.at.para, a.at.sub), (b.at.para, b.at.sub));
+                if key < ka || key > kb {
+                    continue;
+                }
+                let from = if key == ka { a.off } else { 0 };
+                let to = if key == kb { b.off } else { usize::MAX };
+                for k in f.first..f.end {
+                    let l = &f.lay.lines[k];
+                    let (s, e) = (l.start.max(from), (l.start + l.len).min(to));
+                    // A line break inside the selection shows as a small box after the text.
+                    let brk = to > l.start + l.len && from <= l.start + l.len && k + 1 == f.lay.lines.len() && key < kb;
+                    if s > e || (s == e && !brk) {
+                        continue;
+                    }
+                    let (y, h) = (f.line_y(k), l.height);
+                    if s < e {
+                        // Text of two directions gives more than one range. The ranges count from the left of the line.
+                        let origin = l.line.x_ranges(l.start as i32, (l.start + l.len) as i32).first().copied().unwrap_or(0);
+                        for r in l.line.x_ranges(s as i32, e as i32).chunks_exact(2) {
+                            out.push((page, f.x + l.x + pt(r[0] - origin), y, pt(r[1] - r[0]), h));
+                        }
+                    }
+                    if brk {
+                        out.push((page, f.x + l.x + l.width, y, 4.0, h));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The blocks of a cell, for pictures in it.
+    pub fn table(&self, para: usize) -> Option<&Rc<TableLay>> {
+        let (p, i) = self.index.get(para)?.first()?;
+        match &self.pages[*p as usize].items[*i as usize] {
+            Item::Row { lay, .. } => Some(lay),
+            _ => None,
+        }
+    }
+
+    /// A number that changes when the drawing of a page changes.
+    pub fn signature(&self, page: usize) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        if let Some(p) = self.pages.get(page) {
+            (p.section, p.notes_rule.map(f64::to_bits)).hash(&mut h);
+            for it in &p.items {
+                let r = it.rect();
+                [r.0, r.1, r.2, r.3].iter().for_each(|v| v.to_bits().hash(&mut h));
+                match it {
+                    Item::Text { lay, first, end, number, .. } => (lay.id, first, end, number).hash(&mut h),
+                    Item::Row { lay, row, from, .. } => (lay.id, row, from.to_bits()).hash(&mut h),
+                    Item::Picture { lay, .. } => lay.id.hash(&mut h),
+                    Item::Box { lay, .. } => lay.id.hash(&mut h),
+                    Item::Note { lay, .. } => lay.id.hash(&mut h),
+                }
+            }
+        }
+        h.finish()
+    }
+}
+
+/// The blocks of a story, for callers outside this module.
+pub type Blocks = Vec<Block>;

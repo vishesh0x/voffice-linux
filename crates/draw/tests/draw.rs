@@ -1,0 +1,129 @@
+//! Lays out and draws every fixture of the core, and checks the answers that the editors need.
+
+use std::path::{Path, PathBuf};
+use voffice_draw::export::{self, DeckPages, DocPages, Pages, SheetPages};
+use voffice_draw::word::{Addr, Layouter, Pos, View};
+use voffice_files::{open, Content};
+
+fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() { files(&p, out) } else { out.push(p) }
+    }
+}
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core/rust/core/tests/fixtures")
+}
+
+#[test]
+fn every_fixture_makes_a_pdf_with_its_pages() {
+    let mut all = Vec::new();
+    files(&fixtures(), &mut all);
+    let mut made = 0;
+    for p in all {
+        let Ok((content, _)) = open(&p, None) else { continue };
+        let mut pages: Box<dyn Pages> = match content {
+            Content::Word(d) => Box::new(DocPages::new(&d)),
+            Content::Sheet(w) => {
+                let n = w.book.sheets.len();
+                Box::new(SheetPages::new(w.book, &(0..n).collect::<Vec<_>>()))
+            }
+            Content::Slides(mut d) => Box::new(DeckPages::new(d.deck(), true)),
+            _ => continue,
+        };
+        let n = pages.count();
+        assert!(n > 0, "{p:?} has no pages");
+        let bytes = export::pdf(pages.as_mut(), "x").unwrap();
+        assert_eq!(documents_core::pdf::page_count(&bytes).unwrap(), n, "{p:?}");
+        made += 1;
+    }
+    assert!(made > 40, "only {made} files were drawn");
+}
+
+#[test]
+fn a_caret_goes_to_each_letter_and_back() {
+    for name in ["complex/complex.docx", "corpus/report.docx", "corpus/hf-notes.odt", "text/rtl-emoji.txt"] {
+        let (Content::Word(d), _) = open(&fixtures().join(name), None).unwrap() else { panic!() };
+        let l = Layouter::default().run(&d, View { show_changes: true }, None);
+        let mut checked = 0;
+        for (i, p) in d.paras.iter().enumerate().filter(|(_, p)| !p.is_block()) {
+            let t = p.text();
+            for (off, ch) in t.char_indices() {
+                let pos = Pos::new(Addr::body(i), off);
+                let c = l.caret(pos).unwrap_or_else(|| panic!("{name}: no place for {pos:?}"));
+                assert!(c.h > 0.0 && c.page < l.pages.len());
+                // A point inside the letter finds a place at the letter, in text of one direction.
+                let next = l.caret(Pos::new(Addr::body(i), off + ch.len_utf8())).unwrap();
+                if t.chars().all(|c| c < '\u{590}') && ch.is_ascii_alphanumeric() && next.y == c.y && next.x > c.x + 0.5 {
+                    let h = l.hit(c.page, c.x + (next.x - c.x) * 0.2, c.y + c.h / 2.0).unwrap();
+                    assert_eq!(h.pos, pos, "{name}: {t:?}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0 || name.starts_with("text"), "{name}");
+    }
+}
+
+#[test]
+fn down_from_the_start_visits_every_page_and_up_comes_back() {
+    let (Content::Word(d), _) = open(&fixtures().join("complex/complex.docx"), None).unwrap() else { panic!() };
+    let l = Layouter::default().run(&d, View { show_changes: true }, None);
+    let mut pos = Pos::default();
+    let mut pages = std::collections::BTreeSet::new();
+    let mut steps = 0;
+    while let Some(n) = l.vertical(pos, true, 100.0) {
+        assert_ne!(n, pos);
+        pos = n;
+        pages.insert(l.caret(pos).unwrap().page);
+        steps += 1;
+        assert!(steps < 5000, "the caret goes round in a circle");
+    }
+    assert_eq!(pos.at.para, d.paras.len() - 1);
+    // Pages with only a picture have no line for the caret.
+    assert!(pages.len() + 2 >= l.pages.len(), "{} of {} pages", pages.len(), l.pages.len());
+    let mut back = 0;
+    while let Some(n) = l.vertical(pos, false, 100.0) {
+        pos = n;
+        back += 1;
+        assert!(back < 5000);
+    }
+    assert_eq!(pos.at.para, 0);
+}
+
+#[test]
+fn a_budget_stops_the_layout_and_the_next_run_goes_on() {
+    use documents_core::doc::{Doc, Looks, PStyle, Para};
+    let ps = (0..20_000).map(|i| Para::text_para(PStyle::Body, &format!("Paragraph {i} with some words in it."))).collect();
+    let d = Doc::new(ps, Looks::default_looks());
+    let mut l = Layouter::default();
+    let v = View { show_changes: true };
+    let mut runs = 0;
+    loop {
+        let r = l.run(&d, v, Some(std::time::Duration::from_millis(60)));
+        runs += 1;
+        assert!(!r.pages.is_empty());
+        if r.done {
+            assert!(r.pages.len() > 400);
+            break;
+        }
+        assert!(runs < 500);
+    }
+    assert!(runs > 1);
+}
+
+#[test]
+fn the_axis_finds_the_place_of_each_row_and_the_row_of_each_place() {
+    let a = voffice_draw::sheet::Axis::new(20.0, 1000, [(2, 0.0), (5, 50.0), (999, 10.0)]);
+    let mut p = 0.0;
+    for i in 0..1000 {
+        assert_eq!(a.pos(i), p, "{i}");
+        if a.size(i) > 0.0 {
+            assert_eq!(a.at(p + 1.0), i);
+        }
+        p += a.size(i);
+    }
+    assert_eq!(a.total(), p);
+    assert_eq!((a.step(1, true), a.step(3, false), a.step(0, false), a.at(1e9)), (3, 1, 0, 999));
+}

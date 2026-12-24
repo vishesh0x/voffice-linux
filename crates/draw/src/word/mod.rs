@@ -1,0 +1,9 @@
+//! Documents on pages: text laid out with Pango, blocks put on pages with the core's rules for page breaks, and the
+//! questions an editor asks (where is this character, what is at this point).
+
+pub mod block;
+pub mod flow;
+pub mod paint;
+
+pub use block::{Block, BlockKind, Line, ParaLay, TableLay};
+pub use flow::{Addr, DocLayout, Item, Layouter, Page, Place, Pos, View};

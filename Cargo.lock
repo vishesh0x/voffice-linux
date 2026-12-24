@@ -2138,6 +2138,7 @@ dependencies = [
  "image",
  "pango",
  "pangocairo",
+ "voffice-files",
 ]
 
 [[package]]
