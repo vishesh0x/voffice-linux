@@ -174,6 +174,13 @@ pub fn step(now: f64, up: bool) -> f64 {
     }
 }
 
+/// The usual page: the one in the middle when all are in a row by their width. One wide page does not make all others small.
+pub fn usual(sizes: &[(f64, f64)]) -> (f64, f64) {
+    let mut l = sizes.to_vec();
+    l.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    l.get(l.len() / 2).map_or((1.0, 1.0), |s| (s.0.max(1.0), s.1.max(1.0)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,11 +203,4 @@ mod tests {
         assert_eq!(s.current(440.0, 300.0), 1);
         assert_eq!((step(100.0, true), step(100.0, false), step(110.0, false), step(500.0, true)), (125.0, 75.0, 100.0, 500.0));
     }
-}
-
-/// The usual page: the one in the middle when all are in a row by their width. One wide page does not make all others small.
-pub fn usual(sizes: &[(f64, f64)]) -> (f64, f64) {
-    let mut l = sizes.to_vec();
-    l.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    l.get(l.len() / 2).map_or((1.0, 1.0), |s| (s.0.max(1.0), s.1.max(1.0)))
 }
