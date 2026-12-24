@@ -14,6 +14,7 @@ use voffice_files::Family;
 
 struct Library {
     win: adw::ApplicationWindow,
+    split: adw::NavigationSplitView,
     list: gtk::Box,
     search: gtk::SearchEntry,
     side: gtk::ListBox,
@@ -206,7 +207,7 @@ impl Library {
         win.add_breakpoint(bp);
         split.set_show_content(true);
 
-        let l = Rc::new(Library { win: win.clone(), list, search, side, busy, busy_text, left, title, later: Later::default() });
+        let l = Rc::new(Library { win: win.clone(), split: split.clone(), list, search, side, busy, busy_text, left, title, later: Later::default() });
         window::drop_files(&win);
         win.connect_close_request(|_| {
             LIB.with(|l| l.borrow_mut().take());
@@ -391,6 +392,8 @@ impl Library {
         for (t, w) in [(size.as_str(), 9), (when, 7)] {
             let l = gtk::Label::builder().label(t).xalign(1.0).width_chars(w).build();
             l.add_css_class("data");
+            // In a narrow window the name needs the place.
+            self.split.bind_property("collapsed", &l, "visible").invert_boolean().sync_create().build();
             b.append(&l);
         }
         let star = ui::icon_button(if e.starred { "starred-symbolic" } else { "non-starred-symbolic" }, if e.starred { "Take the star off" } else { "Star" }, "");

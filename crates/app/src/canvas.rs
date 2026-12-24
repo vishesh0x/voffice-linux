@@ -31,6 +31,8 @@ mod imp {
         #[property(get, set, override_interface = gtk::Scrollable, builder(gtk::ScrollablePolicy::Natural))]
         pub vscroll_policy: Cell<gtk::ScrollablePolicy>,
         pub content: Cell<(f64, f64)>,
+        /// The width of the view when the pages were set.
+        pub seen: Cell<f64>,
         pub draw: RefCell<Option<Draw>>,
         pub resized: RefCell<Option<Box<dyn Fn(f64, f64)>>>,
         pub reader: RefCell<Option<Rc<dyn Reader>>>,
@@ -47,6 +49,7 @@ mod imp {
                 hscroll_policy: Cell::new(gtk::ScrollablePolicy::Natural),
                 vscroll_policy: Cell::new(gtk::ScrollablePolicy::Natural),
                 content: Default::default(),
+                seen: Cell::new(0.0),
                 draw: Default::default(),
                 resized: Default::default(),
                 reader: Default::default(),
@@ -238,6 +241,22 @@ impl Canvas {
             i.adjust();
         }
         self.queue_draw();
+    }
+
+    /// The same for pages: what is in the middle from left to right stays there, and new pages start in the middle.
+    pub fn set_pages(&self, w: f64, h: f64) {
+        let i = self.imp();
+        let old = i.content.get().0;
+        let view = f64::from(self.width());
+        let seen = i.seen.replace(view);
+        let at = self.scroll().0;
+        self.set_content(w, h);
+        if view > 0.0 && (old, seen) != (w, view) {
+            let mid = if old <= seen || seen <= 0.0 { 0.5 } else { (at + seen / 2.0) / old };
+            if let Some(a) = self.hadjustment() {
+                a.set_value(mid * w - view / 2.0);
+            }
+        }
     }
 
     pub fn scroll(&self) -> (f64, f64) {

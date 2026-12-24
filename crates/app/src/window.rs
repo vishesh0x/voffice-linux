@@ -41,6 +41,7 @@ pub struct DocWin {
 }
 
 struct FindBar {
+    row: gtk::Box,
     root: gtk::Revealer,
     entry: gtk::SearchEntry,
     count: gtk::Label,
@@ -205,17 +206,23 @@ fn is_simple(ext: &str) -> bool {
 
 impl DocWin {
     fn new(app: &adw::Application, ed: Ed, family: Family, origin: Origin, name: &str, host: &Rc<Host>) -> Rc<DocWin> {
-        let win = adw::ApplicationWindow::builder().application(app).default_width(1120).default_height(780).width_request(420).height_request(360).build();
+        let win = adw::ApplicationWindow::builder().application(app).default_width(1120).default_height(780).width_request(440).height_request(360).build();
         let title = adw::WindowTitle::new(name, "");
         let header = adw::HeaderBar::builder().title_widget(&title).build();
-        header.pack_start(&ui::icon_button("go-home-symbolic", "Library", "app.library"));
+        // What goes away in a narrow window. Each has another place: the main menu, or the keys.
+        let mut wide: Vec<gtk::Widget> = Vec::new();
+        let home = ui::icon_button("go-home-symbolic", "Library", "app.library");
+        header.pack_start(&home);
+        wide.push(home.upcast());
         let side = ed.side();
         if side.is_some() {
             header.pack_start(&ui::toggle("sidebar-show-symbolic", "Sidebar (F9)", "win.sidebar"));
         }
         if family != Family::Picture {
             header.pack_start(&ui::icon_button("edit-undo-symbolic", "Undo (Ctrl+Z)", "win.undo"));
-            header.pack_start(&ui::icon_button("edit-redo-symbolic", "Redo (Ctrl+Shift+Z)", "win.redo"));
+            let redo = ui::icon_button("edit-redo-symbolic", "Redo (Ctrl+Shift+Z)", "win.redo");
+            header.pack_start(&redo);
+            wide.push(redo.upcast());
         }
         let first = gio::Menu::new();
         first.append(Some("New window"), Some("app.library"));
@@ -241,14 +248,24 @@ impl DocWin {
         ui::name(&menu, "Main menu");
         header.pack_end(&menu);
         if family != Family::Picture {
-            header.pack_end(&ui::icon_button("edit-find-symbolic", "Find (Ctrl+F)", "win.find"));
+            let find = ui::icon_button("edit-find-symbolic", "Find (Ctrl+F)", "win.find");
+            header.pack_end(&find);
+            wide.push(find.upcast());
         }
         if family != Family::Picture {
             let save = gtk::Button::builder().label("Save").tooltip_text("Save (Ctrl+S)").action_name("win.save").build();
             header.pack_end(&save);
         }
         if family == Family::Slides {
-            let p = gtk::Button::builder().tooltip_text("Start the slide show (F5)").action_name("ed.present").child(&adw::ButtonContent::builder().icon_name("media-playback-start-symbolic").label("Present").build()).build();
+            let p = gtk::Button::builder().tooltip_text("Start the slide show (F5)").action_name("ed.present").build();
+            let icon = gtk::Image::from_icon_name("media-playback-start-symbolic");
+            let word = gtk::Label::new(Some("Present"));
+            let both = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            both.append(&icon);
+            both.append(&word);
+            p.set_child(Some(&both));
+            ui::name(&p, "Present");
+            wide.push(word.upcast());
             header.pack_end(&p);
         }
 
@@ -295,9 +312,11 @@ impl DocWin {
         folio.append(&stamp_at);
         folio.append(&message);
         folio.append(&count);
-        folio.append(&ui::icon_button("zoom-out-symbolic", "Zoom out (Ctrl+-)", "win.zoom::out"));
+        let (less, more) = (ui::icon_button("zoom-out-symbolic", "Zoom out (Ctrl+-)", "win.zoom::out"), ui::icon_button("zoom-in-symbolic", "Zoom in (Ctrl++)", "win.zoom::in"));
+        folio.append(&less);
         folio.append(&zoom);
-        folio.append(&ui::icon_button("zoom-in-symbolic", "Zoom in (Ctrl++)", "win.zoom::in"));
+        folio.append(&more);
+        wide.extend([less.upcast(), more.upcast(), count.clone().upcast()]);
 
         let split = adw::OverlaySplitView::builder().content(&ed.view()).min_sidebar_width(200.0).max_sidebar_width(300.0).sidebar_width_fraction(0.22).show_sidebar(side.is_some() && ed.side_first()).build();
         if let Some(s) = &side {
@@ -312,6 +331,15 @@ impl DocWin {
         // In a narrow window the side list lies over the document.
         let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 720.0, adw::LengthUnit::Sp));
         b.add_setter(&split, "collapsed", Some(&true.to_value()));
+        win.add_breakpoint(b);
+        let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 600.0, adw::LengthUnit::Sp));
+        b.add_setter(&split, "collapsed", Some(&true.to_value()));
+        for w in &wide {
+            b.add_setter(w, "visible", Some(&false.to_value()));
+        }
+        // The find bar has two lines.
+        b.add_setter(&find.row, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
+        b.add_setter(&find.with, "width-chars", Some(&14.to_value()));
         win.add_breakpoint(b);
 
         let saved = ed.revision();
@@ -567,6 +595,48 @@ impl DocWin {
         ui::keys(&self.ed.view(), &undo);
         if let Some(t) = tools {
             ui::keys(t, &undo);
+        }
+        // The keys go back to the document after a menu or a dialog: without this, they go nowhere.
+        let me = self.me.clone();
+        self.win.connect_focus_widget_notify(move |w| {
+            if gtk::prelude::GtkWindowExt::focus(w).is_none() {
+                let me = me.clone();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || {
+                    if let Some(w) = me.upgrade() {
+                        w.take_keys(None);
+                    }
+                });
+            }
+        });
+        let me = self.me.clone();
+        self.win.connect_visible_dialog_notify(move |w| {
+            if w.visible_dialog().is_none() {
+                let me = me.clone();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(80), move || {
+                    if let Some(w) = me.upgrade() {
+                        w.take_keys(None);
+                    }
+                });
+            }
+        });
+        let mut todo: Vec<gtk::Widget> = self.win.first_child().into_iter().collect();
+        while let Some(w) = todo.pop() {
+            todo.extend(w.next_sibling());
+            let Some(b) = w.downcast_ref::<gtk::MenuButton>() else {
+                todo.extend(w.first_child());
+                continue;
+            };
+            let me = self.me.clone();
+            b.connect_active_notify(move |b| {
+                if !b.is_active() {
+                    let (me, b) = (me.clone(), b.clone());
+                    glib::idle_add_local_once(move || {
+                        if let Some(w) = me.upgrade() {
+                            w.take_keys(Some(&b));
+                        }
+                    });
+                }
+            });
         }
         let me = self.me.clone();
         self.win.connect_close_request(move |_| {
@@ -912,6 +982,19 @@ impl DocWin {
         self.changed();
     }
 
+    /// Gives the keys to the document when no part of the window has them, or when `from` has them.
+    fn take_keys(&self, from: Option<&gtk::MenuButton>) {
+        let free = match gtk::prelude::GtkWindowExt::focus(&self.win) {
+            None => true,
+            // The item of a menu that opened a dialog.
+            Some(f) if !f.is_mapped() => true,
+            Some(f) => from.is_some_and(|b| f == *b.upcast_ref::<gtk::Widget>() || f.is_ancestor(b)),
+        };
+        if free && self.win.visible_dialog().is_none() {
+            self.ed.focus();
+        }
+    }
+
     async fn may_close(self: &Rc<DocWin>) -> bool {
         use adw::ResponseAppearance as A;
         self.win.present();
@@ -971,16 +1054,19 @@ impl FindBar {
         };
         let (case, whole) = (t("Aa", "Match capital letters"), t("“ab”", "Whole words only"));
         let row = gtk::Box::builder().spacing(4).halign(gtk::Align::Center).build();
-        row.append(&entry);
-        row.append(&ui::icon_button("go-up-symbolic", "Previous match (Shift+F3)", "win.find-previous"));
-        row.append(&ui::icon_button("go-down-symbolic", "Next match (F3)", "win.find-next"));
-        row.append(&case);
-        row.append(&whole);
-        row.append(&count);
+        let (what, how) = (gtk::Box::builder().spacing(4).build(), gtk::Box::builder().spacing(4).build());
+        row.append(&what);
+        row.append(&how);
+        what.append(&entry);
+        what.append(&ui::icon_button("go-up-symbolic", "Previous match (Shift+F3)", "win.find-previous"));
+        what.append(&ui::icon_button("go-down-symbolic", "Next match (F3)", "win.find-next"));
+        how.append(&case);
+        how.append(&whole);
+        how.append(&count);
         if replace {
-            row.append(&ui::icon_button("edit-find-replace-symbolic", "Replace (Ctrl+H)", "win.replace"));
+            how.append(&ui::icon_button("edit-find-replace-symbolic", "Replace (Ctrl+H)", "win.replace"));
         }
-        row.append(&ui::icon_button("window-close-symbolic", "Close (Esc)", "win.find-close"));
+        how.append(&ui::icon_button("window-close-symbolic", "Close (Esc)", "win.find-close"));
         let with = gtk::Entry::builder().placeholder_text("Replace with").width_chars(26).build();
         ui::name(&with, "Replace with");
         let replace_row = gtk::Box::builder().spacing(4).halign(gtk::Align::Center).visible(false).build();
@@ -994,7 +1080,7 @@ impl FindBar {
         let c = gtk::ShortcutController::new();
         c.add_shortcut(gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string("Escape"), Some(gtk::NamedAction::new("win.find-close"))));
         root.add_controller(c);
-        FindBar { root, entry, count, case, whole, replace_row, with }
+        FindBar { root, row, entry, count, case, whole, replace_row, with }
     }
 }
 

@@ -159,7 +159,7 @@ impl WordView {
 
     fn percent(&self) -> f64 {
         let l = self.layout();
-        let (w, h) = (0..l.pages.len()).map(|p| l.size(p)).fold((1.0f64, 1.0f64), |m, s| (m.0.max(s.0), m.1.max(s.1)));
+        let (w, h) = strip::usual(&(0..l.pages.len()).map(|p| l.size(p)).collect::<Vec<_>>());
         let (vw, vh) = (f64::from(self.canvas.width().max(200)), f64::from(self.canvas.height().max(200)));
         match self.mode.get() {
             Zoom::Width => ((vw - 2.0 * strip::PAD) / (w * PX) * 100.0).clamp(10.0, 500.0),
@@ -174,7 +174,7 @@ impl WordView {
         let s = Strip::new((0..l.pages.len()).map(|p| l.size(p)).collect(), self.percent() / 100.0 * PX);
         let size = (s.width, s.height);
         self.strip.replace(s);
-        self.canvas.set_content(size.0, size.1);
+        self.canvas.set_pages(size.0, size.1);
     }
 
     /// Call after every change of the document.
@@ -878,10 +878,13 @@ impl WordView {
     fn zoom_at(&self, z: Zoom, x: f64, y: f64) {
         let old = self.strip.borrow().zoom;
         let (sx, sy) = self.canvas.scroll();
+        let narrow = self.strip.borrow().width <= f64::from(self.canvas.width());
         self.mode.set(z);
         self.set_strip();
         let k = self.strip.borrow().zoom / old;
-        self.canvas.scroll_to((sx + x) * k - x, (sy + y) * k - y);
+        // Pages that did fill no more than the window stay in the middle.
+        let sx = if narrow { self.canvas.scroll().0 } else { (sx + x) * k - x };
+        self.canvas.scroll_to(sx, (sy + y) * k - y);
         self.host.folio();
     }
 

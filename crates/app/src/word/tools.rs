@@ -46,7 +46,7 @@ pub struct Tools {
     align: gtk::MenuButton,
     table: gtk::Box,
     picture: gtk::MenuButton,
-    review: gtk::Box,
+    review: gtk::ScrolledWindow,
 }
 
 impl Tools {
@@ -199,6 +199,7 @@ impl Tools {
         review.append(&ui::text_button("Reject all", "Reject all changes", "ed.change-reject-all"));
         let show = gtk::CheckButton::builder().label("Show them").action_name("ed.show-changes").margin_start(6).build();
         review.append(&show);
+        let review = ui::sideways(&review, "Recorded changes");
 
         let root = ui::bar(&[
             style.upcast_ref(),

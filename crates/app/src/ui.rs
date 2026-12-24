@@ -81,8 +81,25 @@ pub fn bar(items: &[&gtk::Widget]) -> gtk::ScrolledWindow {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     b.add_css_class("format-bar");
     items.iter().for_each(|w| b.append(*w));
-    let s = gtk::ScrolledWindow::builder().child(&b).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).build();
-    s.update_property(&[gtk::accessible::Property::Label("Format")]);
+    sideways(&b, "Format")
+}
+
+/// A row that scrolls to the side when it is wider than the window. The wheel moves it too.
+pub fn sideways(row: &gtk::Box, name: &str) -> gtk::ScrolledWindow {
+    let s = gtk::ScrolledWindow::builder().child(row).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).build();
+    s.add_css_class("undershoot-start");
+    s.add_css_class("undershoot-end");
+    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+    let at = s.hadjustment();
+    wheel.connect_scroll(move |_, _, dy| {
+        if at.upper() <= at.page_size() {
+            return glib::Propagation::Proceed;
+        }
+        at.set_value(at.value() + dy * 60.0);
+        glib::Propagation::Stop
+    });
+    s.add_controller(wheel);
+    s.update_property(&[gtk::accessible::Property::Label(name)]);
     s
 }
 

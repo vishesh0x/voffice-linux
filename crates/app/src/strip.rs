@@ -179,6 +179,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn one_wide_page_does_not_count() {
+        assert_eq!(usual(&[(612.0, 792.0), (842.0, 595.0), (612.0, 792.0)]), (612.0, 792.0));
+        assert_eq!(usual(&[]), (1.0, 1.0));
+    }
+
+    #[test]
     fn pages_have_places_and_places_have_pages() {
         let s = Strip::new(vec![(100.0, 200.0), (300.0, 100.0), (100.0, 100.0)], 2.0);
         assert_eq!((s.width, s.height), (664.0, 32.0 + 400.0 + 24.0 + 200.0 + 24.0 + 200.0 + 32.0));
@@ -190,4 +196,11 @@ mod tests {
         assert_eq!(s.current(440.0, 300.0), 1);
         assert_eq!((step(100.0, true), step(100.0, false), step(110.0, false), step(500.0, true)), (125.0, 75.0, 100.0, 500.0));
     }
+}
+
+/// The usual page: the one in the middle when all are in a row by their width. One wide page does not make all others small.
+pub fn usual(sizes: &[(f64, f64)]) -> (f64, f64) {
+    let mut l = sizes.to_vec();
+    l.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    l.get(l.len() / 2).map_or((1.0, 1.0), |s| (s.0.max(1.0), s.1.max(1.0)))
 }

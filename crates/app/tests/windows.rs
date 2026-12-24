@@ -129,6 +129,44 @@ fn close(w: &Rc<DocWin>) {
     let _ = c;
 }
 
+/// After a dialog that came from the menu, the keys go to the document again.
+fn keys_come_back(w: &Rc<DocWin>) {
+    let mut todo: Vec<gtk::Widget> = w.win.first_child().into_iter().collect();
+    let mut menu = None;
+    while let Some(x) = todo.pop() {
+        todo.extend(x.next_sibling());
+        todo.extend(x.first_child());
+        if let Some(b) = x.downcast_ref::<gtk::MenuButton>().filter(|b| b.is_primary()) {
+            menu = Some(b.clone());
+        }
+    }
+    let menu = menu.expect("the main menu");
+    menu.popup();
+    spin(200);
+    let pop = menu.popover().expect("a menu");
+    pop.child_focus(gtk::DirectionType::TabForward);
+    pop.child_focus(gtk::DirectionType::Down);
+    WidgetExt::activate_action(&w.win, "win.password", None).expect("the command");
+    menu.popdown();
+    spin(300);
+    assert!(w.win.visible_dialog().is_some(), "no dialog");
+    answer(w, false);
+    spin(500);
+    let f = gtk::prelude::GtkWindowExt::focus(&w.win);
+    assert!(f.as_ref().is_some_and(|f| f.is_mapped() && !f.is_ancestor(&menu) && f != menu.upcast_ref::<gtk::Widget>()), "the keys go to {f:?}");
+}
+
+/// A narrow window shows all of its parts.
+fn narrow(w: &Rc<DocWin>) {
+    let (a, b) = w.win.default_size();
+    w.win.set_default_size(440, 600);
+    spin(400);
+    let need = w.win.content().expect("content").measure(gtk::Orientation::Horizontal, -1).0;
+    assert!(w.win.width() <= 440 && need <= w.win.width(), "the window is {} wide and needs {need}", w.win.width());
+    w.win.set_default_size(a, b);
+    spin(300);
+}
+
 /// The same document. The time of the last change, in the properties of an Office file, is not a part of it.
 fn same(a: &[u8], b: &[u8]) -> bool {
     use documents_core::platform_logic::zip_read;
@@ -142,6 +180,8 @@ fn round(app: &adw::Application, path: &Path, skip: &[&str]) {
     let name = format!("copy.{ext}");
     let w = open(app, path);
     let first = bytes(&w, &name);
+    keys_come_back(&w);
+    narrow(&w);
     for yes in [false, true] {
         w.ed.focus();
         use_all(&w, skip, yes);
