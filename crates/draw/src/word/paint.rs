@@ -165,8 +165,8 @@ fn row(cr: &Context, t: &TableLay, r: usize, x: f64, y: f64, from: f64, h: f64) 
 }
 
 fn header_footer(cr: &Context, doc: &Doc, l: &DocLayout, text: &str, art: Option<&HfArt>, header: bool, page: usize) {
-    let pg = &l.setup;
-    let (w, h) = l.size();
+    let pg = l.setup(page);
+    let (w, h) = l.size(page);
     let pic = art.and_then(|a| a.pic.as_ref());
     let rule = art.and_then(|a| documents_core::slides::theme::parse_hex(&a.rule));
     if text.trim().is_empty() && pic.is_none() && rule.is_none() {
@@ -236,9 +236,9 @@ fn watermark(cr: &Context, text: &str, w: f64, h: f64) {
 
 /// Draws page `n` (from 0) with its top left corner at (0, 0), one unit for each point.
 pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
-    let (w, h) = l.size();
     let Some(page) = l.pages.get(n) else { return };
-    cr.fill_rect(0.0, 0.0, w, h, if l.setup.color != 0 { l.setup.color as u32 | 0xFF00_0000 } else { 0xFFFF_FFFF });
+    let (setup, (w, h)) = (&page.setup, l.size(n));
+    cr.fill_rect(0.0, 0.0, w, h, if setup.color != 0 { setup.color as u32 | 0xFF00_0000 } else { 0xFFFF_FFFF });
     watermark(cr, &doc.watermark, w, h);
     let no = n as u32 + 1;
     let own = hf::kind_on_page(no, doc.first_page, doc.even_odd) == hf::DEFAULT;
@@ -253,7 +253,7 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
         match it {
             Item::Text { lay, first, end, x, y, number, .. } => {
                 paragraph(cr, lay, *first, *end, *x, *y);
-                if l.setup.line_numbers {
+                if setup.line_numbers {
                     let d = fonts::desc(Some("Arial"), 7.0, false, false);
                     let mut ly = *y;
                     for (k, line) in lay.lines[*first..*end].iter().enumerate() {
@@ -271,7 +271,7 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
         }
     }
     if let Some(y) = page.notes_rule {
-        let x = f64::from(l.setup.left);
+        let x = f64::from(setup.left);
         cr.segment(x, y, x + 144.0, y, 0.5, 0xFF00_0000);
     }
 }

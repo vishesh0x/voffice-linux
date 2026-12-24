@@ -32,8 +32,8 @@ fn main() {
             let t = std::time::Instant::now();
             l.run(&d, View { show_changes: true }, None);
             println!("again in {:?}", t.elapsed());
-            let (w, h) = p.size();
             for i in 0..p.pages.len().min(12) {
+                let (w, h) = p.size(i);
                 save(out, &format!("p{}.png", i + 1), w, h, k, |cr| paint::page(cr, &d, &p, i));
             }
         }

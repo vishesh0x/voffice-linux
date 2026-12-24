@@ -252,22 +252,7 @@ pub fn add(v: &Rc<WordView>) {
         }
     });
     on(v, "page-break", |v| v.edit(WordEdit::page_break));
-    on(v, "section-break", |v| {
-        v.edit(|e| {
-            e.as_one(|e| {
-                e.format_paras(Kind::Other, |p| p.section_break = true);
-                let last = e.range().1;
-                e.select(last, last);
-                let n = e.doc.paras.iter().filter(|p| p.section_break).count();
-                e.set_rest(Kind::Other, |d| d.sections.resize(n.max(d.sections.len()), Default::default()));
-                if e.head.at.para + 1 == e.doc.paras.len() {
-                    let k = e.doc.paras.len();
-                    let to = voffice_draw::word::Pos::new(voffice_draw::word::Addr::body(k), 0);
-                    e.replace(k, 0, vec![Default::default()], (to, to), Kind::Other);
-                }
-            })
-        })
-    });
+    on(v, "section-break", |v| v.edit(WordEdit::end_section));
     on(v, "link", dialogs::link);
     on(v, "bookmark", dialogs::bookmark);
     on(v, "footnote", |v| dialogs::new_note(v, false));

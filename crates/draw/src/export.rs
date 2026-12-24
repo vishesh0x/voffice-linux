@@ -35,8 +35,8 @@ impl Pages for DocPages {
     fn count(&self) -> usize {
         self.layout.pages.len()
     }
-    fn size(&self, _: usize) -> (f64, f64) {
-        self.layout.size()
+    fn size(&self, page: usize) -> (f64, f64) {
+        self.layout.size(page)
     }
     fn draw(&mut self, cr: &Context, page: usize) {
         paint::page(cr, &self.doc, &self.layout, page);

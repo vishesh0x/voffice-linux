@@ -53,6 +53,7 @@ pub struct Page {
     pub notes_rule: Option<f64>,
     /// The section that the page starts in, from 0.
     pub section: usize,
+    pub setup: Rc<PageSetup>,
 }
 
 /// Where a caret is drawn.
@@ -81,7 +82,6 @@ pub struct View {
 
 pub struct DocLayout {
     pub pages: Vec<Page>,
-    pub setup: PageSetup,
     /// False when the time ran out: the pages at the end are missing, and the next run goes on.
     pub done: bool,
     /// The items of each body paragraph as (page, item).
@@ -95,8 +95,8 @@ pub struct Layouter {
     run: u32,
 }
 
-struct Frames<'a> {
-    setup: &'a PageSetup,
+struct Frames {
+    setup: Rc<PageSetup>,
     pages: Vec<Page>,
     cols: usize,
     col: usize,
@@ -111,7 +111,31 @@ struct Frames<'a> {
 /// The rule and the space over the first footnote of a page.
 const NOTE_GAP: f64 = 10.0;
 
-impl Frames<'_> {
+impl Frames {
+    /// Nothing is on the first page yet.
+    fn new(setup: Rc<PageSetup>) -> Frames {
+        let mut f = Frames { setup: setup.clone(), pages: vec![Page { setup: setup.clone(), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, notes_h: 0.0, notes: Vec::new(), section: 0 };
+        f.take(setup);
+        f.y = f.top;
+        f
+    }
+    fn take(&mut self, setup: Rc<PageSetup>) {
+        self.cols = setup.cols.clamp(1, 4) as usize;
+        let gap = f64::from(setup.col_gap) * (self.cols - 1) as f64;
+        self.col_w = ((f64::from(setup.text_width()) - gap) / self.cols as f64).max(20.0);
+        self.top = f64::from(setup.top);
+        self.setup = setup;
+    }
+    /// The next section starts on a new page, which can have another size.
+    fn next_section(&mut self, setup: Rc<PageSetup>) {
+        self.finish_page();
+        self.section += 1;
+        self.take(setup);
+        self.start_page();
+    }
+    fn page_h(&self) -> f64 {
+        f64::from(self.setup.h - self.setup.top - self.setup.bottom).max(20.0)
+    }
     fn left(&self) -> f64 {
         f64::from(self.setup.left) + self.col as f64 * (self.col_w + f64::from(self.setup.col_gap))
     }
@@ -148,7 +172,10 @@ impl Frames<'_> {
     }
     fn new_page(&mut self) {
         self.finish_page();
-        self.pages.push(Page { section: self.section, ..Default::default() });
+        self.start_page();
+    }
+    fn start_page(&mut self) {
+        self.pages.push(Page { section: self.section, setup: self.setup.clone(), ..Default::default() });
         self.col = 0;
         self.y = self.top;
     }
@@ -199,15 +226,11 @@ impl Layouter {
     pub fn run(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> DocLayout {
         let started = Instant::now();
         self.run = self.run.wrapping_add(1);
-        let setup = page_sane(&doc.looks.page);
+        let color = doc.looks.page.color;
+        let mut setups = doc.section_pages().into_iter().map(|p| Rc::new(PageSetup { color, ..page_sane(&p) }));
         let env = Env { doc, show_changes: view.show_changes };
-        let cols = setup.cols.clamp(1, 4) as usize;
-        let gap = if cols > 1 { f64::from(setup.col_gap) } else { 0.0 };
-        let text_w = f64::from(setup.text_width());
-        let col_w = ((text_w - gap * (cols - 1) as f64) / cols as f64).max(20.0);
-        let top = f64::from(setup.top);
-        let page_h = f64::from(setup.h - setup.top - setup.bottom).max(20.0);
-        let mut f = Frames { setup: &setup, pages: vec![Page::default()], cols, col: 0, col_w, y: top, top, notes_h: 0.0, notes: Vec::new(), section: 0 };
+        let mut f = Frames::new(setups.next().unwrap_or_default());
+        let (mut col_w, mut page_h, mut text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
         let ps = &doc.paras;
         let numbers = lists::numbers(ps);
         let body = doc.looks.body();
@@ -407,8 +430,10 @@ impl Layouter {
                 }
             }
             if p.section_break && i + 1 < ps.len() {
-                f.section += 1;
-                f.new_page();
+                if let Some(s) = setups.next() {
+                    f.next_section(s);
+                    (col_w, page_h, text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
+                }
             }
         }
         if done && !doc.endnotes.is_empty() {
@@ -438,7 +463,7 @@ impl Layouter {
                 }
             }
         }
-        DocLayout { pages, setup, done, index }
+        DocLayout { pages, done, index }
     }
 }
 
@@ -485,8 +510,15 @@ impl Frag<'_> {
 }
 
 impl DocLayout {
-    pub fn size(&self) -> (f64, f64) {
-        (f64::from(self.setup.w), f64::from(self.setup.h))
+    pub fn size(&self, page: usize) -> (f64, f64) {
+        let s = self.setup(page);
+        (f64::from(s.w), f64::from(s.h))
+    }
+
+    /// The paper and the margins of a page. A page that is not there has those of the last one.
+    pub fn setup(&self, page: usize) -> &PageSetup {
+        // There is always one page.
+        &self.pages[page.min(self.pages.len() - 1)].setup
     }
 
     /// The first page that a body paragraph is on.
@@ -684,7 +716,7 @@ impl DocLayout {
                 }
             } else {
                 page = page.checked_sub(1)?;
-                from = self.size().1;
+                from = self.size(page).1;
             }
         }
     }
@@ -753,7 +785,7 @@ impl DocLayout {
     pub fn signature(&self, page: usize) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         if let Some(p) = self.pages.get(page) {
-            (p.section, p.notes_rule.map(f64::to_bits)).hash(&mut h);
+            (p.section, format!("{:?}", p.setup), p.notes_rule.map(f64::to_bits)).hash(&mut h);
             for it in &p.items {
                 let r = it.rect();
                 [r.0, r.1, r.2, r.3].iter().for_each(|v| v.to_bits().hash(&mut h));

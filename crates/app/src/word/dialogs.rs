@@ -250,7 +250,10 @@ const PAPERS: [(&str, f32, f32); 7] =
     [("A4", 595.3, 841.9), ("Letter", 612.0, 792.0), ("Legal", 612.0, 1008.0), ("A3", 841.9, 1190.6), ("A5", 419.5, 595.3), ("B5", 498.9, 708.7), ("Executive", 522.0, 756.0)];
 
 pub fn page_setup(v: &Rc<WordView>) {
-    let p0: PageSetup = v.ed.borrow().doc.looks.page.clone();
+    let (p0, more): (PageSetup, bool) = {
+        let e = v.ed.borrow();
+        (e.page_here(), e.doc.paras.iter().any(|p| p.section_break))
+    };
     let wide = p0.w > p0.h;
     let (pw, ph) = if wide { (p0.h, p0.w) } else { (p0.w, p0.h) };
     let mut names: Vec<String> = PAPERS.iter().map(|p| p.0.to_string()).collect();
@@ -273,13 +276,19 @@ pub fn page_setup(v: &Rc<WordView>) {
     m.iter().for_each(|r| g.add(r));
     page.add(&g);
     let g = adw::PreferencesGroup::new();
-    let cols = spin("Columns", f64::from(p0.cols.max(1)), 1.0, 6.0, 1.0, 0);
+    let cols = spin("Columns", f64::from(p0.cols.max(1)), 1.0, 4.0, 1.0, 0);
     let gap = spin("Space between columns in millimetres", mm(p0.col_gap), 0.0, 60.0, 1.0, 1);
     let nums = adw::SwitchRow::builder().title("Line numbers").active(p0.line_numbers).build();
     g.add(&cols);
     g.add(&gap);
     g.add(&nums);
     page.add(&g);
+    let whole = adw::SwitchRow::builder().title("Use for the whole document").subtitle("Otherwise only for the section with the caret").active(!more).build();
+    if more {
+        let g = adw::PreferencesGroup::new();
+        g.add(&whole);
+        page.add(&g);
+    }
     let (d, ok) = sheet("Page setup", 460, &page);
     let (me, d2) = (v.clone(), d.clone());
     ok.connect_clicked(move |_| {
@@ -294,7 +303,7 @@ pub fn page_setup(v: &Rc<WordView>) {
             me.host.say("The margins leave no room for text. Use smaller margins.");
             return;
         }
-        me.ed.borrow_mut().set_rest(Kind::Other, |d| d.looks.page = n);
+        me.ed.borrow_mut().set_page(n, whole.is_active());
         me.changed_all();
         d2.close();
     });

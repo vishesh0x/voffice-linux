@@ -158,7 +158,8 @@ impl WordView {
     }
 
     fn percent(&self) -> f64 {
-        let (w, h) = self.layout.borrow().size();
+        let l = self.layout();
+        let (w, h) = (0..l.pages.len()).map(|p| l.size(p)).fold((1.0f64, 1.0f64), |m, s| (m.0.max(s.0), m.1.max(s.1)));
         let (vw, vh) = (f64::from(self.canvas.width().max(200)), f64::from(self.canvas.height().max(200)));
         match self.mode.get() {
             Zoom::Width => ((vw - 2.0 * strip::PAD) / (w * PX) * 100.0).clamp(10.0, 500.0),
@@ -170,7 +171,7 @@ impl WordView {
 
     fn set_strip(&self) {
         let l = self.layout();
-        let s = Strip::new(vec![l.size(); l.pages.len()], self.percent() / 100.0 * PX);
+        let s = Strip::new((0..l.pages.len()).map(|p| l.size(p)).collect(), self.percent() / 100.0 * PX);
         let size = (s.width, s.height);
         self.strip.replace(s);
         self.canvas.set_content(size.0, size.1);
@@ -486,7 +487,7 @@ impl WordView {
             }
             return false;
         }
-        if !hit.inside && (py < f64::from(l.setup.top) || py > l.size().1 - f64::from(l.setup.bottom)) {
+        if !hit.inside && (py < f64::from(l.setup(page).top) || py > l.size(page).1 - f64::from(l.setup(page).bottom)) {
             dialogs::headers(&me);
             return true;
         }
@@ -497,7 +498,7 @@ impl WordView {
         self.pointer.set((x, y));
         if let Some((i, frac, x0)) = self.resize.get() {
             let l = self.layout();
-            let width = f64::from(l.setup.text_width()) * self.strip.borrow().zoom;
+            let width = f64::from(l.setup(l.page_of(i).unwrap_or(0)).text_width()) * self.strip.borrow().zoom;
             let f = (f64::from(frac) + (x - x0) / width).clamp(0.03, 1.0) as f32;
             self.edit(|e| {
                 e.change_para(i, Kind::Live(40), |p| {
@@ -957,8 +958,7 @@ impl WordView {
     }
 
     pub fn insert_picture(&self, bytes: Vec<u8>) {
-        let l = self.layout();
-        let w = f64::from(l.setup.text_width());
+        let w = f64::from(self.ed.borrow().page_here().text_width());
         let made = ui::office_picture(bytes).and_then(|b| {
             // At its own size (96 dots per inch), but not wider than the text.
             let (pw, _) = documents_core::office_logic::picture_size(&b)?;

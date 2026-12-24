@@ -1,6 +1,7 @@
 //! Opens a window for each type of file and uses every command in it, as a very impatient user would.
 //!
 //! The windows need a screen: `xvfb-run -a dbus-run-session -- cargo test`. Without a screen the tests are skipped.
+//! `VOFFICE_FILES=FOLDER` tries every file in a folder instead.
 //! A name as argument runs one test: `cargo test --test windows -- sheet`.
 
 use adw::prelude::*;
@@ -128,6 +129,13 @@ fn close(w: &Rc<DocWin>) {
     let _ = c;
 }
 
+/// The same document. The time of the last change, in the properties of an Office file, is not a part of it.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    use documents_core::platform_logic::zip_read;
+    let parts = |b: &[u8]| zip_read(b).ok().map(|p| p.into_iter().filter(|(n, _)| n != "docProps/core.xml").collect::<Vec<_>>());
+    a == b || (a.starts_with(b"PK") && parts(a).is_some_and(|p| Some(p) == parts(b)))
+}
+
 /// One type of file: all commands, back to the start, forward again, and a save that opens again.
 fn round(app: &adw::Application, path: &Path, skip: &[&str]) {
     let ext = path.extension().unwrap().to_string_lossy().into_owned();
@@ -142,7 +150,7 @@ fn round(app: &adw::Application, path: &Path, skip: &[&str]) {
     let changed = bytes(&w, &name);
     undo_all(&w);
     let back = bytes(&w, &name);
-    if back != first {
+    if !same(&back, &first) {
         let dir = std::env::temp_dir();
         std::fs::write(dir.join(format!("undo-first.{ext}")), &first).unwrap();
         std::fs::write(dir.join(format!("undo-back.{ext}")), &back).unwrap();
@@ -151,7 +159,7 @@ fn round(app: &adw::Application, path: &Path, skip: &[&str]) {
     while w.ed.can().1 {
         w.ed.redo();
     }
-    assert!(bytes(&w, &name) == changed, "redo does not give the changed document back");
+    assert!(same(&bytes(&w, &name), &changed), "redo does not give the changed document back");
     w.ed.zoom(voffice_app::strip::Zoom::In);
     w.ed.zoom(voffice_app::strip::Zoom::Page);
     spin(100);
@@ -165,6 +173,74 @@ fn round(app: &adw::Application, path: &Path, skip: &[&str]) {
     bytes(&w, &name);
     close(&w);
     std::fs::remove_file(&copy).unwrap();
+}
+
+/// Opens every file of a folder, shows it, draws all its pages, and saves and opens a copy. Files that do not open must say why.
+fn folder(app: &adw::Application, dir: &Path) {
+    let mut todo = vec![dir.to_path_buf()];
+    let mut files = Vec::new();
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten().map(|e| e.path()) {
+            if e.is_dir() { todo.push(e) } else { files.push(e) }
+        }
+    }
+    files.sort();
+    let mut bad = 0;
+    for f in files {
+        let start = Instant::now();
+        let r = std::panic::catch_unwind(|| voffice_files::open(&f, None));
+        let opened = start.elapsed().as_millis();
+        let what = match r {
+            Err(_) => "PANIC".to_string(),
+            Ok(Err(e)) => format!("no: {e}"),
+            Ok(Ok((content, origin))) => {
+                let before = COMPLAINTS.lock().unwrap().len();
+                let name = f.file_name().unwrap().to_string_lossy().into_owned();
+                let ext = f.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+                match window::show(app, content, origin, &name) {
+                    Err(e) => format!("no: {e}"),
+                    Ok(w) => {
+                        w.win.present();
+                        spin(120);
+                        let shown = start.elapsed().as_millis();
+                        let mut out = format!("open {opened} ms, shown {shown} ms");
+                        match w.ed.pages() {
+                            Ok(mut p) => match voffice_draw::export::pdf(p.as_mut(), "Test") {
+                                Ok(_) => out += &format!(", {} pages in {} ms", p.count(), start.elapsed().as_millis() - shown),
+                                Err(e) => out += &format!(", BAD pages: {e}"),
+                            },
+                            Err(e) => out += &format!(", no pages: {e}"),
+                        }
+                        let save = documents_core::file::writable(w.family).iter().find(|x| x.0 == ext).or(documents_core::file::writable(w.family).first()).map(|x| x.0);
+                        if let Some(ext) = save {
+                            let t = Instant::now();
+                            let name = format!("copy.{ext}");
+                            let b = bytes(&w, &name);
+                            out += &format!(", save {} ms", t.elapsed().as_millis());
+                            match documents_core::file::open_bytes(&name, b.clone(), None) {
+                                // A copy of a copy is the same file, or something changes with each save.
+                                Ok((mut c, o)) => {
+                                    if prepare(&mut c, &o, &name).map(|p| p.bytes).ok() != Some(b) {
+                                        out += ", second save differs";
+                                    }
+                                }
+                                Err(e) => out += &format!(", BAD copy: {e}"),
+                            }
+                        }
+                        close(&w);
+                        let c = COMPLAINTS.lock().unwrap();
+                        if c.len() > before {
+                            out += &format!(", BAD {:?}", &c[before..]);
+                        }
+                        out
+                    }
+                }
+            }
+        };
+        bad += usize::from(what.contains("BAD") || what.contains("PANIC"));
+        println!("{}: {what}", f.strip_prefix(dir).unwrap().display());
+    }
+    println!("bad: {bad}");
 }
 
 fn main() {
@@ -191,6 +267,9 @@ fn main() {
     let app = voffice_app::app(gio::ApplicationFlags::NON_UNIQUE);
     app.register(gio::Cancellable::NONE).unwrap();
     let app = app.downcast::<adw::Application>().unwrap();
+    if let Some(d) = std::env::var_os("VOFFICE_FILES") {
+        return folder(&app, Path::new(&d));
+    }
     // The clipboard and the disk of the computer stay out of it.
     let none: &[&str] = &[];
     let tests: [(&str, &str, &[&str]); 6] = [
