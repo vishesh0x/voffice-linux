@@ -49,13 +49,6 @@ pub fn color(p: Pair) -> gdk::RGBA {
     rgba(now(p))
 }
 
-/// The same colour, partly clear.
-pub fn faint(p: Pair, alpha: f32) -> gdk::RGBA {
-    let mut c = color(p);
-    c.set_alpha(alpha);
-    c
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Doc,
@@ -156,6 +149,49 @@ pub fn red_line(seed: &str, width: i32) -> gtk::DrawingArea {
             });
             let t = ((clock.frame_time() - t0) as f64 / 280_000.0).min(1.0);
             s.set(1.0 - (1.0 - t).powi(3));
+            a.queue_draw();
+            if t < 1.0 { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
+        });
+    });
+    a
+}
+
+/// A rubber stamp that lands on the bar when something is done. It is drawn here and not turned with CSS, because GTK
+/// stops the program with an error when it animates a turned widget.
+pub fn stamp(text: &str) -> gtk::DrawingArea {
+    use voffice_draw::{fonts, ink::Ink};
+    let l = fonts::layout(text, &fonts::desc(Some("Paper Mono"), 8.5, true, false));
+    let (w, h) = fonts::size(&l);
+    let (w, h) = (w * 1.333 + 16.0, h * 1.333 + 5.0);
+    let a = gtk::DrawingArea::builder().content_width(w as i32 + 10).content_height(26).accessible_role(gtk::AccessibleRole::Presentation).build();
+    let grown = std::rc::Rc::new(std::cell::Cell::new(1.0));
+    let g = grown.clone();
+    a.set_draw_func(move |_, cr, aw, ah| {
+        let k = g.get();
+        cr.translate(f64::from(aw) / 2.0, f64::from(ah) / 2.0);
+        cr.rotate(-4f64.to_radians());
+        cr.scale(k, k);
+        cr.color(0xFF00_0000 | now(RED));
+        cr.round_rect(-w / 2.0, -h / 2.0, w, h, 3.0);
+        cr.set_line_width(1.5);
+        let _ = cr.stroke();
+        cr.scale(1.333, 1.333);
+        cr.text((-w / 2.0 + 8.0) / 1.333, (-h / 2.0 + 2.5) / 1.333, &l);
+    });
+    a.connect_map(move |a| {
+        if !a.settings().is_gtk_enable_animations() {
+            return;
+        }
+        let (from, g) = (std::cell::Cell::new(None), grown.clone());
+        g.set(1.35);
+        a.add_tick_callback(move |a, clock| {
+            let t0 = from.get().unwrap_or_else(|| {
+                from.set(Some(clock.frame_time()));
+                clock.frame_time()
+            });
+            let t = ((clock.frame_time() - t0) as f64 / 160_000.0).min(1.0);
+            // It lands a little too hard and comes back.
+            g.set(1.0 + 0.35 * (1.0 - t).powi(2) * (1.0 - 1.6 * t));
             a.queue_draw();
             if t < 1.0 { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
         });

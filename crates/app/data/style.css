@@ -27,19 +27,8 @@ canvas:focus-visible { outline: none; }
   background: @v_card; color: @v_ink; border: 1px solid @v_rule; border-radius: 6px; padding: 10px; box-shadow: none;
   transition: transform 180ms cubic-bezier(.2, 1.3, .4, 1), box-shadow 180ms;
 }
-.sheet-card:hover { transform: translateY(-3px) rotate(-0.8deg); box-shadow: 0 3px 8px alpha(black, .14); }
-.sheet-card.even:hover { transform: translateY(-3px) rotate(0.8deg); }
+.sheet-card:hover { transform: translateY(-3px); box-shadow: 0 3px 8px alpha(black, .14); }
 .sheet-card:active { transform: translateY(1px); box-shadow: none; }
-
-.stamp {
-  font-family: "Paper Mono", monospace; font-size: 0.8em; font-weight: 800; letter-spacing: 1.2px; color: @v_red_text;
-  border: 1.5px solid @v_red; border-radius: 3px; padding: 1px 7px; transform: rotate(-4deg);
-  animation: stamp-lands 160ms cubic-bezier(.2, 1.5, .5, 1);
-}
-@keyframes stamp-lands {
-  from { transform: rotate(-4deg) scale(1.35); opacity: 0; }
-  to { transform: rotate(-4deg) scale(1); opacity: 1; }
-}
 
 .folio-bar { padding: 2px 8px; min-height: 30px; border-top: 1px solid alpha(@v_rule, .7); }
 .folio-bar button { min-height: 24px; min-width: 24px; padding: 0 6px; }
@@ -74,3 +63,11 @@ canvas:focus-visible { outline: none; }
 .comment-card { background: @v_card; border: 1px solid @v_rule; border-radius: 6px; padding: 10px; }
 .slide-notes { background: @v_card; }
 .show { background: black; }
+
+.pdf-field, .pdf-field textview, .pdf-field text { background: #FFFFFF; color: #000000; caret-color: #000000; }
+.pdf-field { border-radius: 0; padding: 0 3px; min-height: 0; outline: 2px solid @v_red; }
+.pdf-field-s { font-size: 0.75em; }
+.pdf-field-m { font-size: 0.9em; }
+.pdf-field-l { font-size: 1.1em; }
+.sign-pad { background: #FFFEFA; border: 1px solid @v_rule; border-radius: 6px; }
+.on > button { background: @v_red_wash; }

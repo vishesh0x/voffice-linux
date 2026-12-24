@@ -10,7 +10,7 @@ mod strip;
 mod ui;
 mod window;
 mod word;
-mod other;
+mod picture;
 mod print;
 mod recover;
 mod settings;

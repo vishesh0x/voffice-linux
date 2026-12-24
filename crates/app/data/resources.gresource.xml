@@ -2,6 +2,8 @@
 <gresources>
   <gresource prefix="/in/visheshraghuvanshi/Voffice">
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-table-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-select-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-highlight-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-shape-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-textbox-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/voffice-chart-symbolic.svg</file>

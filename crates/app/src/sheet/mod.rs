@@ -1378,7 +1378,6 @@ impl Editor for SheetView {
                 let (w, h) = (g.cols.pos(e.sheet().cols().max(1)), g.rows.pos(e.sheet().rows().max(1)));
                 ((f64::from(self.canvas.width()) - 60.0) / w).min((f64::from(self.canvas.height()) - 40.0) / h).clamp(0.25, 2.0) * 100.0
             }
-            Zoom::Real => 100.0,
         };
         self.zoom_at((p / 100.0).clamp(0.25, 5.0), 0.0, 0.0);
     }

@@ -1,6 +1,6 @@
 //! The window of an open document: tools, find bar, saving, printing.
 
-use crate::brand::{self, Kind};
+use crate::brand;
 use crate::editor::{Ed, Folio, Host, Query};
 use crate::strip::Zoom;
 use crate::ui::{self, Later};
@@ -115,9 +115,14 @@ async fn open_file(app: &adw::Application, path: PathBuf) {
                 w.win.present();
                 return;
             }
-            voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
-            show(app, content, origin, &name).win.present();
-            library::opened();
+            match show(app, content, origin, &name) {
+                Ok(w) => {
+                    voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
+                    w.win.present();
+                    library::opened();
+                }
+                Err(e) => ui::tell(&library::parent(app), &format!("“{name}” did not open"), &e).await,
+            }
         }
         Err(e) => {
             let parent = library::parent(app);
@@ -156,22 +161,25 @@ pub fn new_file(app: &adw::Application, family: Family, template: &str, name: &s
         Family::Pdf | Family::Picture => return,
     };
     let ext = voffice_files::writable(family)[0].0;
-    show(app, content, Origin::new_file(ext), name).win.present();
-    library::opened();
+    if let Ok(w) = show(app, content, Origin::new_file(ext), name) {
+        w.win.present();
+        library::opened();
+    }
 }
 
-pub fn show(app: &adw::Application, content: Content, origin: Origin, name: &str) -> Rc<DocWin> {
+pub fn show(app: &adw::Application, content: Content, origin: Origin, name: &str) -> Result<Rc<DocWin>, String> {
     let family = content.family();
     let host = Rc::new(Host::default());
     let ed: Ed = match content {
         Content::Word(d) => word::WordView::new(*d, host.clone()),
         Content::Sheet(w) => crate::sheet::SheetView::new(w, host.clone()),
         Content::Slides(d) => crate::deck::DeckView::new(d, host.clone()),
-        _ => crate::other::view(content, host.clone()),
+        Content::Pdf(b) => crate::pdf::PdfView::new(b, host.clone())?,
+        Content::Picture(b) => crate::picture::view(b, host.clone()),
     };
     let w = DocWin::new(app, ed, family, origin, name, &host);
     OPEN.with(|o| o.borrow_mut().push(Rc::downgrade(&w)));
-    w
+    Ok(w)
 }
 
 /// Opens a web or mail address with the program that the user has for it. Other kinds of address are not opened: a
@@ -217,6 +225,7 @@ impl DocWin {
             ("Save as…", "win.save-as"),
             ("Export as PDF…", "win.export-pdf"),
             ("Print…", "win.print"),
+            ("Password…", "win.password"),
             ("", ""),
             ("Find", "win.find"),
             ("Replace", "win.replace"),
@@ -231,7 +240,9 @@ impl DocWin {
         let menu = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&file).tooltip_text("Main menu (F10)").primary(true).build();
         ui::name(&menu, "Main menu");
         header.pack_end(&menu);
-        header.pack_end(&ui::icon_button("edit-find-symbolic", "Find (Ctrl+F)", "win.find"));
+        if family != Family::Picture {
+            header.pack_end(&ui::icon_button("edit-find-symbolic", "Find (Ctrl+F)", "win.find"));
+        }
         if family != Family::Picture {
             let save = gtk::Button::builder().label("Save").tooltip_text("Save (Ctrl+S)").action_name("win.save").build();
             header.pack_end(&save);
@@ -449,8 +460,7 @@ impl DocWin {
         while let Some(c) = self.stamp_at.first_child() {
             self.stamp_at.remove(&c);
         }
-        let l = gtk::Label::builder().label(t).accessible_role(gtk::AccessibleRole::Presentation).margin_start(4).margin_end(8).build();
-        l.add_css_class("stamp");
+        let l = brand::stamp(t);
         self.stamp_at.append(&l);
         let b = self.stamp_at.downgrade();
         self.unstamp.run(2400, move || {
@@ -505,6 +515,7 @@ impl DocWin {
             w.save_as().await;
         })));
         self.on("export-pdf", task(|w| Box::pin(async move { w.export_pdf().await })));
+        self.on("password", task(|w| Box::pin(async move { w.password().await })));
         self.on("print", |w| match w.ed.pages() {
             Ok(p) => print::run(&w.win, p, &w.name()),
             Err(e) => w.say(&e),
@@ -854,6 +865,53 @@ impl DocWin {
         }
     }
 
+    /// Sets, changes or takes away the password of the file. It is in the file after the next save.
+    async fn password(self: &Rc<DocWin>) {
+        let had = self.origin.borrow().password.is_some();
+        let d = adw::AlertDialog::builder().heading(if had { "Change the password" } else { "Set a password" }).body("Without the password, nobody can open the file. Voffice cannot find a lost password.").close_response("cancel").default_response("ok").build();
+        d.add_response("cancel", "Cancel");
+        if had {
+            d.add_response("none", "Remove the password");
+            d.set_response_appearance("none", adw::ResponseAppearance::Destructive);
+        }
+        d.add_response("ok", if had { "Change" } else { "Set" });
+        d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+        d.set_response_enabled("ok", false);
+        let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
+        list.add_css_class("boxed-list");
+        let row = |t: &str| adw::PasswordEntryRow::builder().title(t).activates_default(true).build();
+        let (a, b) = (row("New password"), row("The same password again"));
+        list.append(&a);
+        list.append(&b);
+        for r in [&a, &b] {
+            let (d, a, b) = (d.downgrade(), a.downgrade(), b.downgrade());
+            r.connect_changed(move |_| {
+                if let (Some(d), Some(a), Some(b)) = (d.upgrade(), a.upgrade(), b.upgrade()) {
+                    let same = a.text() == b.text();
+                    d.set_response_enabled("ok", same && !a.text().is_empty());
+                    if same || b.text().is_empty() { b.remove_css_class("error") } else { b.add_css_class("error") }
+                }
+            });
+        }
+        d.set_extra_child(Some(&list));
+        d.set_focus(Some(&a));
+        let new = match d.choose_future(Some(&self.win)).await.as_str() {
+            "ok" => Some(a.text().to_string()),
+            "none" => None,
+            _ => return,
+        };
+        let ext = self.origin.borrow().format.clone();
+        let holds = matches!(ext.as_str(), "docx" | "xlsx" | "pptx" | "pdf");
+        self.say(match (&new, holds) {
+            (None, _) => "The password is gone after the next save.",
+            (_, true) => "Save the file to put the password on it.",
+            (_, false) => "This format cannot hold a password. Save the file as .docx, .xlsx or .pptx to put the password on it.",
+        });
+        self.origin.borrow_mut().password = new;
+        self.saved.set(u64::MAX);
+        self.changed();
+    }
+
     async fn may_close(self: &Rc<DocWin>) -> bool {
         use adw::ResponseAppearance as A;
         self.win.present();
@@ -1063,12 +1121,6 @@ fn open_filters() -> Vec<(&'static str, &'static [&'static str])> {
     ]
 }
 
-/// The kind of the sticker for a file of this window.
-pub fn kind(w: &DocWin) -> Kind {
-    let k = Kind::of(&w.name());
-    if w.origin.borrow().path.is_some() { k } else { brand::Kind::of_family(w.family) }
-}
-
 /// Unsaved work from before a crash, as an open document with changes.
 pub fn open_left(app: &adw::Application, copy: &Path, name: &str, place: Option<&Path>) {
     let (app, copy, name, place) = (app.clone(), copy.to_path_buf(), name.to_string(), place.map(Path::to_path_buf));
@@ -1096,7 +1148,10 @@ pub fn open_left(app: &adw::Application, copy: &Path, name: &str, place: Option<
                 }
             }
         }
-        let w = show(&app, content, origin, &name);
+        let w = match show(&app, content, origin, &name) {
+            Ok(w) => w,
+            Err(e) => return library::say(&app, &e),
+        };
         w.saved.set(u64::MAX);
         w.changed();
         w.write_recovery();

@@ -87,6 +87,8 @@ impl Worker {
 fn work(get: &mpsc::Receiver<Ask>, out: &async_channel::Sender<(u64, Part, gdk::Texture)>) {
     let set = InterpreterSettings::default();
     let mut next: Option<(u64, Arc<Vec<u8>>)> = None;
+    // Requests for a file that has not come yet.
+    let mut early: Vec<Ask> = Vec::new();
     loop {
         let (id, bytes) = match next.take() {
             Some(f) => f,
@@ -98,15 +100,19 @@ fn work(get: &mpsc::Receiver<Ask>, out: &async_channel::Sender<(u64, Part, gdk::
         };
         let Ok(pdf) = Pdf::new(bytes) else { continue };
         let cache = RenderCache::new();
+        let mut asks = std::mem::take(&mut early);
         while next.is_none() {
             // The newest request first: it is what the user looks at now.
-            let Ok(first) = get.recv() else { return };
-            let mut asks = vec![first];
+            if asks.is_empty() {
+                let Ok(first) = get.recv() else { return };
+                asks.push(first);
+            }
             asks.extend(get.try_iter());
             while let Some(a) = asks.pop() {
                 match a {
-                    Ask::File(id, b) => {
-                        next = Some((id, b));
+                    Ask::File(new, b) => {
+                        early.retain(|a| matches!(a, Ask::Part(f, _) if *f == new));
+                        next = Some((new, b));
                         break;
                     }
                     Ask::Part(f, p) if f == id => {
@@ -121,6 +127,7 @@ fn work(get: &mpsc::Receiver<Ask>, out: &async_channel::Sender<(u64, Part, gdk::
                         }
                         asks.extend(get.try_iter());
                     }
+                    Ask::Part(f, _) if f > id => early.push(a),
                     Ask::Part(..) => {}
                 }
             }
@@ -132,4 +139,20 @@ fn texture(m: &Pixmap, p: Part) -> gdk::Texture {
     use gtk::prelude::*;
     let b = glib::Bytes::from(m.data_as_u8_slice());
     gdk::MemoryTexture::new(i32::from(p.w), i32::from(p.h), gdk::MemoryFormat::R8g8b8a8Premultiplied, &b, usize::from(p.w) * 4).upcast()
+}
+
+/// A whole page for the printer, at 300 dots per inch when that fits in memory.
+pub fn print(bytes: &Arc<Vec<u8>>, page: usize, (w, h): (f64, f64)) -> Option<gtk::cairo::ImageSurface> {
+    let k = (300.0f64 / 72.0).min(7000.0 / w.max(h));
+    picture(bytes, page, (w, h), k)
+}
+
+/// A whole page as Cairo pixels, `k` pixels for each point.
+pub fn picture(bytes: &Arc<Vec<u8>>, page: usize, (w, h): (f64, f64), k: f64) -> Option<gtk::cairo::ImageSurface> {
+    let pdf = Pdf::new(bytes.clone()).ok()?;
+    let part = Part { page, scale: (k * 1024.0) as u32, x: 0, y: 0, w: (w * k).ceil() as u16, h: (h * k).ceil() as u16 };
+    let m = draw(&pdf, &RenderCache::new(), &InterpreterSettings::default(), part)?;
+    let mut d = m.data_as_u8_slice().to_vec();
+    d.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
+    gtk::cairo::ImageSurface::create_for_data(d, gtk::cairo::Format::ARgb32, i32::from(part.w), i32::from(part.h), i32::from(part.w) * 4).ok()
 }

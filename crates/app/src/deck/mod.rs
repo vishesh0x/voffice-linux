@@ -10,7 +10,7 @@ use crate::brand;
 use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};
 use crate::strip::{self, Zoom};
-use crate::ui::{self, Later};
+use crate::ui;
 use documents_core::edit::deck::{Clip, DeckEdit, TYPING};
 use documents_core::file::deck::DeckFile;
 use documents_core::slides::arrange::{self, Point, Rect};
@@ -91,7 +91,6 @@ pub struct DeckView {
     #[allow(clippy::type_complexity)]
     hits: RefCell<Vec<(usize, usize, usize, usize, usize)>>,
     hits_for: RefCell<Option<(Query, u64)>>,
-    slow: Later,
     last_rev: Cell<u64>,
 }
 
@@ -150,7 +149,6 @@ impl DeckView {
             thumbs: RefCell::new(None),
             hits: Default::default(),
             hits_for: Default::default(),
-            slow: Later::default(),
             last_rev: Cell::new(0),
         });
         v.connect();
@@ -1442,7 +1440,6 @@ impl Editor for DeckView {
         let z = match z {
             Zoom::In => Zoom::Percent(strip::step(now, true)),
             Zoom::Out => Zoom::Percent(strip::step(now, false)),
-            Zoom::Real => Zoom::Percent(100.0),
             z => z,
         };
         self.zoom_at(z, f64::from(self.canvas.width()) / 2.0, f64::from(self.canvas.height()) / 2.0);

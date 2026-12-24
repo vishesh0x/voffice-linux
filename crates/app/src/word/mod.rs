@@ -2,6 +2,7 @@
 
 mod commands;
 mod dialogs;
+pub use panel::author;
 mod panel;
 mod tools;
 
@@ -1094,7 +1095,6 @@ impl Editor for WordView {
         let z = match z {
             Zoom::In => Zoom::Percent(strip::step(self.percent(), true)),
             Zoom::Out => Zoom::Percent(strip::step(self.percent(), false)),
-            Zoom::Real => Zoom::Percent(100.0),
             z => z,
         };
         self.zoom_at(z, f64::from(self.canvas.width()) / 2.0, f64::from(self.canvas.height()) / 3.0);

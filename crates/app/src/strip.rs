@@ -85,11 +85,6 @@ pub fn texture(mut s: gtk::cairo::ImageSurface) -> Option<gdk::Texture> {
 }
 
 impl Tiles {
-    pub fn clear(&mut self) {
-        self.map.clear();
-        self.bytes = 0;
-    }
-
     fn trim(&mut self) {
         if self.bytes <= MAX_BYTES {
             return;
@@ -163,7 +158,6 @@ pub const PX: f64 = 96.0 / 72.0;
 pub enum Zoom {
     In,
     Out,
-    Real,
     /// The width of the page fills the window.
     Width,
     /// The whole page fits.
