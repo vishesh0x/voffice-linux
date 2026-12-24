@@ -152,8 +152,8 @@ pub fn add(v: &Rc<DeckView>) {
     a.on("text-box", |v| v.set_tool(Some(Tool::TextBox)));
     a.on("picture", |v| dialogs::picture(v, false));
     a.on("picture-replace", |v| dialogs::picture(v, true));
-    a.on("picture-save", |v| dialogs::save_picture(v));
-    a.on("crop", |v| dialogs::crop(v));
+    a.on("picture-save", dialogs::save_picture);
+    a.on("crop", dialogs::crop);
     a.with("chart", |v, t| dialogs::new_chart(v, t.parse().unwrap_or(0)));
 
     a.with("order", |v, t| v.edit(|e| e.order(t.parse().unwrap_or(0))));
@@ -182,7 +182,7 @@ pub fn add(v: &Rc<DeckView>) {
         });
     });
     a.with("flip", |v, t| v.edit(|e| e.each(0, |e, i, id| e.flip_object(i, id, t == "h"))));
-    a.on("place", |v| dialogs::place(v));
+    a.on("place", dialogs::place);
     a.with("line-width", |v, t| line(v, |l| l.width_pt = t.parse().unwrap_or(1.0)));
     a.with("dash", |v, t| line(v, |l| l.dash = DASHES[t.parse::<usize>().unwrap_or(0).min(DASHES.len() - 1)]));
     a.with("ends", |v, t| {
@@ -194,10 +194,10 @@ pub fn add(v: &Rc<DeckView>) {
         })
     });
     a.on("shadow", |v| v.edit(|e| e.style(0, |s| s.shadow = if s.shadow.is_some() { None } else { Some(paint::default_shadow()) })));
-    a.on("gradient", |v| dialogs::gradient(v));
-    a.on("link", |v| dialogs::link(v));
-    a.on("alt", |v| dialogs::alt(v));
-    a.on("animate", |v| dialogs::animate(v));
+    a.on("gradient", dialogs::gradient);
+    a.on("link", dialogs::link);
+    a.on("alt", dialogs::alt);
+    a.on("animate", dialogs::animate);
 
     a.on("slide-add", |v| {
         // After a title slide comes one with a title and content, and after that the same again.
@@ -218,17 +218,17 @@ pub fn add(v: &Rc<DeckView>) {
         let i = v.ed.borrow().slide();
         v.go_slide(i.saturating_sub(1));
     });
-    a.on("layout", |v| dialogs::layout(v));
-    a.on("theme", |v| dialogs::theme(v));
-    a.on("background", |v| dialogs::background(v));
-    a.on("background-picture", |v| dialogs::background_picture(v));
-    a.on("size", |v| dialogs::size(v));
-    a.on("transition", |v| dialogs::transition(v));
+    a.on("layout", dialogs::layout);
+    a.on("theme", dialogs::theme);
+    a.on("background", dialogs::background);
+    a.on("background-picture", dialogs::background_picture);
+    a.on("size", dialogs::size);
+    a.on("transition", dialogs::transition);
     a.switch("hide", |v| {
         let on = !v.ed.borrow().this().hidden;
         v.edit(|e| e.step(0, documents_core::edit::deck::Touch::Slide, |e, i| e.set_hidden(i as i32, on)));
     });
-    a.on("numbers-on", |v| dialogs::numbers(v));
+    a.on("numbers-on", dialogs::numbers);
     a.on("present", |v| show::start(v, 0));
     a.on("present-here", |v| {
         let i = v.ed.borrow().slide();

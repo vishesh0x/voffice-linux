@@ -70,7 +70,8 @@ impl WordView {
         canvas.update_property(&[gtk::accessible::Property::MultiLine(true)]);
         canvas.set_cursor_from_name(Some("text"));
         let scroller = canvas.scroller();
-        let ed = WordEdit::new(doc);
+        let mut ed = WordEdit::new(doc);
+        ed.author = author();
         let view = View { show_changes: true };
         let mut layouter = Layouter::default();
         let layout = layouter.run(&ed.doc, view, Some(Duration::from_millis(120)));
@@ -409,9 +410,7 @@ impl WordView {
 
     fn on_corner(&self, x: f64, y: f64) -> Option<usize> {
         let i = self.selected_object()?;
-        if self.ed.borrow().doc.paras[i].image.is_none() {
-            return None;
-        }
+        self.ed.borrow().doc.paras[i].image.as_ref()?;
         let (p, r) = self.layout().object_rect(i)?;
         let (q, px, py) = self.at(x, y)?;
         let near = 10.0 / self.strip.borrow().zoom;

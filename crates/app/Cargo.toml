@@ -6,9 +6,19 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[lib]
+name = "voffice_app"
+path = "src/lib.rs"
+doctest = false
+
 [[bin]]
 name = "voffice"
 path = "src/main.rs"
+
+# The tests of the windows need the main thread, so they bring their own main.
+[[test]]
+name = "windows"
+harness = false
 
 [dependencies]
 documents-core = { workspace = true }

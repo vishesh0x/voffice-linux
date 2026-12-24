@@ -57,7 +57,8 @@ pub fn link(v: &Rc<WordView>) {
                     }
                 } else if let Some(u) = &url {
                     let words = a.get(1).filter(|w| !w.is_empty()).unwrap_or(u).clone();
-                    let mut r = Run { text: words, rev: i32::from(e.track), ..e.typing_format() };
+                    let (rev, by) = e.tracked();
+                    let mut r = Run { text: words, rev, by, ..e.typing_format() };
                     style(&mut r);
                     e.insert_paras(vec![documents_core::doc::Para::new(documents_core::doc::PStyle::Body, vec![r])], Kind::Other);
                     return;

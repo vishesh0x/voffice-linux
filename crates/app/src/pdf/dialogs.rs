@@ -210,7 +210,7 @@ fn render(l: &[Vec<(f64, f64)>]) -> Option<(Vec<u8>, u32, u32)> {
     let d = s.data().ok()?;
     let mut out = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h as usize {
-        for p in d[y * stride..y * stride + w as usize * 4].chunks_exact(4) {
+        for p in d[y * stride..y * stride + w as usize * 4].as_chunks::<4>().0 {
             let a = u32::from(p[3]);
             let c = |x: u8| (u32::from(x) * 255).checked_div(a).unwrap_or(0).min(255) as u8;
             out.extend([c(p[2]), c(p[1]), c(p[0]), p[3]]);

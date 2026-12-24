@@ -50,7 +50,7 @@ pub fn thumb(bytes: Vec<u8>, width: f64) -> Option<(Vec<u8>, i32, i32, i32)> {
     let part = Part { page: 0, scale: (k * 1024.0) as u32, x: 0, y: 0, w: width as u16, h: (f64::from(h) * k).clamp(1.0, width * 2.0) as u16 };
     let m = draw(&pdf, &RenderCache::new(), &InterpreterSettings::default(), part)?;
     let mut d = m.data_as_u8_slice().to_vec();
-    d.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
+    d.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.swap(0, 2));
     Some((d, i32::from(part.w), i32::from(part.h), i32::from(part.w) * 4))
 }
 
@@ -153,6 +153,6 @@ pub fn picture(bytes: &Arc<Vec<u8>>, page: usize, (w, h): (f64, f64), k: f64) ->
     let part = Part { page, scale: (k * 1024.0) as u32, x: 0, y: 0, w: (w * k).ceil() as u16, h: (h * k).ceil() as u16 };
     let m = draw(&pdf, &RenderCache::new(), &InterpreterSettings::default(), part)?;
     let mut d = m.data_as_u8_slice().to_vec();
-    d.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
+    d.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.swap(0, 2));
     gtk::cairo::ImageSurface::create_for_data(d, gtk::cairo::Format::ARgb32, i32::from(part.w), i32::from(part.h), i32::from(part.w) * 4).ok()
 }

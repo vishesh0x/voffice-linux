@@ -813,7 +813,7 @@ impl PdfView {
                     (if kind { "text" } else { "pointer" }, Some(f.alt_name.clone()))
                 }
                 Hit::Link(l) => ("pointer", Some(if l.uri.is_empty() { format!("Page {}", l.target + 1) } else { l.uri.clone() })),
-                Hit::Mark(m) => ("pointer", Some(if m.author.is_empty() { m.contents.clone() } else { format!("{}: {}", m.author, m.contents) }).filter(|_| !m.contents.is_empty())),
+                Hit::Mark(m) => ("pointer", (!m.contents.is_empty()).then(|| if m.author.is_empty() { m.contents.clone() } else { format!("{}: {}", m.author, m.contents) })),
                 Hit::Text(_) => ("text", None),
                 Hit::Nothing => ("default", None),
             };

@@ -98,7 +98,7 @@ pub fn add(v: &Rc<SheetView>) {
     a.on("paste-turned", |v| v.paste(Paste::Transposed));
     a.on("typing-keep", |v| _ = typing::end(v));
     a.on("typing-cancel", |v| typing::cancel(v));
-    a.on("functions", |v| dialogs::functions(v));
+    a.on("functions", dialogs::functions);
     a.on("select-all", |v| {
         // First the block around the cell, then the whole sheet.
         let (g, now) = {
@@ -130,7 +130,7 @@ pub fn add(v: &Rc<SheetView>) {
     a.choice("turn", "0", |v, t| _ = v.edit(|e| e.format(0, |f| f.rotation = t.parse().unwrap_or(0))));
     a.with("border", |v, t| _ = v.edit(|e| e.borders(t.parse().unwrap_or(1), 0xFF00_0000)));
     a.choice("number", "0", |v, t| _ = v.edit(|e| e.number_format(t.parse().unwrap_or(0), None)));
-    a.on("number-own", |v| dialogs::own_format(v));
+    a.on("number-own", dialogs::own_format);
     a.on("digits-more", |v| _ = v.edit(|e| e.decimals(true)));
     a.on("digits-less", |v| _ = v.edit(|e| e.decimals(false)));
     a.on("clear", |v| _ = v.edit(SheetEdit::clear));
@@ -155,8 +155,8 @@ pub fn add(v: &Rc<SheetView>) {
     a.on("rows-show", |v| _ = v.edit(|e| e.hide(true, false)));
     a.on("cols-hide", |v| _ = v.edit(|e| e.hide(false, true)));
     a.on("cols-show", |v| _ = v.edit(|e| e.hide(false, false)));
-    a.on("width", |v| dialogs::width(v));
-    a.on("height", |v| dialogs::height(v));
+    a.on("width", dialogs::width);
+    a.on("height", dialogs::height);
     a.on("fit-width", |v| {
         let g = v.ed.borrow().used();
         v.edit(|e| (g.c1..=g.c2.min(g.c1 + 500)).for_each(|c| e.fit_width(c, &mut sheet::measure)));
@@ -180,11 +180,11 @@ pub fn add(v: &Rc<SheetView>) {
     a.with("sum", |v, t| typing::sum(v, t));
     a.on("sort-up", |v| quick_sort(v, true));
     a.on("sort-down", |v| quick_sort(v, false));
-    a.on("sort", |v| dialogs::sort(v));
+    a.on("sort", dialogs::sort);
     a.switch("filter", |v| _ = v.edit(SheetEdit::toggle_filter));
     a.on("fill-down", |v| _ = v.edit(|e| e.fill(true)));
     a.on("fill-right", |v| _ = v.edit(|e| e.fill(false)));
-    a.on("split", |v| dialogs::split(v));
+    a.on("split", dialogs::split);
     a.on("duplicates", |v| {
         if let Some(n) = v.edit(SheetEdit::remove_duplicates) {
             v.host.say(&match n {
@@ -194,17 +194,17 @@ pub fn add(v: &Rc<SheetView>) {
             });
         }
     });
-    a.on("pivot", |v| dialogs::pivot(v));
-    a.on("rule", |v| dialogs::rule(v));
+    a.on("pivot", dialogs::pivot);
+    a.on("rule", dialogs::rule);
     a.on("rule-clear", |v| _ = v.edit(|e| e.set_validation(None)));
-    a.on("cond", |v| dialogs::cond(v));
+    a.on("cond", dialogs::cond);
     a.with("cond-top", |v, t| {
         let op: u8 = t.parse().unwrap_or(0);
         rule(v, |r| {
             r.kind = 4;
             r.op = op;
             r.v1 = "10".into();
-            (r.fill, r.color) = if op % 2 == 0 { (0xFFD9_EAD3, 0xFF1E_5B2E) } else { (0xFFF9_DCD0, 0xFF8A_2A0C) };
+            (r.fill, r.color) = if op.is_multiple_of(2) { (0xFFD9_EAD3, 0xFF1E_5B2E) } else { (0xFFF9_DCD0, 0xFF8A_2A0C) };
         });
     });
     a.with("cond-look", |v, t| {
@@ -229,14 +229,14 @@ pub fn add(v: &Rc<SheetView>) {
             return;
         }
         v.edit(|e| e.add_chart(kind, ""));
-        let k = v.ed.borrow().sheet().charts.len() - 1;
+        let Some(k) = v.ed.borrow().sheet().charts.len().checked_sub(1) else { return };
         v.object.set(Some(Object::Chart(k)));
         let b = documents_core::sheet_grid::chart_box(&v.grid(), v.ed.borrow().sheet(), k);
         let z = v.part().zoom;
         v.canvas.reveal(b.0 * z, b.1 * z, b.2 * z + 60.0, b.3 * z + 40.0, 10.0);
         v.sync();
     });
-    a.on("chart-title", |v| dialogs::chart_title(v));
+    a.on("chart-title", dialogs::chart_title);
     a.on("chart-cells", |v| {
         if let Some(Object::Chart(k)) = v.object.get() {
             let (g, head) = v.ed.borrow().table();
@@ -256,8 +256,8 @@ pub fn add(v: &Rc<SheetView>) {
     });
     a.on("picture", |v| dialogs::picture(v, false));
     a.on("picture-replace", |v| dialogs::picture(v, true));
-    a.on("picture-save", |v| dialogs::save_picture(v));
-    a.on("note", |v| dialogs::note(v));
+    a.on("picture-save", dialogs::save_picture);
+    a.on("note", dialogs::note);
     a.on("date", |v| {
         let g = { let e = v.ed.borrow(); Range::cell(e.active.0, e.active.1) };
         let d = documents_core::numfmt::date_text(now().floor()).unwrap_or_default();
@@ -287,8 +287,8 @@ pub fn add(v: &Rc<SheetView>) {
             })
         });
     });
-    a.on("sheet-delete", |v| dialogs::delete_sheet(v));
-    a.on("sheet-rename", |v| dialogs::rename(v));
+    a.on("sheet-delete", dialogs::delete_sheet);
+    a.on("sheet-rename", dialogs::rename);
     let shift = |v: &Rc<SheetView>, d: i32| {
         let (i, to) = {
             let e = v.ed.borrow();
@@ -302,7 +302,7 @@ pub fn add(v: &Rc<SheetView>) {
     };
     a.on("sheet-left", move |v| shift(v, -1));
     a.on("sheet-right", move |v| shift(v, 1));
-    a.on("sheet-color", |v| dialogs::tab_color(v));
+    a.on("sheet-color", dialogs::tab_color);
     a.on("sheet-hide", |v| {
         let (i, left) = {
             let e = v.ed.borrow();
@@ -320,7 +320,7 @@ pub fn add(v: &Rc<SheetView>) {
             })
         });
     });
-    a.on("sheet-show", |v| dialogs::show_hidden(v));
+    a.on("sheet-show", dialogs::show_hidden);
     a.switch("grid-lines", |v| {
         v.force(|e| {
             e.book(0, |e| {

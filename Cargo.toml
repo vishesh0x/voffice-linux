@@ -38,3 +38,7 @@ strip = "debuginfo"
 correctness = { level = "deny", priority = -1 }
 suspicious = { level = "deny", priority = -1 }
 perf = { level = "warn", priority = -1 }
+# Drawing code passes many plain numbers.
+too_many_arguments = "allow"
+type_complexity = "allow"
+len_without_is_empty = "allow"

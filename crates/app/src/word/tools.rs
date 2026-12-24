@@ -154,7 +154,7 @@ impl Tools {
         let me = Rc::downgrade(v);
         let grid = ui::table_button(move |r, c| {
             if let Some(v) = me.upgrade() {
-                let _ = v.actions.activate_action("table", Some(&format!("{r}x{c}").to_variant()));
+                v.actions.activate_action("table", Some(&format!("{r}x{c}").to_variant()));
             }
         });
         let table = gtk::Box::new(gtk::Orientation::Horizontal, 2);

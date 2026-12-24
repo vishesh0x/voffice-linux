@@ -727,7 +727,7 @@ impl DocLayout {
                     if s < e {
                         // Text of two directions gives more than one range. The ranges count from the left of the line.
                         let origin = l.line.x_ranges(l.start as i32, (l.start + l.len) as i32).first().copied().unwrap_or(0);
-                        for r in l.line.x_ranges(s as i32, e as i32).chunks_exact(2) {
+                        for r in l.line.x_ranges(s as i32, e as i32).as_chunks::<2>().0 {
                             out.push((page, f.x + l.x + pt(r[0] - origin), y, pt(r[1] - r[0]), h));
                         }
                     }

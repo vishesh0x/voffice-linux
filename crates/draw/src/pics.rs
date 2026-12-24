@@ -84,6 +84,8 @@ pub fn get(bytes: &[u8]) -> Option<Rc<ImageSurface>> {
             // A JPEG goes into a PDF as it is, so an exported file stays small and sharp.
             let plain = bytes.starts_with(&[0xFF, 0xD8]) && documents_core::doc::picture::size_of(bytes) == Some((s.width(), s.height()));
             if plain {
+                // Cairo keeps the bytes, so they must be a copy.
+                #[allow(clippy::unnecessary_to_owned)]
                 let _ = s.set_mime_data("image/jpeg", bytes.to_vec());
             }
         }

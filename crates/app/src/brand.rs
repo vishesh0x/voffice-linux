@@ -200,10 +200,10 @@ pub fn stamp(text: &str) -> gtk::DrawingArea {
 }
 
 /// The mark: a strip of paper folded into a V.
-pub fn mark(size: i32) -> gtk::Picture {
+pub fn mark(size: i32) -> gtk::Image {
     let svg = include_str!("../data/brand/mark.svg");
     let svg = if dark() { svg.replace("#1A1917", "#F7F5F0") } else { svg.to_string() };
-    let p = gtk::Picture::builder().width_request(size).height_request(size * 9 / 10).halign(gtk::Align::Center).valign(gtk::Align::Center).can_shrink(true).accessible_role(gtk::AccessibleRole::Presentation).build();
+    let p = gtk::Image::builder().pixel_size(size).halign(gtk::Align::Center).valign(gtk::Align::Center).accessible_role(gtk::AccessibleRole::Presentation).build();
     if let Ok(t) = gdk::Texture::from_bytes(&glib::Bytes::from_owned(svg.replace("viewBox", "width=\"480\" height=\"432\" viewBox").into_bytes())) {
         p.set_paintable(Some(&t));
     }

@@ -60,6 +60,12 @@ impl Slot {
     }
 }
 
+impl Default for Slot {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub fn remove(f: &Path) {
     let _ = std::fs::remove_file(f.with_extension("name"));
     let _ = std::fs::remove_file(f);

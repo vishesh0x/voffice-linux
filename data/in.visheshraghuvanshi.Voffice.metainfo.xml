@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>in.visheshraghuvanshi.Voffice</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>Voffice</name>
+  <summary>Documents, sheets, slides and PDF files</summary>
+  <description>
+    <p>Voffice opens, edits and saves office files on your computer. It needs no account and no internet.</p>
+    <ul>
+      <li>Word documents with styles, tables, pictures, comments and recorded changes</li>
+      <li>Sheets with formulas, charts, filters and conditional looks</li>
+      <li>Slides with shapes, themes, animations and a slide show</li>
+      <li>PDF files: mark, sign, fill in forms, and change the order of the pages</li>
+    </ul>
+    <p>Before each save, Voffice checks what the new file would lose, and it tells you.</p>
+  </description>
+  <launchable type="desktop-id">in.visheshraghuvanshi.Voffice.desktop</launchable>
+  <url type="homepage">https://github.com/vishesh0x/voffice-linux</url>
+  <developer id="in.visheshraghuvanshi"><name>Vishesh Raghuvanshi</name></developer>
+  <provides><binary>voffice</binary></provides>
+  <branding>
+    <color type="primary" scheme_preference="light">#F7D9CE</color>
+    <color type="primary" scheme_preference="dark">#5A2412</color>
+  </branding>
+  <requires><display_length compare="ge">420</display_length></requires>
+  <supports><control>pointing</control><control>keyboard</control><control>touch</control></supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-24"><description><p>The first version for Linux.</p></description></release>
+  </releases>
+</component>

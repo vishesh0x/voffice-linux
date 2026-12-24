@@ -220,7 +220,7 @@ impl Panel {
                 v.mark.replace(Some(m.clone()));
                 v.canvas.queue_draw();
             });
-            add("Edit", |v, m| dialogs::edit_mark(v, m));
+            add("Edit", dialogs::edit_mark);
             add("Delete", |v, m| {
                 v.edit(|e| e.delete_mark(m));
             });

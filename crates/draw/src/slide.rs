@@ -487,7 +487,7 @@ pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
                 l.set_line_spacing(spacing as f32);
             }
             let (_, lh) = fonts::size(&l);
-            let lh = lh * if l.line_count() == 1 { spacing.min(1.0).max(0.7) } else { 1.0 };
+            let lh = lh * if l.line_count() == 1 { spacing.clamp(0.7, 1.0) } else { 1.0 };
             let bullet = ln.bullet.then(|| {
                 let b = fonts::layout(&ln.bullet_char, &fonts::desc(ln.font.as_deref(), size, false, false));
                 let first = pt(l.index_to_pos(0).x());
