@@ -1,5 +1,6 @@
 //! The row of sheet names under the grid.
 
+use voffice_draw::ink::Ink;
 use super::SheetView;
 use crate::{brand, ui};
 use gtk::prelude::*;
@@ -38,17 +39,19 @@ impl Tabs {
         }
         for (i, name, color, on) in &now {
             let label = gtk::Label::builder().label(name).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(24).build();
-            let inner = gtk::Box::new(gtk::Orientation::Vertical, 1);
-            inner.append(&label);
+            let inner = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            // The colour of the tab is a little square, because the line under a tab means "this sheet".
             if *color != 0 {
                 let c = brand::rgba(*color | 0xFF00_0000);
-                let a = gtk::DrawingArea::builder().content_height(3).hexpand(false).build();
-                a.set_draw_func(move |_, cr, _, _| {
+                let a = gtk::DrawingArea::builder().content_width(9).content_height(9).valign(gtk::Align::Center).build();
+                a.set_draw_func(move |_, cr, w, h| {
                     cr.set_source_rgb(c.red().into(), c.green().into(), c.blue().into());
-                    let _ = cr.paint();
+                    cr.round_rect(0.0, 0.0, f64::from(w), f64::from(h), 2.0);
+                    let _ = cr.fill();
                 });
                 inner.append(&a);
             }
+            inner.append(&label);
             let b = gtk::Button::builder().child(&inner).focus_on_click(false).accessible_role(gtk::AccessibleRole::Tab).build();
             b.update_state(&[gtk::accessible::State::Selected(Some(*on))]);
             ui::name(&b, name);
