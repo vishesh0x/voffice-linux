@@ -433,7 +433,7 @@ pub fn check(v: &Rc<WordView>) {
     }
     let d = adw::Dialog::builder().title(&*t("Check")).content_width(520).content_height(560).build();
     for (para, start, end, message, suggestion) in issues.into_iter().take(50) {
-        let row = adw::ActionRow::builder().title(&message).subtitle(&format!("{} {}", t("Paragraph"), para + 1)).build();
+        let row = adw::ActionRow::builder().title(&message).subtitle(format!("{} {}", t("Paragraph"), para + 1)).build();
         if let Some(fix) = suggestion {
             let b = gtk::Button::builder().label(&fix).valign(gtk::Align::Center).build();
             let (me, d2) = (v.clone(), d.clone());
