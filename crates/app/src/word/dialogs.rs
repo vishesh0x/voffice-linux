@@ -301,7 +301,7 @@ pub fn page_setup(v: &Rc<WordView>) {
         };
         let (w, h) = PAPERS.get(paper.selected() as usize).map_or((pw, ph), |p| (p.1, p.2));
         let (w, h) = if turn.selected() == 1 { (h, w) } else { (w, h) };
-        let n = PageSetup { w, h, top: pt(&m[0], p0.top), bottom: pt(&m[1], p0.bottom), left: pt(&m[2], p0.left), right: pt(&m[3], p0.right), cols: cols.value() as i32, col_gap: pt(&gap, p0.col_gap), line_numbers: nums.is_active(), color: p0.color };
+        let n = PageSetup { w, h, top: pt(&m[0], p0.top), bottom: pt(&m[1], p0.bottom), left: pt(&m[2], p0.left), right: pt(&m[3], p0.right), cols: cols.value() as i32, col_gap: pt(&gap, p0.col_gap), line_numbers: nums.is_active(), ..p0.clone() };
         if n.w - n.left - n.right < 72.0 || n.h - n.top - n.bottom < 72.0 {
             me.host.say("The margins leave no room for text. Use smaller margins.");
             return;

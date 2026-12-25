@@ -253,13 +253,16 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
         match it {
             Item::Text { lay, first, end, x, y, number, .. } => {
                 paragraph(cr, lay, *first, *end, *x, *y);
-                if setup.line_numbers {
+                if setup.line_numbers && *number > 0 {
                     let d = fonts::desc(Some("Arial"), 7.0, false, false);
                     let mut ly = *y;
                     for (k, line) in lay.lines[*first..*end].iter().enumerate() {
-                        let t = fonts::layout(&(number + k as u32).to_string(), &d);
-                        cr.color(0xFF77_7777);
-                        cr.text(x - 12.0 - fonts::size(&t).0, ly + line.base - fonts::pt(t.baseline()), &t);
+                        let n = number + k as u32;
+                        if n.is_multiple_of(setup.line_step.max(1) as u32) {
+                            let t = fonts::layout(&n.to_string(), &d);
+                            cr.color(0xFF77_7777);
+                            cr.text(x - 12.0 - fonts::size(&t).0, ly + line.base - fonts::pt(t.baseline()), &t);
+                        }
                         ly += line.height;
                     }
                 }

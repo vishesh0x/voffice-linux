@@ -14,7 +14,9 @@ use std::time::{Duration, Instant};
 #[derive(Clone)]
 pub enum Item {
     /// Lines `first..end` of a paragraph. `y` is the top of line `first`.
-    Text { para: usize, lay: Rc<ParaLay>, first: usize, end: usize, x: f64, y: f64, number: u32 },
+    Text { para: usize, lay: Rc<ParaLay>, first: usize, end: usize, x: f64, y: f64, 
+        /// The line number of the first line, 0 where the lines have none.
+        number: u32 },
     /// Row `row` of a table. When a row is taller than a page, `from` is where this piece starts in it.
     Row { para: usize, lay: Rc<TableLay>, row: usize, x: f64, y: f64, from: f64, h: f64, repeated: bool },
     Picture { para: usize, lay: Rc<PicLay>, x: f64, y: f64 },
@@ -235,7 +237,8 @@ impl Layouter {
         let numbers = lists::numbers(ps);
         let body = doc.looks.body();
         let mut done = true;
-        let mut line_no = 1u32;
+        // The number of the next line, and the page that it was counted on.
+        let (mut line_no, mut line_page) = (1u32, 0usize);
         // The looks by style are looked up often, and `of` copies one each time.
         let mut look_cache: HashMap<(Option<String>, PStyle), Rc<Look>> = HashMap::new();
 
@@ -418,8 +421,15 @@ impl Layouter {
                             f.add_notes(all.into_iter());
                         }
                         let (x, y) = (f.left(), f.y);
-                        f.put(Item::Text { para: i, lay: lay.clone(), first: line, end, x, y, number: line_no });
-                        line_no += (end - line) as u32;
+                        if f.setup.line_restart && line_page != f.pages.len() {
+                            line_no = 1;
+                        }
+                        line_page = f.pages.len();
+                        let counted = !(p.no_line_numbers || look.no_line_numbers);
+                        f.put(Item::Text { para: i, lay: lay.clone(), first: line, end, x, y, number: if counted { line_no } else { 0 } });
+                        if counted {
+                            line_no += (end - line) as u32;
+                        }
                         f.y += lay.lines[line..end].iter().map(|l| l.height).sum::<f64>();
                         line = end;
                     }
