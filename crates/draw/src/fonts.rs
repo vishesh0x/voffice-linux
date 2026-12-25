@@ -2,12 +2,15 @@
 //! that every layout uses.
 
 use documents_core::doc::DocFont;
+use documents_core::font_file;
 use documents_core::office_more::{font_family, font_is_light};
 use pango::prelude::*;
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ffi::CString;
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::Path;
+use std::sync::Mutex;
 
 // Pango has no call for "also use this font file" before version 1.56, so this asks fontconfig, which Pango uses.
 #[link(name = "fontconfig")]
@@ -32,18 +35,45 @@ pub fn add(path: &Path) -> bool {
     ok != 0
 }
 
-/// Makes the fonts that a document carries ready for use. The files go to the user's cache folder, because fontconfig
-/// reads only files; each has the hash of its data as its name, so it is written once.
+/// Held while fonts are added and while another thread than the main one draws: fontconfig has one list of fonts for the
+/// whole program, and it must not grow while Pango reads it.
+pub static LIST: Mutex<()> = Mutex::new(());
+
+/// Makes the fonts that a document carries ready for use, by the names that the document uses. The files go to the user's
+/// cache folder, because fontconfig reads only files; each has the hash of its data as its name, so it is written once.
+/// Gives true when a font is new: a text that is already laid out does not show it.
 pub fn add_embedded(fonts: &[DocFont], cache: &Path) -> bool {
+    static ADDED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
+    if fonts.is_empty() {
+        return false;
+    }
+    let _list = LIST.lock().unwrap_or_else(|e| e.into_inner());
+    let mut added = ADDED.lock().unwrap_or_else(|e| e.into_inner());
+    let added = added.get_or_insert_with(HashSet::new);
     let mut any = false;
-    for f in fonts.iter().filter(|f| documents_core::platform_logic::font_is(&f.data[..f.data.len().min(16)])) {
+    for f in fonts.iter().filter(|f| font_file::is_font(&f.data)) {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(&f.data, &mut h);
-        let p = cache.join(format!("{:016x}.ttf", std::hash::Hasher::finish(&h)));
-        if !p.exists() && (std::fs::create_dir_all(cache).is_err() || std::fs::write(&p, &f.data).is_err()) {
+        std::hash::Hash::hash(&(&f.data, &f.family, f.bold, f.italic), &mut h);
+        let id = std::hash::Hasher::finish(&h);
+        if added.contains(&id) {
             continue;
         }
-        any |= add(&p);
+        let p = cache.join(format!("{id:016x}.ttf"));
+        if !p.exists() {
+            let made = font_file::with_name(&f.data, &f.family, f.bold, f.italic);
+            // Under another name first, so that a stop in the middle does not leave half a font.
+            let part = cache.join(format!("{id:016x}.{}", std::process::id()));
+            if std::fs::create_dir_all(cache).is_err() || std::fs::write(&part, made).and_then(|()| std::fs::rename(&part, &p)).is_err() {
+                continue;
+            }
+        }
+        if add(&p) {
+            added.insert(id);
+            any = true;
+        }
+    }
+    if any {
+        reset();
     }
     any
 }

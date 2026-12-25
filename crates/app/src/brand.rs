@@ -237,8 +237,20 @@ fn css(dark: bool) -> String {
     s + include_str!("../data/style.css")
 }
 
+/// The free fonts that come with the program and have the widths of Calibri, Cambria, Arial, Times New Roman and Courier
+/// New. They are in `share/voffice/fonts` next to the `bin` folder of the program, or in `data/fonts` of the source.
+/// Needs no display: a conversion to PDF uses them too.
+pub fn document_fonts() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let places = exe.ancestors().skip(1).take(4).flat_map(|p| [p.join("share/voffice/fonts"), p.join("data/fonts")]);
+    if let Some(p) = places.into_iter().find(|p| p.join("Carlito-Regular.ttf").is_file()) {
+        voffice_draw::fonts::add(&p);
+    }
+}
+
 /// Loads the fonts and the styles, and follows the light and dark setting.
 pub fn start() {
+    document_fonts();
     let fonts = glib::user_cache_dir().join("voffice/fonts");
     for (name, bytes) in [
         ("PaperMono.ttf", &include_bytes!("../data/fonts/PaperMono.ttf")[..]),

@@ -112,3 +112,22 @@ fn a_budget_stops_the_layout_and_the_next_run_goes_on() {
     }
     assert!(runs > 1);
 }
+
+/// A font that a file carries is used at once, by the name that the file has for it, also after other text was laid out.
+#[test]
+fn a_font_inside_a_file_is_used() {
+    use pango::prelude::*;
+    use voffice_draw::fonts;
+    let shown = || {
+        let l = fonts::layout("Words", &fonts::desc(Some("Voffice Test Face"), 20.0, false, true));
+        l.line_readonly(0).unwrap().runs()[0].item().analysis().font().describe().family().unwrap().to_string()
+    };
+    assert_ne!(shown(), "Voffice Test Face");
+    let data = documents_core::font_file::from_eot(&std::fs::read(fixtures().join("josefin-sans-italic.fntdata")).unwrap()).unwrap();
+    let list = [documents_core::doc::DocFont { family: "Voffice Test Face".into(), bold: false, italic: true, data }];
+    let cache = std::env::temp_dir().join(format!("voffice-font-test-{}", std::process::id()));
+    assert!(fonts::add_embedded(&list, &cache));
+    assert!(!fonts::add_embedded(&list, &cache), "a font is added once");
+    assert_eq!(shown(), "Voffice Test Face");
+    std::fs::remove_dir_all(&cache).unwrap();
+}

@@ -138,6 +138,7 @@ pub trait Editor {
 /// Draws a file's first page, small, for the lists of files. Runs on another thread.
 pub fn first_page(content: Content, width: f64) -> Option<(Vec<u8>, i32, i32, i32)> {
     use gtk::cairo;
+    let _list = voffice_draw::fonts::LIST.lock().unwrap_or_else(|e| e.into_inner());
     let sheet = matches!(content, Content::Sheet(_));
     let mut pages: Box<dyn Pages> = match content {
         Content::Word(d) => Box::new(voffice_draw::export::DocPages::new(&d)),

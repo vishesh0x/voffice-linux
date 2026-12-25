@@ -65,7 +65,6 @@ thread_local! {
 
 impl WordView {
     pub fn new(doc: Doc, host: Rc<Host>) -> Rc<WordView> {
-        voffice_draw::fonts::add_embedded(&doc.fonts, &glib::user_cache_dir().join("voffice/embedded"));
         let canvas = Canvas::new(gtk::AccessibleRole::TextBox, "Document");
         canvas.update_property(&[gtk::accessible::Property::MultiLine(true)]);
         canvas.set_cursor_from_name(Some("text"));

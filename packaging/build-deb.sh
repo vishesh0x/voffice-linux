@@ -20,6 +20,7 @@ install -Dm644 "data/$id.service" "$root/usr/share/dbus-1/services/$id.service"
 install -Dm644 "data/icons/hicolor/scalable/apps/$id.svg" "$root/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "data/icons/hicolor/symbolic/apps/$id-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/$id-symbolic.svg"
 install -Dm644 packaging/voffice.1 "$root/usr/share/man/man1/voffice.1"
+install -Dm644 data/fonts/*.ttf -t "$root/usr/share/voffice/fonts"
 doc=$root/usr/share/doc/voffice
 install -Dm644 CHANGELOG.md "$doc/changelog.md"
 install -Dm644 docs/licenses/*.txt -t "$doc"
@@ -50,7 +51,7 @@ Architecture: $arch
 Maintainer: Vishesh Raghuvanshi <vishesh0x@gmail.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: $libs, librsvg2-common, adwaita-icon-theme, fontconfig
-Recommends: fonts-crosextra-carlito, fonts-crosextra-caladea, fonts-liberation, fonts-noto-core, fonts-noto-color-emoji, xdg-desktop-portal
+Recommends: fonts-noto-core, fonts-noto-color-emoji, xdg-desktop-portal
 Section: editors
 Priority: optional
 Homepage: https://github.com/vishesh0x/voffice-linux

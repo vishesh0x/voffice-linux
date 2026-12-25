@@ -18,6 +18,11 @@ stage_tree() {
   install -Dm644 LICENSE "$root/usr/share/licenses/voffice/LICENSE"
   install -Dm644 CHANGELOG.md "$root/usr/share/doc/voffice/changelog.md"
   install -Dm644 docs/licenses/*.txt -t "$root/usr/share/doc/voffice"
+  # Free fonts with the widths of Calibri, Cambria, Arial, Times New Roman and Courier New, so that
+  # the lines of an Office file break where they must on a computer without these fonts.
+  if [ -d data/fonts ]; then
+    install -Dm644 data/fonts/*.ttf -t "$root/usr/share/voffice/fonts"
+  fi
 }
 
 # The workspace version from Cargo.toml; every package script reads it here

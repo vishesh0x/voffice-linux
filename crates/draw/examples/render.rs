@@ -22,9 +22,9 @@ fn main() {
     let t = std::time::Instant::now();
     let (content, _) = open(Path::new(&a[1]), None).unwrap();
     println!("read in {:?}", t.elapsed());
+    voffice_draw::fonts::add_embedded(content.fonts(), &out.join("fonts"));
     match content {
         Content::Word(d) => {
-            voffice_draw::fonts::add_embedded(&d.fonts, &out.join("fonts"));
             let mut l = Layouter::default();
             let t = std::time::Instant::now();
             let p = l.run(&d, View { show_changes: true }, None);

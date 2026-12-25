@@ -36,6 +36,8 @@ fn main() -> gtk::glib::ExitCode {
 /// draws into memory.
 fn pdf_bytes(content: &mut Content, title: &str) -> Result<Vec<u8>, String> {
     use voffice_draw::export::{DeckPages, DocPages, Pages, SheetPages};
+    voffice_app::brand::document_fonts();
+    voffice_draw::fonts::add_embedded(content.fonts(), &gtk::glib::user_cache_dir().join("voffice/embedded"));
     let mut pages: Box<dyn Pages> = match content {
         Content::Word(d) => Box::new(DocPages::new(d)),
         Content::Sheet(w) => {

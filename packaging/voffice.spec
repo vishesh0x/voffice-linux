@@ -30,9 +30,6 @@ Requires:       libadwaita >= 1.5
 Requires:       librsvg2
 Requires:       adwaita-icon-theme
 Requires:       fontconfig
-Recommends:     (google-carlito-fonts or google-crosextra-carlito-fonts)
-Recommends:     (google-caladea-fonts or google-crosextra-caladea-fonts)
-Recommends:     liberation-fonts
 Recommends:     google-noto-sans-fonts
 Recommends:     google-noto-emoji-color-fonts
 Recommends:     xdg-desktop-portal
@@ -64,6 +61,7 @@ cp -a %{voffice_stage}/. %{buildroot}/
 /usr/share/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 /usr/share/man/man1/voffice.1.gz
 /usr/share/doc/voffice/*.txt
+/usr/share/voffice/
 
 %changelog
 # Release notes live in CHANGELOG.md in the source tree and on the

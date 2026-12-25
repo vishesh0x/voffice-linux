@@ -175,6 +175,7 @@ pub fn new_file(app: &adw::Application, family: Family, template: &str, name: &s
 }
 
 pub fn show(app: &adw::Application, content: Content, origin: Origin, name: &str) -> Result<Rc<DocWin>, String> {
+    voffice_draw::fonts::add_embedded(content.fonts(), &glib::user_cache_dir().join("voffice/embedded"));
     let family = content.family();
     let host = Rc::new(Host::default());
     let ed: Ed = match content {
