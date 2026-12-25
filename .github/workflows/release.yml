@@ -1,19 +1,28 @@
 name: Release
 # Push a tag like v0.5.0 to publish a GitHub release with packages for
 # every format: .deb (amd64, arm64), .rpm (x86_64, aarch64), AppImage
-# (x86_64, aarch64) and a Flatpak bundle, each with a SHA-256 checksum.
+# (x86_64, aarch64), a Flatpak bundle and a source tarball with the
+# voffice-core submodule inside it, each with a SHA-256 checksum.
 # The tag must match the workspace version in Cargo.toml; every job
 # fails if it does not. Snap is not built here: it needs a registered
 # store name and a build service (see snap/snapcraft.yaml).
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and upload to"
+        required: true
+        default: "v0.5.0"
+        type: string
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 permissions:
   contents: write
 env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
   CARGO_INCREMENTAL: 0
   DEBIAN_FRONTEND: noninteractive
 jobs:
@@ -30,12 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$GITHUB_REF_NAME" || {
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+          test "v$version" = "$RELEASE_TAG" || {
+            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
             exit 1
           }
       - name: GTK and tools
@@ -51,7 +61,7 @@ jobs:
           sudo apt-get install -qy --no-install-recommends ./target/voffice_*.deb
           bash packaging/smoke.sh
       - name: Checksum
-        run: cd target && sha256sum voffice_*.deb > "voffice_${GITHUB_REF_NAME#v}_${{ matrix.arch }}.deb.sha256"
+        run: cd target && sha256sum voffice_*.deb > "voffice_${RELEASE_TAG#v}_${{ matrix.arch }}.deb.sha256"
       - uses: actions/upload-artifact@v7
         with:
           name: voffice-deb-${{ matrix.arch }}
@@ -75,12 +85,13 @@ jobs:
         run: dnf install -y git-core
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$GITHUB_REF_NAME" || {
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+          test "v$version" = "$RELEASE_TAG" || {
+            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
             exit 1
           }
       - name: GTK, rpmbuild and Rust
@@ -97,7 +108,7 @@ jobs:
           dnf install -y ./target/voffice-*.rpm
           voffice --version
       - name: Checksum
-        run: cd target && sha256sum voffice-*.rpm > "voffice-${GITHUB_REF_NAME#v}-1.${{ matrix.arch }}.rpm.sha256"
+        run: cd target && sha256sum voffice-*.rpm > "voffice-${RELEASE_TAG#v}-1.${{ matrix.arch }}.rpm.sha256"
       - uses: actions/upload-artifact@v7
         with:
           name: voffice-rpm-${{ matrix.arch }}
@@ -118,12 +129,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$GITHUB_REF_NAME" || {
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+          test "v$version" = "$RELEASE_TAG" || {
+            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
             exit 1
           }
       - name: GTK and tools
@@ -139,7 +151,7 @@ jobs:
           chmod +x target/Voffice-*.AppImage
           ./target/Voffice-*.AppImage --version
       - name: Checksum
-        run: cd target && sha256sum Voffice-*.AppImage > "Voffice-${GITHUB_REF_NAME#v}-${{ matrix.arch }}.AppImage.sha256"
+        run: cd target && sha256sum Voffice-*.AppImage > "Voffice-${RELEASE_TAG#v}-${{ matrix.arch }}.AppImage.sha256"
       - uses: actions/upload-artifact@v7
         with:
           name: voffice-appimage-${{ matrix.arch }}
@@ -155,26 +167,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$GITHUB_REF_NAME" || {
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+          test "v$version" = "$RELEASE_TAG" || {
+            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
             exit 1
           }
       - name: Vendor the crates for the offline build
         run: |
           pip install --quiet flatpak-cargo-generator || pip3 install --quiet flatpak-cargo-generator
-          packaging/flatpak/generate-cargo-sources.sh
+          bash packaging/flatpak/generate-cargo-sources.sh
       - name: Build the Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: voffice-${{ github.ref_name }}.flatpak
+          bundle: voffice-${{ env.RELEASE_TAG }}.flatpak
           manifest-path: packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
           cache-key: flatpak-builder-${{ github.sha }}
       - name: Checksum
-        run: sha256sum voffice-*.flatpak > "voffice-${GITHUB_REF_NAME#v}.flatpak.sha256"
+        run: sha256sum voffice-*.flatpak > "voffice-${RELEASE_TAG#v}.flatpak.sha256"
       - uses: actions/upload-artifact@v7
         with:
           name: voffice-flatpak
@@ -182,11 +195,44 @@ jobs:
             voffice-*.flatpak
             voffice-*.flatpak.sha256
           if-no-files-found: error
-  release:
-    needs: [deb, rpm, appimage, flatpak]
+  tarball:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          submodules: true
+      - name: Tag matches the workspace version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "v$version" = "$RELEASE_TAG" || {
+            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - name: Build the source tarball
+        run: bash packaging/build-tarball.sh
+      - name: The tarball holds the core and builds as a workspace
+        run: |
+          mkdir -p /tmp/tarball-check
+          tar -xzf target/voffice-*.tar.gz -C /tmp/tarball-check
+          test -f /tmp/tarball-check/voffice-*/core/rust/core/Cargo.toml
+          ls /tmp/tarball-check/voffice-*/Cargo.toml
+      - name: Checksum
+        run: cd target && sha256sum voffice-*.tar.gz > "voffice-${RELEASE_TAG#v}.tar.gz.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-tarball
+          path: |
+            target/voffice-*.tar.gz
+            target/*.sha256
+          if-no-files-found: error
+  release:
+    needs: [deb, rpm, appimage, flatpak, tarball]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
       - uses: actions/download-artifact@v7
         with:
           pattern: voffice-*
@@ -194,7 +240,7 @@ jobs:
           path: dist
       - name: Release notes from CHANGELOG.md
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           awk -v v="$version" '
             $0 ~ "^## \\[" v "\\]" { found=1; next }
             found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
@@ -227,6 +273,12 @@ jobs:
 
               flatpak install ./voffice-v${version}.flatpak
 
+          Source (the voffice-core submodule is inside the tarball):
+
+              tar xzf voffice-${version}.tar.gz
+              cd voffice-${version}
+              cargo build --release
+
           Use the arm64 / aarch64 package on ARM machines. Verify a
           download with its .sha256 file, for example:
           sha256sum -c voffice_${version}_amd64.deb.sha256
@@ -235,10 +287,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/voffice_*.deb dist/voffice-*.rpm \
-            dist/Voffice-*.AppImage dist/voffice-*.flatpak \
-            dist/*.sha256 \
-            --title "Voffice $GITHUB_REF_NAME" \
-            --notes-file notes.md \
-            --verify-tag
+          assets=(
+            dist/voffice_*.deb dist/voffice-*.rpm
+            dist/Voffice-*.AppImage dist/voffice-*.flatpak
+            dist/voffice-*.tar.gz
+            dist/*.sha256
+          )
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "Voffice $RELEASE_TAG" \
+              --notes-file notes.md \
+              --prerelease
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" \
+              --title "Voffice $RELEASE_TAG" \
+              --notes-file notes.md \
+              --verify-tag \
+              --prerelease
+          fi
