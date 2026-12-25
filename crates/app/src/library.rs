@@ -127,8 +127,8 @@ pub fn short_folder(p: &Path) -> String {
     }
 }
 
-fn day(t: i64) -> (String, String) {
-    let (Ok(d), Ok(n)) = (glib::DateTime::from_unix_local(t), glib::DateTime::now_local()) else { return (t("Earlier").into_owned(), String::new()) };
+fn day(ts: i64) -> (String, String) {
+    let (Ok(d), Ok(n)) = (glib::DateTime::from_unix_local(ts), glib::DateTime::now_local()) else { return (t("Earlier").into_owned(), String::new()) };
     let f = |s: &str| d.format(s).map(|s| s.trim().to_string()).unwrap_or_default();
     let (a, b) = (d.year() * 400 + d.day_of_year(), n.year() * 400 + n.day_of_year());
     let short = if d.year() == n.year() { f("%-d %b") } else { f("%-d %b %Y") };

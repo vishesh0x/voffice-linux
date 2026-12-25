@@ -301,8 +301,8 @@ pub fn shortcuts(app: &adw::Application) {
     let s = gtk::ShortcutsSection::builder().section_name("all").visible(true).max_height(14).build();
     for (title, keys) in KEYS {
         let g = gtk::ShortcutsGroup::builder().title(&*t(title)).build();
-        for (t, k) in keys {
-            g.add_shortcut(&gtk::ShortcutsShortcut::builder().title(&*t(t)).accelerator(*k).build());
+        for (label, k) in keys {
+            g.add_shortcut(&gtk::ShortcutsShortcut::builder().title(&*t(label)).accelerator(*k).build());
         }
         s.add_group(&g);
     }
