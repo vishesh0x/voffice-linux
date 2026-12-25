@@ -4,9 +4,10 @@ name: Release
 # (x86_64, aarch64), a Flatpak bundle, an Arch Linux package (x86_64)
 # and a source tarball with the voffice-core submodule
 # inside it, each with a SHA-256 checksum.
-# The tag must match the workspace version in Cargo.toml; every job
-# fails if it does not. Snap is not built here: it needs a registered
-# store name and a build service (see snap/snapcraft.yaml).
+# The tag must match the workspace version in Cargo.toml. Every package is
+# built, installed and started from the commit of the tag, and only the
+# last job can write to the repository. Snap is not built here: it needs a
+# registered store name and a build service (see snap/snapcraft.yaml).
 on:
   push:
     tags: ["v*"]
@@ -15,265 +16,55 @@ on:
       tag:
         description: "Existing release tag to build and upload to"
         required: true
-        default: "v0.5.0"
         type: string
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 env:
-  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-  CARGO_INCREMENTAL: 0
-  DEBIAN_FRONTEND: noninteractive
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
-  deb:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
-          submodules: true
-      - name: Packaging from the workflow commit
-        # A dispatched re-run builds the tag, but packaging fixes land
-        # on main after tagging (build-tarball.sh, Flatpak manifest).
-        # Overlay packaging/ from the commit this workflow runs from;
-        # on a tag push that is the tag itself, so this is a no-op.
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - run: |
-          cp -r .workflow-src/packaging/. packaging/
-          cp .workflow-src/CHANGELOG.md CHANGELOG.md
-          rm -rf .workflow-src
-      - name: Tag matches the workspace version
-        run: |
-          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$RELEASE_TAG" || {
-            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
-            exit 1
-          }
-      - name: GTK and tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common dpkg-dev xvfb dbus-x11
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - name: Build the package
-        run: bash packaging/build-deb.sh
-      - name: Install it and open one file of each type
-        run: |
-          sudo apt-get install -qy --no-install-recommends ./target/voffice_*.deb
-          bash packaging/smoke.sh
-      - name: Checksum
-        run: cd target && sha256sum voffice_*.deb > "voffice_${RELEASE_TAG#v}_${{ matrix.arch }}.deb.sha256"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: voffice-deb-${{ matrix.arch }}
-          path: |
-            target/voffice_*.deb
-            target/*.sha256
-          if-no-files-found: error
-  rpm:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    container: fedora:41
-    steps:
-      - name: Tools for checkout
-        run: dnf install -y git-core
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
-          submodules: true
-      - name: Packaging from the workflow commit
-        # A dispatched re-run builds the tag, but packaging fixes land
-        # on main after tagging (build-tarball.sh, Flatpak manifest).
-        # Overlay packaging/ from the commit this workflow runs from;
-        # on a tag push that is the tag itself, so this is a no-op.
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - run: |
-          cp -r .workflow-src/packaging/. packaging/
-          cp .workflow-src/CHANGELOG.md CHANGELOG.md
-          rm -rf .workflow-src
-      - name: Tag matches the workspace version
-        run: |
-          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$RELEASE_TAG" || {
-            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
-            exit 1
-          }
-      - name: GTK, rpmbuild and Rust
-        run: |
-          dnf install -y gcc pkgconf-pkg-config gtk4-devel libadwaita-devel librsvg2-devel rpm-build python3 curl
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - name: Build the package
-        run: bash packaging/build-rpm.sh
-      - name: Install it and check the program answers
-        run: |
-          dnf install -y ./target/voffice-*.rpm
-          voffice --version
-      - name: Checksum
-        run: cd target && sha256sum voffice-*.rpm > "voffice-${RELEASE_TAG#v}-1.${{ matrix.arch }}.rpm.sha256"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: voffice-rpm-${{ matrix.arch }}
-          path: |
-            target/voffice-*.rpm
-            target/*.sha256
-          if-no-files-found: error
-  appimage:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
-          submodules: true
-      - name: Packaging from the workflow commit
-        # A dispatched re-run builds the tag, but packaging fixes land
-        # on main after tagging (build-tarball.sh, Flatpak manifest).
-        # Overlay packaging/ from the commit this workflow runs from;
-        # on a tag push that is the tag itself, so this is a no-op.
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - run: |
-          cp -r .workflow-src/packaging/. packaging/
-          cp .workflow-src/CHANGELOG.md CHANGELOG.md
-          rm -rf .workflow-src
-      - name: Tag matches the workspace version
-        run: |
-          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$RELEASE_TAG" || {
-            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
-            exit 1
-          }
-      - name: GTK and tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common librsvg2-bin file xvfb dbus-x11
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - name: Build the AppImage
-        run: bash packaging/build-appimage.sh
-      - name: Check the AppImage answers without a display
-        run: |
-          chmod +x target/Voffice-*.AppImage
-          ./target/Voffice-*.AppImage --version
-      - name: Checksum
-        run: cd target && sha256sum Voffice-*.AppImage > "Voffice-${RELEASE_TAG#v}-${{ matrix.arch }}.AppImage.sha256"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: voffice-appimage-${{ matrix.arch }}
-          path: |
-            target/Voffice-*.AppImage
-            target/*.sha256
-          if-no-files-found: error
-  flatpak:
+  check:
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-49
-      options: --privileged
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
-          submodules: true
-      - name: Packaging from the workflow commit
-        # A dispatched re-run builds the tag, but packaging fixes land
-        # on main after tagging (build-tarball.sh, Flatpak manifest).
-        # Overlay packaging/ from the commit this workflow runs from;
-        # on a tag push that is the tag itself, so this is a no-op.
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - run: |
-          cp -r .workflow-src/packaging/. packaging/
-          cp .workflow-src/CHANGELOG.md CHANGELOG.md
-          rm -rf .workflow-src
-      - name: Tag matches the workspace version
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - name: The tag matches the version, and the version has its notes
         run: |
-          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          . packaging/stage.sh
+          version=$(voffice_version)
           test "v$version" = "$RELEASE_TAG" || {
             echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
             exit 1
           }
-      - name: Vendor the crates for the offline build
-        run: |
-          pip install --quiet flatpak-cargo-generator || pip3 install --quiet flatpak-cargo-generator
-          bash packaging/flatpak/generate-cargo-sources.sh
-      - name: Build the Flatpak bundle
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          bundle: voffice-${{ env.RELEASE_TAG }}.flatpak
-          manifest-path: packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
-          cache-key: flatpak-builder-${{ github.sha }}
-      - name: Checksum
-        run: sha256sum voffice-*.flatpak > "voffice-${RELEASE_TAG#v}.flatpak.sha256"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: voffice-flatpak
-          path: |
-            voffice-*.flatpak
-            voffice-*.flatpak.sha256
-          if-no-files-found: error
+          grep -qF "## [$version]" CHANGELOG.md || { echo "CHANGELOG.md has no part for $version" >&2; exit 1; }
+          grep -qF "version=\"$version\"" data/*.metainfo.xml || { echo "the metainfo has no release $version" >&2; exit 1; }
+          bash packaging/check-release.sh
+  packages:
+    needs: check
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
   # The source tarball and the Arch Linux package (x86_64) that is built from it.
   source-and-arch:
+    needs: check
     uses: ./.github/workflows/source-and-arch.yml
     with:
-      tag: ${{ github.event.inputs.tag || github.ref_name }}
+      tag: ${{ inputs.tag || github.ref_name }}
   release:
-    needs: [deb, rpm, appimage, flatpak, source-and-arch]
+    needs: [packages, source-and-arch]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
-      - name: Packaging from the workflow commit
-        # A dispatched re-run builds the tag, but packaging fixes land
-        # on main after tagging (build-tarball.sh, Flatpak manifest).
-        # Overlay packaging/ from the commit this workflow runs from;
-        # on a tag push that is the tag itself, so this is a no-op.
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - run: |
-          cp -r .workflow-src/packaging/. packaging/
-          cp .workflow-src/CHANGELOG.md CHANGELOG.md
-          rm -rf .workflow-src
-      - uses: actions/download-artifact@v7
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: voffice-*
           merge-multiple: true
@@ -325,6 +116,8 @@ jobs:
           download with its .sha256 file, for example:
           sha256sum -c voffice_${version}_amd64.deb.sha256
           EOF
+      - name: Check every download
+        run: cd dist && sha256sum -c ./*.sha256
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

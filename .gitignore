@@ -1,3 +1,4 @@
 /target
 /dist
 *.swp
+packaging/flatpak/cargo-sources.json

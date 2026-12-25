@@ -1,23 +1,98 @@
 name: Update voffice-core submodule
+# Moves core/ to the newest commit of voffice-core that passed its own CI,
+# runs the checks of this repository with it, and only then puts the change
+# on main. The first job can only read; the second one only commits what the
+# first one tested.
 on:
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 1"
+concurrency:
+  group: update-core
 permissions:
-  contents: write
+  contents: read
+env:
+  CARGO_INCREMENTAL: 0
+  DEBIAN_FRONTEND: noninteractive
 jobs:
-  update:
-    runs-on: ubuntu-latest
+  test:
+    runs-on: ubuntu-24.04
+    outputs:
+      core: ${{ steps.move.outputs.core }}
+      base: ${{ steps.move.outputs.base }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: recursive
-      - name: Bump submodule to voffice-core main
+          submodules: true
+          persist-credentials: false
+      - name: Take the newest core commit that passed its CI
+        id: move
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          core=$(gh api "repos/vishesh0x/voffice-core/actions/runs?branch=main&event=push&status=success&per_page=30" \
+            -q '[.workflow_runs[] | select(.name == "CI")][0].head_sha // empty')
+          test -n "$core" || { echo "no core commit with a good CI run" >&2; exit 1; }
+          now=$(git rev-parse HEAD:core)
+          git -C core fetch -q origin main
+          # Never go back: main can use a newer commit already.
+          if [ "$core" = "$now" ] || git -C core merge-base --is-ancestor "$core" "$now"; then
+            echo "Up to date"; exit 0
+          fi
+          git -C core checkout -q "$core"
+          rustup show active-toolchain || rustup toolchain install
+          cargo update --workspace
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: GTK and tools
+        if: steps.move.outputs.core
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common adwaita-icon-theme fontconfig fonts-liberation fonts-crosextra-carlito xvfb dbus-x11
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.move.outputs.core
+      - name: Clippy and tests
+        if: steps.move.outputs.core
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          xvfb-run -a -s "-screen 0 1400x960x24" dbus-run-session -- cargo test --workspace --locked
+        env:
+          GSK_RENDERER: cairo
+          GDK_BACKEND: x11
+          GTK_A11Y: none
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.move.outputs.core
+        with:
+          name: lock
+          path: Cargo.lock
+          if-no-files-found: error
+  push:
+    needs: test
+    if: needs.test.outputs.core
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.test.outputs.base }}
+          submodules: true
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: lock
+      - name: Commit what the first job tested
+        env:
+          CORE: ${{ needs.test.outputs.core }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git submodule update --remote core
-          if git diff --quiet -- core; then echo "Already up to date"; exit 0; fi
-          git add core
-          git commit -m "Update voffice-core submodule to latest main"
-          git push
+          git -C core fetch -q origin "$CORE"
+          git -C core checkout -q "$CORE"
+          git add core Cargo.lock
+          git commit -m "Update voffice-core to ${CORE:0:7}"
+          # This fails when somebody pushed in the meantime; the next run tries again.
+          git push origin HEAD:main
+          # A push with this token starts no other workflow, so ask for the CI of the new commit.
+          gh workflow run ci.yml --ref main

@@ -1,0 +1,219 @@
+name: Packages
+# Builds the .deb, the .rpm, the AppImage and the Flatpak bundle, installs
+# each one and opens one file of each type with it. It publishes nothing.
+# The release workflow calls it with a tag; it also runs when the
+# packaging changes on main, and by hand. Everything comes from one commit.
+#
+# Each action is pinned to a commit and each image to a digest, so that a
+# change in another project cannot change our packages in silence.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to build; empty for the commit of the run"
+        required: false
+        default: ""
+        type: string
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - "data/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/packages.yml"
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: 0
+  DEBIAN_FRONTEND: noninteractive
+jobs:
+  deb:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+          persist-credentials: false
+      - name: GTK and tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common dpkg-dev xvfb dbus-x11
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the package
+        run: bash packaging/build-deb.sh
+      - name: Install it and open one file of each type
+        run: |
+          sudo apt-get install -qy --no-install-recommends ./target/voffice_*.deb
+          bash packaging/smoke.sh
+      - name: Checksum
+        run: cd target && for f in voffice_*.deb; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voffice-deb-${{ matrix.arch }}
+          path: |
+            target/voffice_*.deb
+            target/voffice_*.deb.sha256
+          if-no-files-found: error
+  rpm:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d
+    steps:
+      - name: Tools for checkout
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+          persist-credentials: false
+      - name: GTK, rpmbuild and Rust
+        # rustup comes from Fedora, which signs it.
+        run: |
+          dnf install -y gcc pkgconf-pkg-config gtk4-devel libadwaita-devel librsvg2-devel rpm-build python3 rustup
+          rustup-init -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the package
+        run: bash packaging/build-rpm.sh
+      - name: Checksum
+        run: cd target && for f in voffice-*.rpm; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voffice-rpm-${{ matrix.arch }}
+          path: |
+            target/voffice-*.rpm
+            target/voffice-*.rpm.sha256
+          if-no-files-found: error
+  rpm-install:
+    needs: rpm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d
+    steps:
+      - name: Tools for checkout
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: voffice-rpm-${{ matrix.arch }}
+          path: dist
+      - name: Install it on a clean system and check that it names all it needs
+        run: |
+          (cd dist && sha256sum -c ./*.sha256)
+          dnf install -y ./dist/voffice-*.rpm
+          if ldd /usr/bin/voffice | grep "not found"; then exit 1; fi
+          voffice --version
+      - name: Open one file of each type
+        run: |
+          dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon which
+          bash packaging/smoke.sh
+  appimage:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+          persist-credentials: false
+      - name: GTK and tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common librsvg2-bin file xvfb dbus-x11
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the AppImage
+        run: bash packaging/build-appimage.sh
+      - name: Start it without a display, then open one file of each type
+        run: |
+          file=$(readlink -f target/Voffice-*.AppImage)
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          "$file" --version
+          # Unpack it one time, so that the time to unpack is not in each start.
+          cd "$(mktemp -d)" && "$file" --appimage-extract > /dev/null
+          VOFFICE=$PWD/squashfs-root/AppRun bash "$GITHUB_WORKSPACE/packaging/smoke.sh"
+      - name: Checksum
+        run: cd target && for f in Voffice-*.AppImage; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voffice-appimage-${{ matrix.arch }}
+          path: |
+            target/Voffice-*.AppImage
+            target/Voffice-*.AppImage.sha256
+          if-no-files-found: error
+  flatpak:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-49@sha256:a9a113bfa37d9b78936fa08008dd32a32b70f087ad2b9d8da0bd682fbf3f70cf
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+          persist-credentials: false
+      - name: The list of crates for the offline build
+        run: python3 packaging/flatpak/cargo-sources.py
+      - name: The name of the bundle
+        id: name
+        run: |
+          . packaging/stage.sh
+          echo "bundle=voffice-v$(voffice_version).flatpak" >> "$GITHUB_OUTPUT"
+      - name: Build the Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          bundle: ${{ steps.name.outputs.bundle }}
+          manifest-path: packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: false
+      - name: Install it and open one file of each type
+        run: |
+          flatpak install --system --noninteractive -y "./${{ steps.name.outputs.bundle }}"
+          VOFFICE="flatpak run --filesystem=host in.visheshraghuvanshi.Voffice" bash packaging/smoke.sh
+      - name: Checksum
+        run: for f in voffice-*.flatpak; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voffice-flatpak
+          path: |
+            voffice-*.flatpak
+            voffice-*.flatpak.sha256
+          if-no-files-found: error

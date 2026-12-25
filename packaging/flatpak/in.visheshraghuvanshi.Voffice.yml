@@ -3,13 +3,13 @@
 # Build (needs flatpak-builder and the GNOME runtime):
 #   flatpak install flathub org.gnome.Platform//49 org.gnome.Sdk//49 \
 #       org.freedesktop.Sdk.Extension.rust-stable//25.08
-#   packaging/flatpak/generate-cargo-sources.sh   # once per Cargo.lock change
+#   packaging/flatpak/cargo-sources.py   # once per Cargo.lock change
 #   flatpak-builder --user --install --force-clean build-dir \
 #       packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
 #
 # Offline build: Flathub builds have no network. Every crate in Cargo.lock
 # (workspace and the core submodule) must be listed in cargo-sources.json,
-# which generate-cargo-sources.sh produces with flatpak-cargo-generator.
+# which cargo-sources.py produces.
 # The build then runs cargo with --offline against the vendored sources.
 # Regenerate cargo-sources.json whenever either Cargo.lock changes and
 # commit it next to this manifest.
@@ -65,5 +65,5 @@ modules:
       - type: dir
         path: ../..
       # Vendored crates for the offline build. Generate before building:
-      # packaging/flatpak/generate-cargo-sources.sh
+      # packaging/flatpak/cargo-sources.py
       - cargo-sources.json

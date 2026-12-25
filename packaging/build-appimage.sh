@@ -5,8 +5,9 @@
 # and, for the icon, rsvg-convert (librsvg2-bin) if present.
 #   packaging/build-appimage.sh            builds first
 #   packaging/build-appimage.sh --no-build uses target/release/voffice
-# Tools are taken from PATH when present, else downloaded once into
-# target/tools. Set LINUXDEPLOY / APPIMAGETOOL to pin your own copies.
+# The two tools are downloaded once into target/tools, at a fixed version
+# and with a check of their SHA-256: a program that nobody checked must not
+# run here. Set LINUXDEPLOY to use your own copy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=packaging/stage.sh
@@ -20,27 +21,29 @@ case $(uname -m) in
 esac
 [ "${1:-}" = --no-build ] || cargo build --release --locked -p voffice
 
+case $arch in
+  x86_64) sum=c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d ;;
+  aarch64) sum=620095110d693282b8ebeb244a95b5e911cf8f65f76c88b4b47d16ae6346fcff ;;
+esac
 tools=target/tools
 mkdir -p "$tools"
-fetch() { # name url
-  if command -v "$1" >/dev/null; then command -v "$1"; return; fi
-  if [ ! -x "$tools/$1" ]; then
+fetch() { # name url sha256
+  if ! echo "$3  $tools/$1" | sha256sum --check --status 2>/dev/null; then
     echo "downloading $1" >&2
     curl -fL --retry 3 -o "$tools/$1.tmp" "$2"
+    echo "$3  $tools/$1.tmp" | sha256sum --check --quiet
     chmod +x "$tools/$1.tmp"
     mv "$tools/$1.tmp" "$tools/$1"
   fi
-  echo "$PWD/$tools/$1"
 }
-linuxdeploy=${LINUXDEPLOY:-$(fetch linuxdeploy \
-  "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-$arch.AppImage")}
-# The GTK plugin is a shell script linuxdeploy finds next to itself or
-# on PATH; keep it in target/tools and put that first on PATH.
-if [ ! -x "$tools/linuxdeploy-plugin-gtk.sh" ]; then
-  curl -fL --retry 3 -o "$tools/linuxdeploy-plugin-gtk.sh" \
-    https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh
-  chmod +x "$tools/linuxdeploy-plugin-gtk.sh"
+if [ -z "${LINUXDEPLOY:-}" ]; then
+  fetch linuxdeploy "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-$arch.AppImage" "$sum"
 fi
+linuxdeploy=${LINUXDEPLOY:-$PWD/$tools/linuxdeploy}
+# The GTK plugin is a shell script that linuxdeploy finds on PATH.
+fetch linuxdeploy-plugin-gtk.sh \
+  https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/87d45fbe85bfcb31d885c4c66baba34b26443997/linuxdeploy-plugin-gtk.sh \
+  2e5ca25dd35816e963f37f4e98479c928eea841dc75aed1314cb6cccee136207
 export PATH="$PWD/$tools:$PATH"
 # linuxdeploy and appimagetool are AppImages themselves; CI runners and
 # containers often have no FUSE, so extract-and-run instead of mounting.

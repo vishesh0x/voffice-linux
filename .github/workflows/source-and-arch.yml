@@ -3,6 +3,8 @@ name: Source tarball and Arch package
 # makes the Arch Linux package from it, and installs that package in a
 # clean Arch container. It publishes nothing. The release workflow calls
 # it; it also runs when the packaging changes on main, and by hand.
+# Arch Linux changes every day and has no older versions, so its image has
+# no digest here; pacman checks the signature of each package.
 on:
   workflow_call:
     inputs:
@@ -28,22 +30,11 @@ jobs:
   tarball:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.sha }}
           submodules: true
-      - name: Packaging from the workflow commit
-        # A tag that is built again takes the later packaging fixes from
-        # the commit that this workflow runs from.
-        if: inputs.tag != ''
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - if: inputs.tag != ''
-        run: |
-          cp -r .workflow-src/packaging/. packaging/
-          rm -rf .workflow-src
+          persist-credentials: false
       - name: Tag matches the workspace version
         if: inputs.tag != ''
         env:
@@ -71,7 +62,7 @@ jobs:
           VOFFICE=$PWD/target/release/voffice bash packaging/smoke.sh
       - name: Checksum
         run: cd target && for f in voffice-*.tar.gz; do sha256sum "$f" > "$f.sha256"; done
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voffice-tarball
           path: |
@@ -83,10 +74,10 @@ jobs:
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
-      - uses: actions/download-artifact@v7
+          ref: ${{ inputs.tag || github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: voffice-tarball
           path: target
@@ -98,9 +89,6 @@ jobs:
         run: |
           useradd -m builder
           chown -R builder: .
-          # The version of the tarball counts: it can be of an older tag.
-          v=$(basename target/voffice-*.tar.gz .tar.gz)
-          sed -i "/^\[workspace.package\]/,/^\[/s/^version = .*/version = \"${v#voffice-}\"/" Cargo.toml
           runuser -u builder -- bash packaging/build-arch.sh --tarball
       - name: What the package holds and needs
         run: |
@@ -109,7 +97,7 @@ jobs:
           namcap target/voffice-*.pkg.tar.zst
       - name: Checksum
         run: cd target && for f in voffice-*.pkg.tar.zst; do sha256sum "$f" > "$f.sha256"; done
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voffice-arch-x86_64
           path: |
@@ -122,11 +110,12 @@ jobs:
     container: archlinux:base
     steps:
       - run: pacman -Syu --noconfirm --needed git
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.tag || github.sha }}
           submodules: true
-      - uses: actions/download-artifact@v7
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: voffice-arch-x86_64
           path: dist
