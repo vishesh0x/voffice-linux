@@ -29,6 +29,15 @@ The release workflow takes the notes for a version from its section here.
 
 - No numbers beside the lines of a document that does not ask for
   them. Files that LibreOffice wrote showed them on every line.
+- Word and OpenDocument text looks as in LibreOffice: headers and
+  footers with logos, right tab stops and lines; lists with the
+  numbers, marks and indents of the file; table lines, cell space and
+  row heights; small pictures in their size; exact line heights.
+  A table row that is too high goes on on the next page between two
+  lines. A save as .docx or .odt keeps all of this.
+- Text that a file hides stays hidden.
+- Adding, deleting, renaming and moving a sheet, and bold and the like
+  for several cells, use the same steps as the other Voffice apps.
 
 ## [0.5.0] - 2026-12-25
 

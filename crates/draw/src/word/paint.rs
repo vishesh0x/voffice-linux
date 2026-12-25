@@ -1,18 +1,83 @@
 //! Draws the pages of a document.
 
-use super::block::{BlockKind, BoxLay, ParaLay, PicLay, TableLay};
+use super::block::{BlockKind, BoxLay, Env, Frame, ParaLay, PicLay, TableLay};
 use super::flow::{DocLayout, Item};
 use crate::fonts;
 use crate::ink::Ink;
 use crate::pics;
 use cairo::Context;
-use documents_core::doc::{hf, notes, Doc, HfArt};
+use super::hf;
+use documents_core::doc::geo::{Float, Geo, Rule, Spot, BOTTOM, LEFT, RIGHT, TOP};
+use documents_core::doc::{hf as kinds, notes, Doc, Edge, HfArt, PageSetup};
+
+fn rule_line(cr: &Context, (x0, y0, x1, y1): (f64, f64, f64, f64), r: &Rule, ink: u32) {
+    if r.width <= 0.0 {
+        return;
+    }
+    let (w, c) = (f64::from(r.width), if r.color != 0 { r.color as u32 } else { ink });
+    cr.saved(|cr| {
+        match r.kind {
+            2 => cr.set_dash(&[w * 4.0, w * 3.0], 0.0),
+            3 => cr.set_dash(&[w, w * 1.5], 0.0),
+            _ => {}
+        }
+        if r.kind == 1 {
+            // Two lines with a space between them as wide as a line.
+            let (dx, dy) = if y0 == y1 { (0.0, w) } else { (w, 0.0) };
+            cr.segment(x0 - dx, y0 - dy, x1 - dx, y1 - dy, w, c);
+            cr.segment(x0 + dx, y0 + dy, x1 + dx, y1 + dy, w, c);
+        } else {
+            cr.segment(x0, y0, x1, y1, w, c);
+        }
+    });
+}
+
+/// The colour and the lines around the lines of a paragraph that are on this page.
+fn frame(cr: &Context, p: &ParaLay, f: &Frame, whole: (bool, bool), x: f64, y: f64, h: f64) {
+    let half = |r: &Rule| f64::from(r.width) / 2.0;
+    let (x0, x1) = (x + f.x0, x + f.x1);
+    let y0 = y - if whole.0 { p.over } else { 0.0 };
+    let y1 = y + h + if whole.1 { p.under + f.gap } else { 0.0 };
+    cr.fill_rect(x0, y0, x1 - x0, y1 - y0, f.shade);
+    let ink = p.ink;
+    let (l, r) = (x0 - half(&f.rules[LEFT]), x1 + half(&f.rules[RIGHT]));
+    if whole.0 {
+        let ty = y0 + half(&f.rules[TOP]);
+        rule_line(cr, (l, ty, r, ty), &f.rules[TOP], ink);
+    }
+    if whole.1 {
+        let by = y1 - half(&f.rules[BOTTOM]);
+        rule_line(cr, (l, by, r, by), &f.rules[BOTTOM], ink);
+    }
+    rule_line(cr, (x0, y0, x0, y1), &f.rules[LEFT], ink);
+    rule_line(cr, (x1, y0, x1, y1), &f.rules[RIGHT], ink);
+}
+
+/// Fills the space of a tab with its character, on places that are the same for each line.
+fn leader(cr: &Context, p: &ParaLay, x0: f64, x1: f64, base: f64, c: char) {
+    let l = fonts::layout(&c.to_string(), &p.layout.font_description().unwrap_or_default());
+    let step = fonts::size(&l).0.max(1.0);
+    let mut x = (x0 / step).ceil() * step;
+    let up = fonts::pt(l.baseline());
+    while x + step <= x1 {
+        cr.move_to(x, base - up);
+        pangocairo::functions::show_layout(cr, &l);
+        x += step;
+    }
+}
 
 fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64) {
     let top = p.lines[first].top;
-    for l in &p.lines[first..end] {
+    if let Some(f) = &p.frame {
+        let h: f64 = p.lines[first..end].iter().map(|l| l.height).sum();
+        frame(cr, p, f, (first == 0, end == p.lines.len()), x, y, h);
+    }
+    for (k, l) in p.lines.iter().enumerate().take(end).skip(first) {
         let ly = y + l.top - top;
         cr.color(p.ink);
+        for (_, a, b, c) in p.leads.iter().filter(|q| q.0 == k) {
+            leader(cr, p, x + p.x + l.x + a, x + p.x + l.x + b, ly + l.base, *c);
+        }
         cr.move_to(x + p.x + l.x, ly + l.base);
         pangocairo::functions::show_layout_line(cr, &l.line);
         for (s, e, size, c) in &p.double_strikes {
@@ -34,8 +99,7 @@ fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64
             pangocairo::functions::show_layout(cr, l);
         }
         if let Some((_, s, mx, w, h)) = &p.mark {
-            let line_h = p.lines.first().map_or(0.0, |l| l.height);
-            pics::draw(cr, s, x + mx, y + (line_h - h) / 2.0, *w, *h, pics::Crop::default(), 1.0);
+            pics::draw(cr, s, x + mx, y + base - h, *w, *h, pics::Crop::default(), 1.0);
         }
     }
     if p.rule != 0 && end == p.lines.len() {
@@ -96,15 +160,20 @@ fn blocks(cr: &Context, list: &[super::Block], x: f64, y: f64) {
             BlockKind::Box(t) => text_box(cr, t, x + t.x, y + b.y),
             BlockKind::Table(t) => {
                 for r in 0..t.rows() {
-                    row(cr, t, r, x, y + b.y + t.ys[r], 0.0, t.ys[r + 1] - t.ys[r]);
+                    {
+                        let h = t.ys[r + 1] - t.ys[r];
+                        row(cr, t, r, (x, y + b.y + t.ys[r]), (0.0, h), (0.0, h), false);
+                    }
                 }
             }
         }
     }
 }
 
-/// One row, or the piece of it from `from` with the height `h`. A merged cell draws its content with its first row.
-fn row(cr: &Context, t: &TableLay, r: usize, x: f64, y: f64, from: f64, h: f64) {
+/// One row, or the piece of it from `from` with the height `h` that shows the text `seen`. A merged cell draws its content with
+/// its first row.
+fn row(cr: &Context, t: &TableLay, r: usize, (x, y): (f64, f64), (from, h): (f64, f64), seen: (f64, f64), closes: bool) {
+    let whole = seen.0 <= 0.0 && seen.1 >= t.ys[r + 1] - t.ys[r] - 0.5;
     for c in 0..t.xs.len() - 1 {
         if let Some(k) = t.at(r, c).filter(|k| k.c == c) {
             cr.fill_rect(x + k.x, y, k.w, h, k.shade);
@@ -116,51 +185,121 @@ fn row(cr: &Context, t: &TableLay, r: usize, x: f64, y: f64, from: f64, h: f64) 
                 // Text wider than its cell (a long word in a thin column) stays in the cell.
                 cr.rectangle(x + k.x, y - 0.5, k.w, h + 1.0);
                 cr.clip();
+                if !whole {
+                    // Lines of the other pieces do not reach into the space of the cell.
+                    cr.rectangle(x + k.x, y - from + seen.0 - 0.5, k.w, seen.1 - seen.0 + 1.0);
+                    cr.clip();
+                }
             }
-            blocks(cr, &k.blocks, x + k.x + t.pad, y - from + t.content_y(k));
+            blocks(cr, &k.blocks, x + k.x + k.pads[LEFT], y - from + t.content_y(k));
         });
     }
     let last_row = r + 1 == t.rows();
     let cols = t.xs.len() - 1;
     let own = t.lines.len() == 6;
-    let edge = |i: usize| -> (f64, u32) {
+    // The line of the table for a side: top, left, bottom, right, inside horizontal, inside vertical.
+    let of_table = |i: usize| -> Edge {
         if !t.borders {
-            return (0.0, 0);
+            return Edge::default();
         }
         if own {
-            let e = t.lines[i];
-            return (f64::from(e.width.clamp(0.0, 12.0)), if e.color != 0 { e.color as u32 } else { 0xFF00_0000 });
+            return Edge { width: t.lines[i].width.clamp(0.0, 12.0), color: t.lines[i].color };
         }
-        (if t.border_style == 1 { 1.5 } else { 0.5 }, 0xFF00_0000)
+        Edge { width: if t.border_style == 1 { 1.5 } else { 0.5 }, color: 0 }
     };
     let dash = |cr: &Context| match t.border_style {
         2 => cr.set_dash(&[4.0, 3.0], 0.0),
         3 => cr.set_dash(&[1.0, 2.0], 0.0),
         _ => {}
     };
-    let line = |x0: f64, y0: f64, x1: f64, y1: f64, i: usize| {
-        let (w, c) = edge(i);
-        if w > 0.0 {
+    let line = |x0: f64, y0: f64, x1: f64, y1: f64, e: Edge| {
+        if e.width > 0.0 {
             cr.saved(|cr| {
                 dash(cr);
-                cr.segment(x0, y0, x1, y1, w, c);
+                // Lines meet in the corners.
+                let e2 = if y0 == y1 && of_table(1).width > 0.0 { f64::from(e.width) / 2.0 } else { 0.0 };
+                cr.segment(x0 - e2, y0, x1 + e2, y1, f64::from(e.width), if e.color != 0 { e.color as u32 } else { 0xFF00_0000 });
             });
         }
     };
+    // Two cells meet at a line: the line of a cell wins over that of the table, and the wider of two over the other.
+    let side = |r: usize, c: usize, side: usize| t.at(r, c).and_then(|k| k.edges).and_then(|e| e[side]);
+    let pick = |a: Option<Edge>, b: Option<Edge>, i: usize| match (a, b) {
+        (Some(a), Some(b)) => if b.width > a.width { b } else { a },
+        (Some(e), None) | (None, Some(e)) => e,
+        _ => of_table(i),
+    };
     let bottom = y + h;
-    let ends = (from + h - (t.ys[r + 1] - t.ys[r])).abs() < 0.5;
     for k in t.cells.iter().filter(|k| (k.r..k.r + k.rs).contains(&r)) {
         let (x0, x1) = (x + k.x, x + k.x + k.w);
-        if k.r == r {
-            line(x0, y, x1, y, if r == 0 { 0 } else { 4 });
+        if k.r == r || seen.0 > 0.0 {
+            // Each column of the cell can have another cell over it.
+            for c in k.c..k.c + k.cs {
+                let over = if r > 0 { side(r - 1, c, BOTTOM) } else { None };
+                line(x + t.xs[c], y, x + t.xs[c + 1], y, pick(side(r, c, TOP), over, if r == 0 { 0 } else { 4 }));
+            }
         }
-        line(x0, y, x0, bottom, if k.c == 0 { 1 } else { 5 });
+        let before = if k.c > 0 { side(r, k.c - 1, RIGHT) } else { None };
+        line(x0, y, x0, bottom, pick(side(r, k.c, LEFT), before, if k.c == 0 { 1 } else { 5 }));
         if k.c + k.cs == cols {
-            line(x1, y, x1, bottom, 3);
+            line(x1, y, x1, bottom, pick(side(r, k.c, RIGHT), None, 3));
         }
-        if last_row || !ends {
-            line(x0, bottom, x1, bottom, if last_row { 2 } else { 4 });
+        if last_row || closes {
+            line(x0, bottom, x1, bottom, pick(side(r, k.c, BOTTOM), None, if last_row { 2 } else { 4 }));
         }
+    }
+}
+
+/// Pictures that a header puts on the page.
+fn floats(cr: &Context, list: &[Float], setup: &PageSetup, behind: bool, y: f64) {
+    let at = |s: &Spot, size: f32, page: f32, a: f32, b: f32, own: f64| -> f64 {
+        let (from, to) = match s.from { 0 => (0.0, f64::from(page)), 1 => (f64::from(a), f64::from(page - b)), _ => (own, f64::from(page - b)) };
+        let size = f64::from(size);
+        match s.align { 1 => from, 2 => (from + to - size) / 2.0, 3 => to - size, _ => from + f64::from(s.by) }
+    };
+    for f in list.iter().filter(|f| f.behind == behind) {
+        let Some(s) = pics::get(&f.pic.bytes) else { continue };
+        let x = at(&f.x, f.w, setup.w, setup.left, setup.right, f64::from(setup.left));
+        let y = at(&f.y, f.h, setup.h, setup.top, setup.bottom, y);
+        let c = |v: f32| f64::from(v.clamp(0.0, 0.95));
+        let crop = pics::Crop { l: c(f.pic.crop_l), t: c(f.pic.crop_t), r: c(f.pic.crop_r), b: c(f.pic.crop_b) };
+        pics::draw(cr, &s, x, y, f64::from(f.w), f64::from(f.h), crop, 1.0);
+    }
+}
+
+/// A header or footer as the file has it. False when there is only its text.
+fn full_header(cr: &Context, doc: &Doc, l: &DocLayout, footer: bool, page: usize, section: usize) -> bool {
+    let Some(b) = hf::shown(doc, footer, page + 1, section).body else { return false };
+    let pg = l.setup(page);
+    let env = Env { doc, show_changes: false };
+    let (list, ps, h) = hf::lay_out(b, f64::from(pg.text_width()), env, page + 1, l.pages.len());
+    let y = if footer { f64::from(pg.h - pg.foot_at) - h } else { f64::from(pg.head_at) };
+    let x = f64::from(pg.left);
+    let geo = |k: usize| -> Option<&Geo> { ps.get(k)?.geo.as_deref() };
+    for behind in [true, false] {
+        for b in &list {
+            floats(cr, geo(b.para).map_or(&[], |g| &g.floats), pg, behind, y + b.y);
+        }
+        if behind {
+            blocks(cr, &list, x, y);
+            for b in &list {
+                if let (BlockKind::Text(p), Some(g)) = (&b.kind, geo(b.para)) {
+                    inline_pictures(cr, p, g, x, y + b.y);
+                }
+            }
+        }
+    }
+    true
+}
+
+/// The pictures that stand in the text of a header.
+fn inline_pictures(cr: &Context, p: &ParaLay, g: &Geo, x: f64, y: f64) {
+    for (line, at, k, w, h) in &p.pics {
+        let (Some(l), Some(pic)) = (p.lines.get(*line), g.pics.get(*k)) else { continue };
+        let Some(s) = pics::get(&pic.pic.bytes) else { continue };
+        let c = |v: f32| f64::from(v.clamp(0.0, 0.95));
+        let crop = pics::Crop { l: c(pic.pic.crop_l), t: c(pic.pic.crop_t), r: c(pic.pic.crop_r), b: c(pic.pic.crop_b) };
+        pics::draw(cr, &s, x + p.x + l.x + at, y + l.top + l.base - h, *w, *h, crop, 1.0);
     }
 }
 
@@ -241,14 +380,14 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
     cr.fill_rect(0.0, 0.0, w, h, if setup.color != 0 { setup.color as u32 | 0xFF00_0000 } else { 0xFFFF_FFFF });
     watermark(cr, &doc.watermark, w, h);
     let no = n as u32 + 1;
-    let own = hf::kind_on_page(no, doc.first_page, doc.even_odd) == hf::DEFAULT;
-    // A later section can have its own header and footer; an empty one goes on with the header of the document.
-    let sec = page.section.checked_sub(1).and_then(|k| doc.sections.get(k));
-    let pick = |s: Option<&String>, whole: &str| s.filter(|t| !t.is_empty()).cloned().unwrap_or_else(|| whole.to_string());
-    let head = pick(sec.map(|s| &s.header), hf::header_on(doc, no));
-    let foot = pick(sec.map(|s| &s.footer), hf::footer_on(doc, no));
-    header_footer(cr, doc, l, &head, own.then_some(&doc.header_art), true, n);
-    header_footer(cr, doc, l, &foot, own.then_some(&doc.footer_art), false, n);
+    let own = kinds::kind_on_page(no, doc.first_page, doc.even_odd) == kinds::DEFAULT;
+    for footer in [false, true] {
+        if !full_header(cr, doc, l, footer, n, page.section) {
+            let text = hf::shown(doc, footer, n + 1, page.section).text;
+            let art = if footer { &doc.footer_art } else { &doc.header_art };
+            header_footer(cr, doc, l, &text, own.then_some(art), !footer, n);
+        }
+    }
     for it in &page.items {
         match it {
             Item::Text { lay, first, end, x, y, number, .. } => {
@@ -267,7 +406,7 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
                     }
                 }
             }
-            Item::Row { lay, row: r, x, y, from, h, .. } => row(cr, lay, *r, *x, *y, *from, *h),
+            Item::Row { lay, row: r, x, y, from, h, seen, closes, .. } => row(cr, lay, *r, (*x, *y), (*from, *h), *seen, *closes),
             Item::Picture { lay, x, y, .. } => picture(cr, lay, x + lay.x, *y),
             Item::Box { lay, x, y, .. } => text_box(cr, lay, x + lay.x, *y),
             Item::Note { lay, x, y } => paragraph(cr, lay, 0, lay.lines.len(), *x, *y),

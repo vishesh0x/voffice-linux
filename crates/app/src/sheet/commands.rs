@@ -67,11 +67,7 @@ fn quick_sort(v: &SheetView, up: bool) {
 }
 
 fn flip(v: &SheetView, live: u32, get: fn(&CellFmt) -> bool, set: fn(&mut CellFmt, bool)) {
-    let on = {
-        let e = v.ed.borrow();
-        !get(&e.sheet().fmt_of(e.active.0, e.active.1))
-    };
-    v.edit(|e| e.format(live, |f| set(f, on)));
+    v.edit(|e| e.flip(live, get, set));
 }
 
 fn rule(v: &SheetView, f: impl FnOnce(&mut CondRule)) {
@@ -280,21 +276,11 @@ pub fn add(v: &Rc<SheetView>) {
 
     a.on("sheet-add", |v| {
         if typing::end(v) {
-            v.force(|e| {
-                e.book(0, |e| {
-                    e.wb.add_sheet();
-                    e.select((0, 0), (0, 0));
-                })
-            });
+            v.force(|e| e.add_sheet());
         }
     });
     a.on("sheet-copy", |v| {
-        v.force(|e| {
-            e.book(0, |e| {
-                let i = e.wb.current;
-                e.wb.duplicate_sheet(i);
-            })
-        });
+        v.force(|e| e.duplicate_sheet(e.wb.current));
     });
     a.on("sheet-delete", dialogs::delete_sheet);
     a.on("sheet-rename", dialogs::rename);
@@ -306,7 +292,7 @@ pub fn add(v: &Rc<SheetView>) {
             (e.wb.current, usize::try_from(k).ok().and_then(|k| l.get(k).copied()))
         };
         if let Some(to) = to {
-            v.force(|e| e.book(0, |e| e.wb.move_sheet(i, to)));
+            v.force(|e| e.move_sheet(i, to));
         }
     };
     a.on("sheet-left", move |v| shift(v, -1));

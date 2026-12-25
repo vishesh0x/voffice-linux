@@ -401,7 +401,7 @@ pub fn rename(v: &Rc<SheetView>) {
             ui::tell(&v.canvas, "This name does not work", "A sheet needs its own name of 1 to 31 letters, without : \\ / ? * [ ].").await;
             return;
         }
-        v.force(|e| e.book(0, |e| e.wb.rename_sheet(i, &name)));
+        v.force(|e| e.rename_sheet(i, &name));
     });
 }
 
@@ -420,12 +420,7 @@ pub fn delete_sheet(v: &Rc<SheetView>) {
         if full && ui::choose(&v.canvas, &format!("Delete “{name}”?"), "Its cells go with it. You can undo this until you close the file.", &[("cancel", "Cancel", adw::ResponseAppearance::Default), ("ok", "Delete", adw::ResponseAppearance::Destructive)]).await != "ok" {
             return;
         }
-        v.force(|e| {
-            e.book(0, |e| {
-                e.wb.delete_sheet(i);
-                e.select((0, 0), (0, 0));
-            })
-        });
+        v.force(|e| e.delete_sheet(i));
     });
 }
 

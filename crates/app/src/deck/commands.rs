@@ -68,10 +68,7 @@ pub fn align_of(v: &DeckView, l: &SLine) -> i32 {
 }
 
 fn flip(v: &DeckView, live: u32, get: fn(&SLine) -> bool, set: fn(&mut LineFmt, bool)) {
-    let on = v.ed.borrow_mut().sample().is_some_and(|l| get(&l));
-    let mut f = LineFmt::default();
-    set(&mut f, !on);
-    v.edit(|e| e.format(live, &f));
+    v.edit(|e| e.flip(live, get, set));
 }
 
 fn list(v: &DeckView, kind: i32) {

@@ -358,7 +358,9 @@ pub fn paragraph(v: &Rc<WordView>) {
                 // Only what changed here, so that several paragraphs keep their own other settings.
                 p.before = b.or(p.before);
                 p.after = a.or(p.after);
-                p.line = l.or(p.line);
+                if l.is_some() {
+                    p.set_line(l);
+                }
                 p.keep_next = n.or(p.keep_next);
                 p.keep_lines = k.or(p.keep_lines);
                 if ci {

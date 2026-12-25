@@ -4,7 +4,8 @@ use crate::fonts::{self, pt, units};
 use crate::pics;
 use pango::prelude::FontExt;
 use documents_core::edit::place::{cell_paras, note_marks, spaces};
-use documents_core::doc::{lists, Doc, Edge, Look, PStyle, Para, Run, Table, TextBox};
+use documents_core::doc::geo::{self, LineRule, Place, Rule, StopKind, BOTTOM, LEFT, RIGHT, TOP};
+use documents_core::doc::{lists, Doc, Edge, Look, Looks, PStyle, Para, Run, Table, TextBox};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -55,6 +56,35 @@ pub struct ParaLay {
     pub drop_cap: Option<(pango::Layout, f64, f64)>,
     /// Stretches with two lines through them: start, end, size, colour.
     pub double_strikes: Vec<(usize, usize, f64, u32)>,
+    /// How far the empty space under a line may go into the bottom margin, so that rounding does not move a line to the next page.
+    pub slack: f64,
+    /// The lines and the colour around the paragraph.
+    pub frame: Option<Frame>,
+    /// Room over the first line and under the last one for those lines.
+    pub over: f64,
+    pub under: f64,
+    /// What fills the space of a tab: line, from, to, character.
+    pub leads: Vec<(usize, f64, f64, char)>,
+    /// Pictures in the text: line, from the left of the line, number in `Geo::pics`, width, height.
+    pub pics: Vec<(usize, f64, usize, f64, f64)>,
+}
+
+/// The box around a paragraph, with distances from the left edge of the column.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    pub x0: f64,
+    pub x1: f64,
+    pub rules: [Rule; 4],
+    pub shade: u32,
+    /// How far the box goes on to the next paragraph with the same box.
+    pub gap: f64,
+}
+
+/// Whether the box of a paragraph goes on in the one before and the one after it, and the space to the next.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Joined {
+    pub before: bool,
+    pub after: Option<f64>,
 }
 
 pub struct CellLay {
@@ -66,6 +96,10 @@ pub struct CellLay {
     pub w: f64,
     pub blocks: Vec<Block>,
     pub content: f64,
+    /// Room in the cell: top, left, bottom, right.
+    pub pads: [f64; 4],
+    /// The cell's own lines, where the file gives them.
+    pub edges: Option<[Option<Edge>; 4]>,
     pub shade: u32,
     pub valign: i32,
     pub notes: Vec<usize>,
@@ -78,7 +112,8 @@ pub struct TableLay {
     /// Row tops, and the bottom of the last row at the end.
     pub ys: Vec<f64>,
     pub cells: Vec<CellLay>,
-    pub pad: f64,
+    /// The least of each row that has to fit on a page before the rest goes to the next (None: the row stays whole).
+    pub first_part: Vec<Option<f64>>,
     pub borders: bool,
     pub border_style: i32,
     pub lines: Vec<Edge>,
@@ -98,8 +133,8 @@ impl TableLay {
     }
     /// How far the content of a cell sits under the top of its row (the pad and the vertical alignment).
     pub fn content_y(&self, k: &CellLay) -> f64 {
-        let room = self.ys[(k.r + k.rs).min(self.rows())] - self.ys[k.r] - k.content - self.pad;
-        self.pad / 2.0 + room.max(0.0) * match k.valign { 1 => 0.5, 2 => 1.0, _ => 0.0 }
+        let room = self.ys[(k.r + k.rs).min(self.rows())] - self.ys[k.r] - k.content - k.pads[TOP] - k.pads[BOTTOM];
+        k.pads[TOP] + room.max(0.0) * match k.valign { 1 => 0.5, 2 => 1.0, _ => 0.0 }
     }
 }
 
@@ -139,6 +174,8 @@ pub struct Block {
     pub para: usize,
     pub y: f64,
     pub h: f64,
+    /// The space under it.
+    pub after: f64,
     pub kind: BlockKind,
 }
 
@@ -187,6 +224,12 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
             a.set_end_index(to as u32);
             list.insert(a);
         };
+        if r.hidden && to > from {
+            // Each letter has no width and no ink, and keeps its place in the text.
+            let none = pango::Rectangle::new(0, 0, 0, 0);
+            add(pango::AttrShape::new(&none, &none).into());
+            continue;
+        }
         let size = f64::from(if r.size > 0.0 { r.size } else { look.size_pt });
         if r.font.is_some() || r.size > 0.0 || r.b || r.i {
             let d = fonts::desc(r.font.as_deref().or(Some(&look.font)), size, r.b || look.bold, r.i || look.italic);
@@ -245,9 +288,9 @@ fn wrap_of(l: &pango::Layout, width: f64) {
 }
 
 /// The height of a line as Word counts it (the fonts' ascent, descent and line gap, times the line spacing), and where
-/// its baseline is. The extra space of a wide spacing sits over the text.
-fn line_metrics(line: &pango::LayoutLine, natural: (f64, f64), spacing: f64) -> (f64, f64) {
-    let (mut asc, mut desc) = natural;
+/// its baseline is. `pic` is the height of the tallest picture in it.
+fn line_metrics(line: &pango::LayoutLine, natural: (f64, f64), spacing: f64, rule: Option<LineRule>, pic: f64, least: f64) -> (f64, f64) {
+    let (mut asc, mut desc) = if pic > 0.0 { (0.0, 0.0) } else { natural };
     for r in line.runs() {
         let m = r.item().analysis().font().metrics(None);
         let gap = (pt(m.height()) - pt(m.ascent()) - pt(m.descent())).max(0.0);
@@ -257,82 +300,250 @@ fn line_metrics(line: &pango::LayoutLine, natural: (f64, f64), spacing: f64) -> 
         }
         desc = desc.max(pt(m.descent()));
     }
-    let h = asc + desc;
-    let full = h * spacing;
-    (full, asc + full - h)
+    // The space that is missing to the least height goes under the text.
+    let h = (asc + desc).max(least);
+    let desc = h - asc;
+    match rule {
+        // Four fifths of an exact height are over the baseline, as in other programs.
+        Some(LineRule::Exact(v)) => (f64::from(v), f64::from(v) * 0.8),
+        Some(LineRule::AtLeast(v)) => {
+            let h = asc.max(pic) + desc;
+            let full = h.max(f64::from(v));
+            (full, full - desc)
+        }
+        None => {
+            // A picture does not grow with the line spacing.
+            let full = (h * spacing).max(pic + desc);
+            // The extra space of a wide spacing goes under the text; a narrow one takes room over it.
+            let over = asc.max(pic);
+            (full, if full < over + desc { full - desc } else { over })
+        }
+    }
 }
 
-/// Lays out one text paragraph for a column of `width`. `number` is its place in its numbered list.
-pub fn paragraph(p: &Para, look: &Look, width: f64, number: i32, env: Env) -> ParaLay {
-    let (text, attrs, double_strikes) = attributes(&p.runs, look, env);
-    let base = fonts::desc(Some(&look.font), f64::from(look.size_pt), look.bold, look.italic);
-    let layout = fonts::layout("", &base);
-    layout.set_text(&text);
-    layout.set_attributes(Some(&attrs));
+/// The height of a line of one font.
+fn font_height(d: &pango::FontDescription) -> f64 {
+    let l = fonts::layout(" ", d);
+    let h = fonts::size(&l).1;
+    l.line_readonly(0).map_or(h, |line| line_metrics(&line, (0.0, 0.0), 1.0, None, 0.0, 0.0).0)
+}
 
-    let indent = f64::from(p.indent.clamp(-200.0, 2000.0));
-    let label_text = if lists::is_list(p) {
-        if p.style == PStyle::Number { lists::number(p.level, number) } else { env.doc.looks.bullet(p.level) }
-    } else {
-        String::new()
+/// The stops of Word where a paragraph has none of its own: every half inch.
+const TAB: f64 = 36.0;
+
+fn grid(doc: &Doc) -> f64 {
+    if doc.looks.tab > 0.0 { f64::from(doc.looks.tab) } else { TAB }
+}
+
+/// The first stop after `x` (from the edge of the column), with its kind.
+fn next_stop(pl: &Place, x: f64, hang: Option<f64>, tab: f64) -> (f64, StopKind, Option<char>) {
+    let own = pl.stops.iter().find(|s| f64::from(s.at) > x + 0.3);
+    let hang = hang.filter(|h| *h > x + 0.3 && own.is_none_or(|s| f64::from(s.at) > *h));
+    if let Some(h) = hang {
+        return (h, StopKind::Left, None);
+    }
+    own.map_or_else(|| (((x + 0.3) / tab).floor() * tab + tab, StopKind::Left, None), |s| (f64::from(s.at), s.kind, s.lead))
+}
+
+/// Tab stops for a layout whose text starts at `from`.
+fn tab_array(pl: &Place, from: f64, hang: Option<f64>, width: f64, tab: f64) -> pango::TabArray {
+    let mut at = Vec::new();
+    let mut x = from;
+    while at.len() < 60 && x < width {
+        let (p, kind, _) = next_stop(pl, x, hang, tab);
+        at.push((p, kind));
+        x = p;
+    }
+    let mut tabs = pango::TabArray::new(at.len().max(1) as i32, false);
+    if at.is_empty() {
+        tabs.set_tab(0, pango::TabAlign::Left, units(tab));
+    }
+    for (i, (p, kind)) in at.iter().enumerate() {
+        let align = match kind { StopKind::Centre => pango::TabAlign::Center, StopKind::Right => pango::TabAlign::Right, StopKind::Decimal => pango::TabAlign::Decimal, _ => pango::TabAlign::Left };
+        // A right stop on the margin stays inside, or its text would go to the next line.
+        let p = if *kind == StopKind::Right { p.min(width - 0.05) } else { *p };
+        tabs.set_tab(i as i32, align, units(p - from));
+        if *kind == StopKind::Decimal {
+            tabs.set_decimal_point(i as i32, '.');
+        }
+    }
+    tabs
+}
+
+/// Lays out one text paragraph for a column of `width`. `label_text` is its number or bullet.
+pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Joined, env: Env) -> ParaLay {
+    let (text, attrs, double_strikes) = attributes(&p.runs, look, env);
+    let pl = geo::place(p, look);
+    let tab = grid(env.doc);
+    let own = p.geo.as_deref();
+    let end_size = own.map_or(0.0, |g| g.end_size);
+    let size = if text.is_empty() && end_size > 0.0 { end_size } else { look.size_pt };
+    let base = fonts::desc(Some(&look.font), f64::from(size), look.bold, look.italic);
+    // Room for the pictures in the text of a header.
+    let mut inline = Vec::new();
+    if let Some(g) = own.filter(|g| !g.pics.is_empty()) {
+        for ((at, _), pic) in text.match_indices(geo::PIC).zip(&g.pics) {
+            let (w, h) = (f64::from(pic.w).min(width), f64::from(pic.h));
+            let r = pango::Rectangle::new(0, -units(h), units(w), units(h));
+            let mut a = pango::AttrShape::new(&r, &r);
+            a.set_start_index(at as u32);
+            a.set_end_index((at + geo::PIC.len_utf8()) as u32);
+            attrs.insert(a);
+            inline.push((at, w, h));
+        }
+    }
+
+    if look.geo.as_ref().and_then(|g| g.kern) == Some(false) {
+        attrs.insert(pango::AttrFontFeatures::new("kern=0"));
+    }
+    let (left, first) = (f64::from(pl.left), f64::from(pl.first));
+    let right = f64::from(pl.right);
+    // The number or bullet, and where the text goes after it: first line, other lines.
+    let label_of = |fonts_like: bool| {
+        // The number looks like the first letters of its text (a bold item has a bold number).
+        let r = p.runs.iter().find(|r| !r.text.trim().is_empty());
+        let level = pl.level.as_ref();
+        let bold = level.and_then(|l| l.bold).unwrap_or(look.bold || r.is_some_and(|r| r.b && (fonts_like || p.style == PStyle::Number)));
+        let font = level.map(|l| l.font.as_str()).filter(|f| !f.is_empty()).or(r.and_then(|r| r.font.as_deref()).filter(|_| level.is_some())).unwrap_or(&look.font);
+        let size = level.map_or(0.0, |l| l.size).max(0.0);
+        let size = if size > 0.0 { size } else { r.filter(|r| r.size > 0.0).map_or(look.size_pt, |r| r.size) }.max(1.0);
+        // A bullet from a symbol font of the file is one of the common marks here, so the label uses the text's font.
+        let d = fonts::desc(Some(font), f64::from(size), bold, level.and_then(|l| l.italic).unwrap_or(look.italic));
+        let l = fonts::layout(label_text, &d);
+        if let Some(c) = level.map(|l| l.color).filter(|c| *c != 0) {
+            let list = fonts::no_hyphens();
+            let (r, g, b) = rgb16(argb(c));
+            list.insert(pango::AttrColor::new_foreground(r, g, b));
+            l.set_attributes(Some(&list));
+        }
+        let w = fonts::size(&l).0;
+        (l, w)
     };
-    let hang = if label_text.is_empty() { 0.0 } else { 18.0 + 18.0 * f64::from(p.level.clamp(0, lists::MAX)) };
+    let mut label = None;
+    let (start, rest) = if label_text.is_empty() {
+        // A level without a mark (outline text) still has its indents.
+        (left + first, left)
+    } else if let Some(level) = &pl.level {
+        let (l, w) = label_of(true);
+        let x = left + first - match level.align { 1 => w / 2.0, 2 => w, _ => 0.0 };
+        let end = x + w;
+        label = Some((l, x));
+        let text_at = match level.after {
+            0 => next_stop(&pl, end - 0.3, (first < 0.0).then_some(left), tab).0,
+            1 => end + fonts::size(&fonts::layout(" ", &base)).0.max(f64::from(look.size_pt) * 0.25),
+            _ => end,
+        };
+        (text_at, left)
+    } else {
+        // The place that Word gives to its own lists, so that a save changes nothing.
+        let hang = left + 36.0 + 18.0 * f64::from(p.level.clamp(0, lists::MAX));
+        let (l, w) = label_of(false);
+        label = Some((l, hang - w.max(18.0).min(hang.max(18.0))));
+        (hang, hang)
+    };
     let mark = p.mark.as_ref().and_then(|m| {
         let s = pics::get(&m.bytes)?;
         let w = (f64::from(m.frac) * width).clamp(2.0, (width / 4.0).max(2.0));
-        Some((pics::key(&m.bytes), s, indent + hang, w, w * f64::from(m.h.max(1)) / f64::from(m.w.max(1))))
+        Some((pics::key(&m.bytes), s, start, w, w * f64::from(m.h.max(1)) / f64::from(m.w.max(1))))
     });
-    let x = indent + hang + mark.as_ref().map_or(0.0, |m| m.3 + 2.0);
-    wrap_of(&layout, width - x);
-    // The first tab stops of Word: every half inch.
-    let mut tabs = pango::TabArray::new(1, false);
-    tabs.set_tab(0, pango::TabAlign::Left, units(36.0));
-    layout.set_tabs(Some(&tabs));
-    let first = f64::from(p.first_line.clamp(-500.0, 500.0));
-    if first != 0.0 && label_text.is_empty() {
-        layout.set_indent(units(first));
-    }
+    let start = start + mark.as_ref().map_or(0.0, |m| m.3);
+    // The layout starts at the left of its lines; the indent of Pango moves the first line, or all others.
+    let x = start.min(rest);
+    let end = (width - right).max(x + 8.0);
     let align = if p.align == 0 && look.align > 0 { look.align } else { p.align };
-    layout.set_alignment(match align { 1 => pango::Alignment::Center, 2 => pango::Alignment::Right, _ => pango::Alignment::Left });
-    layout.set_justify(align == 3);
-    // A Hebrew or Arabic paragraph starts at the right.
-    layout.set_auto_dir(true);
+    let make = |x: f64, indent: f64, tabs: pango::TabArray| {
+        let layout = fonts::layout("", &base);
+        layout.set_text(&text);
+        layout.set_attributes(Some(&attrs));
+        wrap_of(&layout, end - x);
+        layout.set_tabs(Some(&tabs));
+        if indent != 0.0 {
+            layout.set_indent(units(indent));
+        }
+        layout.set_alignment(match align { 1 => pango::Alignment::Center, 2 => pango::Alignment::Right, _ => pango::Alignment::Left });
+        layout.set_justify(align == 3);
+        // A Hebrew or Arabic paragraph starts at the right.
+        layout.set_auto_dir(true);
+        layout
+    };
+    let hang = (rest > start || label.is_some()).then_some(rest);
+    let layout = make(x, start - rest, tab_array(&pl, start, hang, end, tab));
+    // Pango takes the lines after a line break as first lines. Where the first line has another place, they come from a
+    // second layout of the same text.
+    let second = ((start - rest).abs() > 0.01 && text.contains('\n')).then(|| make(rest, 0.0, tab_array(&pl, rest, None, end, tab)));
+    let break_at = text.find('\n').unwrap_or(text.len());
 
-    let spacing = f64::from(p.line.unwrap_or(look.line).clamp(0.5, 10.0));
+    let spacing = f64::from(pl.spacing.clamp(0.5, 10.0));
     let marks: Vec<(usize, usize)> = if env.doc.footnotes.is_empty() { Vec::new() } else { note_marks(&text, env.doc.footnotes.len()) };
     let mut lines = Vec::new();
     let mut top = 0.0;
-    let mut it = layout.iter();
-    loop {
-        let (_, log) = it.line_extents();
-        let y0 = pt(log.y());
-        let natural_base = pt(it.baseline()) - y0;
-        if let Some(line) = it.line_readonly() {
-            let (height, base) = line_metrics(&line, (natural_base, pt(log.height()) - natural_base), spacing);
-            let (start, len) = (line.start_index().max(0) as usize, line.length().max(0) as usize);
-            let notes = marks.iter().filter(|(at, _)| (start..start + len).contains(at)).map(|m| m.1).collect();
-            lines.push(Line { line, start, len, x: pt(log.x()), width: pt(log.width()), top, height, base, notes });
-            top += height;
+    let mut leads = Vec::new();
+    let mut shown = Vec::new();
+    let mut take = |layout: &pango::Layout, dx: f64, from: usize, to: usize| {
+        let mut it = layout.iter();
+        loop {
+            let (_, log) = it.line_extents();
+            let y0 = pt(log.y());
+            let natural_base = pt(it.baseline()) - y0;
+            if let Some(line) = it.line_readonly().filter(|l| (from..=to).contains(&(l.start_index().max(0) as usize))) {
+                let (start, len) = (line.start_index().max(0) as usize, line.length().max(0) as usize);
+                let at = |i: usize| pt(line.index_to_x(i as i32, false));
+                let mut pic = 0.0f64;
+                for (k, (i, w, h)) in inline.iter().enumerate().filter(|(_, q)| (start..start + len).contains(&q.0)) {
+                    pic = pic.max(*h);
+                    shown.push((lines.len(), at(*i), k, *w, *h));
+                }
+                // A picture in the line counts as a letter of its font: the line is at least as high as one of the paragraph's own text.
+                let least = if pic > 0.0 || (start == 0 && mark.is_some()) { font_height(&base) } else { 0.0 };
+                let (height, base) = line_metrics(&line, (natural_base, pt(log.height()) - natural_base), spacing, pl.line, pic, least);
+                let notes = marks.iter().filter(|(at, _)| (start..start + len).contains(at)).map(|m| m.1).collect();
+                let lx = dx + pt(log.x());
+                if pl.stops.iter().any(|s| s.lead.is_some()) {
+                    for (i, _) in text[start..start + len].match_indices('\t') {
+                        let (a, b) = (at(start + i), at(start + i + 1));
+                        if let (_, _, Some(c)) = next_stop(&pl, x + lx + a, hang, tab) {
+                            leads.push((lines.len(), a, b, c));
+                        }
+                    }
+                }
+                lines.push(Line { line, start, len, x: lx, width: pt(log.width()), top, height, base, notes });
+                top += height;
+            }
+            if !it.next_line() {
+                break;
+            }
         }
-        if !it.next_line() {
-            break;
+    };
+    match &second {
+        None => take(&layout, 0.0, 0, usize::MAX),
+        Some(l) => {
+            take(&layout, 0.0, 0, break_at);
+            take(l, rest - x, break_at + 1, usize::MAX);
         }
     }
-    let label = (!label_text.is_empty()).then(|| {
-        // The number looks like the first letters of its text (a bold item has a bold number).
-        let r = p.runs.iter().find(|r| !r.text.trim().is_empty());
-        let size = r.filter(|r| r.size > 0.0).map_or(look.size_pt, |r| r.size);
-        // A bullet from a symbol font of the file is one of the common marks here, so the label uses the text's font.
-        let d = fonts::desc(Some(&look.font), f64::from(size), look.bold || r.is_some_and(|r| r.b && p.style == PStyle::Number), look.italic);
-        let l = fonts::layout(&label_text, &d);
-        let w = fonts::size(&l).0;
-        (l, indent + hang - w.max(18.0).min(hang.max(18.0)))
-    });
     let drop_cap = (p.drop_cap && lines.len() > 1).then(|| text.chars().next().filter(|c| c.is_alphabetic())).flatten().map(|c| {
         let d = fonts::desc(Some(&look.font), f64::from(look.size_pt) * 3.0, look.bold, look.italic);
         let l = fonts::layout(&c.to_string(), &d);
         let (w, h) = fonts::size(&l);
         (l, w, h)
+    });
+    // The lines around the paragraph. Two paragraphs with the same box share one.
+    let ruled = has_box(&pl);
+    let mut rules = pl.rules;
+    if joined.before {
+        rules[TOP].width = 0.0;
+    }
+    if joined.after.is_some() {
+        rules[BOTTOM].width = 0.0;
+    }
+    let room = |r: &Rule| if r.width > 0.0 { f64::from(r.width + r.space) } else { 0.0 };
+    let side = |r: &Rule| if r.width > 0.0 { f64::from(r.space) + f64::from(r.width) / 2.0 } else { 0.0 };
+    let frame = ruled.then(|| Frame {
+        x0: left.min(left + first) - side(&rules[LEFT]),
+        x1: width - right + side(&rules[RIGHT]),
+        rules,
+        shade: argb(pl.shade),
+        gap: joined.after.unwrap_or(0.0),
     });
     ParaLay {
         id: next_id(),
@@ -344,11 +555,49 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, number: i32, env: Env) -> Pa
         after: 0.0,
         height: top,
         text_len: text.len(),
-        rule: argb(look.rule_below),
+        rule: if ruled { 0 } else { argb(look.rule_below) },
         ink: ink_of(look),
         mark,
         drop_cap,
         double_strikes,
+        slack: if pl.line.is_none() { (spacing - 1.0).clamp(0.0, 0.1) * 10.0 } else { 0.0 },
+        over: if ruled { room(&rules[TOP]) } else { 0.0 },
+        under: if ruled { room(&rules[BOTTOM]) } else { 0.0 },
+        frame,
+        leads,
+        pics: shown,
+    }
+}
+
+fn has_box(p: &Place) -> bool {
+    p.shade != 0 || p.rules.iter().any(|r| r.width > 0.0)
+}
+
+/// Whether a line or a colour around the paragraph is said anywhere (quick, for most paragraphs have none).
+pub fn may_have_box(p: &Para, look: &Look) -> bool {
+    p.geo.iter().chain(&look.geo).any(|g| g.shade.is_some() || g.rules.iter().any(Option::is_some))
+}
+
+/// Whether paragraph `i` shares its box with its neighbours.
+pub fn joined(ps: &[Para], i: usize, looks: &Looks) -> Joined {
+    let place = |p: &Para| -> Option<(Place, Look)> {
+        if p.is_block() {
+            return None;
+        }
+        let l = looks.of(p);
+        if l.geo.is_none() && p.geo.is_none() {
+            return None;
+        }
+        Some((geo::place(p, &l), l)).filter(|(p, _)| has_box(p))
+    };
+    let Some((own, l)) = ps.get(i).and_then(place) else { return Joined::default() };
+    let same = |o: &Option<(Place, Look)>| {
+        o.as_ref().is_some_and(|(o, _)| o.rules == own.rules && o.shade == own.shade && o.left.min(o.left + o.first) == own.left.min(own.left + own.first) && o.right == own.right)
+    };
+    let next = ps.get(i + 1).and_then(place);
+    Joined {
+        before: i > 0 && same(&place(&ps[i - 1])),
+        after: if same(&next) { next.map(|(_, nl)| spaces(ps, i, &l, looks).1 + spaces(ps, i + 1, &nl, looks).0) } else { None },
     }
 }
 
@@ -382,15 +631,32 @@ pub fn picture(p: &Para, im: &documents_core::doc::Image, width: f64, page_h: f6
     PicLay { id: next_id(), key: pics::key(&im.bytes), surface, x, w, h, crop, rotation: im.rotation }
 }
 
+/// The height of what may not stand alone at the end of a page: the first line, or two where a paragraph has just two or three.
+fn first_lines(b: &Block) -> f64 {
+    b.y + match &b.kind {
+        BlockKind::Text(p) => p.lines.iter().take(if p.lines.len() < 2 { 1 } else { 2 }).map(|l| l.height).sum(),
+        _ => b.h,
+    }
+}
+
 /// Lays out a table for a width. `sub` lays out the paragraphs of a cell.
 pub fn table(t: &Table, body: &Look, width: f64, page_h: f64, env: Env, depth: usize) -> TableLay {
     let cols = t.col_count().max(1);
     let fr = t.fractions();
-    let mut xs = vec![0.0];
+    let place = t.place.as_deref();
+    // A table of a file has its own width and place; one of the app is as wide as the text.
+    let full = place.map(|p| f64::from(p.width)).filter(|w| *w > 0.0).unwrap_or(width);
+    let x0 = place.map_or(0.0, |p| match p.align { 1 => (width - full) / 2.0, 2 => width - full, _ => f64::from(p.x) });
+    let mut xs = vec![x0];
     for c in 0..cols {
-        xs.push(xs[c] + width * f64::from(*fr.get(c).unwrap_or(&(1.0 / cols as f32))));
+        xs.push(xs[c] + full * f64::from(*fr.get(c).unwrap_or(&(1.0 / cols as f32))));
     }
     let pad = f64::from(t.cell_pad.clamp(0.0, 30.0));
+    let pads_at = |r: usize, c: usize| match place {
+        Some(p) => p.pads_at(r, c).map(|v| f64::from(v.clamp(0.0, 200.0))),
+        None => [pad / 2.0, pad, pad / 2.0, pad],
+    };
+    let edges: std::collections::HashMap<_, _> = place.map_or(&[][..], |p| &p.edges).iter().copied().collect();
     let n = t.rows.len();
     let mut spans = std::collections::HashMap::new();
     let mut covered = std::collections::HashSet::new();
@@ -422,37 +688,70 @@ pub fn table(t: &Table, body: &Look, width: f64, page_h: f64, env: Env, depth: u
             let (rs, cs) = spans.get(&(r, c)).copied().unwrap_or((1, 1));
             let w = xs[c + cs] - xs[c];
             let paras = cell_paras(t, r, c);
-            let blocks = story(&paras, Some(&cell_look), (w - 2.0 * pad).max(8.0), page_h, env, depth + 1);
-            let content = blocks.last().map_or(0.0, |b| b.y + b.h);
+            let mut pads = pads_at(r, c);
+            if place.is_some() {
+                // The lines take room too: the one over the cell, the last one under the table, half of the one at the left.
+                let own = edges.get(&(r as u32, c as u32));
+                let line = |side: usize, i: usize| {
+                    let e = own.and_then(|e: &[Option<Edge>; 4]| e[side]).or_else(|| t.lines.get(i).copied().filter(|_| t.borders));
+                    e.map_or(0.0, |e| f64::from(e.width.clamp(0.0, 12.0)))
+                };
+                pads[TOP] += line(TOP, if r == 0 { 0 } else { 4 });
+                pads[LEFT] += line(LEFT, if c == 0 { 1 } else { 5 }) / 2.0;
+                if r + rs == n {
+                    pads[BOTTOM] += line(BOTTOM, 2);
+                }
+            }
+            // The paragraphs of a file's table have the space that their styles say.
+            let plain = if place.is_some() { None } else { Some(&cell_look) };
+            let blocks = story(&paras, plain, (w - pads_at(r, c)[LEFT] - pads[RIGHT]).max(8.0), page_h, env, depth + 1);
+            let content = blocks.last().map_or(0.0, |b| b.y + b.h + b.after);
             let key = (r as u32, c as u32);
             let notes = if env.doc.footnotes.is_empty() { Vec::new() } else { paras.iter().flat_map(|p| note_marks(&p.text(), env.doc.footnotes.len())).map(|m| m.1).collect() };
-            cells.push(CellLay { r, c, rs, cs, x: xs[c], w, blocks, content, shade: argb(*shades.get(&key).unwrap_or(&0)), valign: *valigns.get(&key).unwrap_or(&0), notes });
+            cells.push(CellLay { r, c, rs, cs, x: xs[c], w, blocks, content, pads, edges: edges.get(&key).copied(), shade: argb(*shades.get(&key).unwrap_or(&0)), valign: *valigns.get(&key).unwrap_or(&0), notes });
         }
     }
     let mut hs = vec![0.0f64; n];
     for k in cells.iter().filter(|k| k.rs == 1) {
-        hs[k.r] = hs[k.r].max(k.content + pad);
+        hs[k.r] = hs[k.r].max(k.content + k.pads[TOP] + k.pads[BOTTOM]);
     }
     for h in &mut hs {
-        *h = h.max(4.0);
+        *h = h.max(if place.is_some() { 1.0 } else { 4.0 });
+    }
+    for (r, h, exact) in place.map_or(&[][..], |p| &p.heights) {
+        if let Some(own) = hs.get_mut(*r as usize) {
+            *own = if *exact { f64::from(*h) } else { own.max(f64::from(*h)) };
+        }
     }
     for k in cells.iter().filter(|k| k.rs > 1) {
         let have: f64 = hs[k.r..k.r + k.rs].iter().sum();
-        hs[k.r + k.rs - 1] += (k.content + pad - have).max(0.0);
+        hs[k.r + k.rs - 1] += (k.content + k.pads[TOP] + k.pads[BOTTOM] - have).max(0.0);
     }
+    // A row of a file goes on over pages unless the file says no. At least the first line of each cell stays with the row.
+    let first_part = (0..n)
+        .map(|r| {
+            place.filter(|p| !p.whole.contains(&(r as u32)) && !p.heights.iter().any(|h| h.0 as usize == r && h.2))?;
+            Some(cells.iter().filter(|k| k.r == r).map(|k| k.pads[TOP] + k.blocks.first().map_or(0.0, first_lines)).fold(0.0, f64::max).min(hs[r]))
+        })
+        .collect();
     let mut ys = vec![0.0];
     for h in hs {
         ys.push(ys[ys.len() - 1] + h);
     }
-    TableLay { id: next_id(), xs, ys, cells, pad, borders: t.borders, border_style: t.border_style, lines: t.lines.clone(), repeat_header: t.repeat_header }
+    TableLay { id: next_id(), xs, ys, cells, first_part, borders: t.borders, border_style: t.border_style, lines: t.lines.clone(), repeat_header: t.repeat_header }
+}
+
+/// The number or bullet of each paragraph.
+pub fn labels_of(ps: &[Para], doc: &Doc) -> Vec<String> {
+    geo::labels(ps, &|l| doc.looks.bullet(l))
 }
 
 /// Paragraphs under each other in a cell. `plain` is the look of paragraphs that have the body style there.
 pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: Env, depth: usize) -> Vec<Block> {
-    let numbers = lists::numbers(ps);
+    let labels = labels_of(ps, env.doc);
     let mut y = 0.0;
     let mut out = Vec::new();
-    for (i, p) in ps.iter().enumerate() {
+    for (i, p) in ps.iter().enumerate().filter(|(_, p)| !p.is_hidden()) {
         let look = match plain {
             Some(l) if p.style == PStyle::Body && p.style_id.is_none() => l.clone(),
             Some(l) => {
@@ -469,15 +768,19 @@ pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: En
         } else if let Some(t) = &p.text_box {
             BlockKind::Box(Rc::new(text_box(t, p.align, &look, width)))
         } else {
-            BlockKind::Text(Rc::new(paragraph(p, &look, width, numbers[i], env)))
+            BlockKind::Text(Rc::new(paragraph(p, &look, width, &labels[i], if plain.is_none() { joined(ps, i, &env.doc.looks) } else { Joined::default() }, env)))
         };
-        let (before, after) = spaces(ps, i, &look);
-        if i > 0 {
+        let (before, after) = spaces(ps, i, &look, &env.doc.looks);
+        if i > 0 || plain.is_none() {
             y += before;
         }
-        let h = kind.height();
-        out.push(Block { para: i, y, h, kind });
-        y += h + if i + 1 < ps.len() { after } else { 0.0 };
+        let (over, under) = if let BlockKind::Text(p) = &kind { (p.over, p.under) } else { (0.0, 0.0) };
+        y += over;
+        let h = kind.height() + under;
+        // The space under the last paragraph counts in a cell of a file.
+        let after = if i + 1 < ps.len() || plain.is_none() { after } else { 0.0 };
+        out.push(Block { para: i, y, h, after, kind });
+        y += h + after;
     }
     out
 }
@@ -503,6 +806,9 @@ pub fn hash_look(h: &mut impl Hasher, l: &Look) {
     l.font.hash(h);
     [l.size_pt, l.line, l.before, l.after].iter().for_each(|v| hash_f(h, *v));
     (l.color, l.bold, l.italic, l.align, l.rule_below).hash(h);
+    if let Some(g) = &l.geo {
+        g.hash_into(h);
+    }
 }
 
 fn hash_runs(h: &mut impl Hasher, runs: &[Run]) {
@@ -510,6 +816,7 @@ fn hash_runs(h: &mut impl Hasher, runs: &[Run]) {
     for r in runs {
         r.text.hash(h);
         (r.b, r.i, r.u, r.color, r.strike, r.hl, r.va, r.rev, r.u_style, r.small_caps, r.double_strike, r.caps).hash(h);
+        r.hidden.hash(h);
         (&r.font, r.link.is_some()).hash(h);
         hash_f(h, r.size);
         hash_f(h, r.spacing);
@@ -523,9 +830,19 @@ fn hash_image(h: &mut impl Hasher, im: &documents_core::doc::Image) {
 
 /// Everything of a paragraph that changes how it is laid out.
 pub fn hash_para(h: &mut impl Hasher, p: &Para) {
-    (p.style.index(), &p.style_id, p.align, p.level, p.drop_cap).hash(h);
+    (p.style.index(), &p.style_id, p.align, p.level, p.drop_cap, p.hidden).hash(h);
     hash_runs(h, &p.runs);
     [p.indent, p.first_line, p.line.unwrap_or(-1.0), p.before.unwrap_or(-1.0), p.after.unwrap_or(-1.0)].iter().for_each(|v| hash_f(h, *v));
+    if let Some(g) = &p.geo {
+        g.hash_into(h);
+        // The level of the list gives the place and the look of the number.
+        if g.list.is_some() {
+            if let Some(l) = geo::place(p, &Look::default()).level {
+                [l.left, l.first, l.size, l.stop.unwrap_or(-1.0)].iter().for_each(|v| hash_f(h, *v));
+                (l.after, l.align, &l.font, l.color, l.bold, l.italic).hash(h);
+            }
+        }
+    }
     if let Some(m) = &p.mark {
         hash_image(h, m);
     }
@@ -544,6 +861,17 @@ pub fn hash_para(h: &mut impl Hasher, p: &Para) {
             hash_f(h, e.width);
             e.color.hash(h);
         });
+        if let Some(p) = &t.place {
+            [p.x, p.width].iter().chain(&p.pads).chain(p.cell_pads.iter().flat_map(|c| &c.1)).for_each(|v| hash_f(h, *v));
+            p.align.hash(h);
+            p.cell_pads.iter().for_each(|c| c.0.hash(h));
+            for (r, v, e) in &p.heights {
+                (r, v.to_bits(), e).hash(h);
+            }
+            for (k, e) in &p.edges {
+                (k, e.map(|e| e.map(|e| (e.width.to_bits(), e.color)))).hash(h);
+            }
+        }
         for (k, ps) in &t.rich {
             k.hash(h);
             ps.iter().for_each(|p| hash_para(h, p));

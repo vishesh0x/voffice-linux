@@ -162,7 +162,7 @@ pub fn add(v: &Rc<WordView>) {
     });
     choice(v, "line", "0", |v, x| {
         let k: f32 = x.parse().unwrap_or(0.0);
-        v.edit(|e| e.format_paras(Kind::Other, |p| p.line = (k > 0.0).then_some(k)));
+        v.edit(|e| e.format_paras(Kind::Other, |p| p.set_line((k > 0.0).then_some(k))));
     });
     on(v, "bigger", |v| {
         let s = size_now(&v.ed.borrow());
