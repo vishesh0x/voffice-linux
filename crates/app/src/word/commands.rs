@@ -24,7 +24,7 @@ pub const STYLES: [(PStyle, &str, &str); 13] = [
     (PStyle::Number, "number", "Numbered list"),
 ];
 
-pub const KEYS: [(&str, &str); 39] = [
+pub const KEYS: [(&str, &str); 40] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>x", "ed.cut"),

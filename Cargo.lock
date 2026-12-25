@@ -2184,7 +2184,7 @@ checksum = "0d4a1f349e2ec5ca1ec3dcaa1baae4dac542a45b9d7ea1778f88ab1ed96e48c9"
 
 [[package]]
 name = "voffice"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "async-channel",
  "documents-core",
@@ -2200,7 +2200,7 @@ dependencies = [
 
 [[package]]
 name = "voffice-draw"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "cairo-rs",
  "documents-core",
@@ -2212,7 +2212,7 @@ dependencies = [
 
 [[package]]
 name = "voffice-files"
-version = "0.1.0"
+version = "0.5.0"
 dependencies = [
  "documents-core",
  "sha2",

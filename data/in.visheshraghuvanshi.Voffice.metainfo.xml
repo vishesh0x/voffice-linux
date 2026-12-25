@@ -66,6 +66,19 @@
   <supports><control>pointing</control><control>keyboard</control><control>touch</control></supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-25">
+      <description>
+        <p>Packages for every Linux system, six interface languages, and conversion without a window.</p>
+        <ul>
+          <li>Downloads: deb and rpm for Intel and ARM, AppImage and Flatpak, each with a SHA-256 checksum</li>
+          <li>Interface in Hindi, German, Spanish, French, Brazilian Portuguese and Indonesian</li>
+          <li>Convert files from the command line: voffice --convert-to FORMAT FILE</li>
+          <li>Settings for default save format, your name, automatic saving and units</li>
+          <li>Grammar and thesaurus check in documents (F7)</li>
+          <li>Files appear in the system recent list; a warning shows when another office program has the file open</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-24"><description><p>The first version for Linux.</p></description></release>
   </releases>
 </component>

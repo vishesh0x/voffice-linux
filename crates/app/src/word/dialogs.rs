@@ -530,7 +530,7 @@ pub fn count(v: &Rc<WordView>) {
         (all, picked)
     };
     let page = adw::PreferencesPage::new();
-    let mut group = |title: Cow<'_, str>, texts: &[String], with_pages: bool| {
+    let group = |title: Cow<'_, str>, texts: &[String], with_pages: bool| {
         let (words, chars, no_spaces, sentences, paras) = counts(texts);
         let g = adw::PreferencesGroup::builder().title(&*title).build();
         let rows: [(Cow<'_, str>, f64); 6] = [

@@ -7,6 +7,8 @@ The release workflow takes the notes for a version from its section here.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
 
 - Desktop integration: opened and saved files go to the system recent
@@ -61,5 +63,6 @@ The release workflow takes the notes for a version from its section here.
   unsaved work, external-change detection, print and export as PDF.
 - Debian package built by `packaging/build-deb.sh`.
 
-[Unreleased]: https://github.com/vishesh0x/voffice-linux/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vishesh0x/voffice-linux/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/vishesh0x/voffice-linux/releases/tag/v0.5.0
 [0.1.0]: https://github.com/vishesh0x/voffice-linux/releases/tag/v0.1.0
