@@ -1,7 +1,7 @@
 //! Draws a sheet: cells with their formats, borders, conditional formats, sparklines, notes, pictures and charts.
 //! Lengths are pixels of 1/96 inch at 100 % zoom, as Excel counts them.
 
-use crate::chart::{self, Chart, Kind};
+use crate::chart;
 use crate::fonts::{self, pt, units};
 use crate::ink::{mix, Ink};
 use crate::pics;
@@ -382,37 +382,19 @@ impl Painter {
     }
 }
 
+const CHART: chart::Style = chart::Style { ink: 0xFF59_5959, font: Some("Calibri"), size: Some(10.0), back: Some(0xFFFF_FFFF), frame: Some(0xFFC9_C3B6) };
+
 fn sheet_chart(cr: &Context, book: &Book, i: usize, spec: &ChartSpec, (x, y, w, h): (f64, f64, f64, f64)) {
     // The values come from the whole workbook, so a chart over formulas that read other sheets is right too.
-    let s = &book.sheets[i];
-    let shown = |r: u32, c: u32| s.shown_in(r, c, &book.sheets);
-    let first = spec.r1 + u32::from(spec.header);
-    let multi = spec.c2 > spec.c1;
-    let last = spec.r2.min(first.saturating_add(2000)).min(s.rows());
-    let categories: Vec<String> = (first..=last).map(|r| if multi { shown(r, spec.c1) } else { (r - first + 1).to_string() }).collect();
-    let cols = if multi { spec.c1 + 1..=spec.c2.min(spec.c1 + 60) } else { spec.c1..=spec.c1 };
-    let series: Vec<(String, Vec<f64>)> = cols
-        .enumerate()
-        .map(|(k, c)| {
-            let name = Some(shown(spec.r1, c)).filter(|n| spec.header && !n.trim().is_empty()).unwrap_or_else(|| format!("Series {}", k + 1));
-            (name, (first..=last).map(|r| if let Value::Number(n) = s.value_in(r, c, &book.sheets) { n } else { f64::NAN }).collect())
-        })
-        .collect();
-    paint_chart(cr, (spec.kind, spec.stack), &spec.title, &categories, &series, &spec.colors, (x, y, w, h));
-}
-
-fn paint_chart(cr: &Context, (kind, stack): (u8, u8), title: &str, categories: &[String], series: &[(String, Vec<f64>)], colors: &[u32], (x, y, w, h): (f64, f64, f64, f64)) {
-    let kind = match kind { 1 => Kind::Line, 2 => Kind::Pie, 3 => Kind::Bar, 4 => Kind::Area, 5 => Kind::Doughnut, _ => Kind::Column };
-    cr.fill_rect(x, y, w, h, 0xFFFF_FFFF);
-    cr.frame_rect(x, y, w, h, 1.0, 0xFFC9_C3B6);
-    chart::draw(cr, &Chart { kind, title, categories, series, stack: chart::Stack::of(stack), colors, ink: INK, font: Some("Calibri") }, x, y, w, h);
+    let p = spec.plot(&book.sheets, i);
+    let size = if spec.part.is_some() { CHART.size } else { None };
+    chart::draw(cr, &p, chart::Style { size, ..CHART }, x, y, w, h);
 }
 
 /// A chart that only the file knows. One of a kind that is not drawn shows that it is there.
 fn kept_chart(cr: &Context, book: &Book, i: usize, c: &KeptChart, b: (f64, f64, f64, f64)) {
-    if let Some(kind) = c.kind {
-        let d = c.data(&book.sheets, i);
-        return paint_chart(cr, (kind, c.stack), &c.title, &d.categories, &d.series, &c.colors, b);
+    if let Some(p) = c.plot(&book.sheets, i) {
+        return chart::draw(cr, &p, CHART, b.0, b.1, b.2, b.3);
     }
     let (x, y, w, h) = b;
     cr.fill_rect(x, y, w, h, 0xFFFF_FFFF);

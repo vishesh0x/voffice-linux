@@ -6,6 +6,7 @@ pub mod chart;
 pub mod export;
 pub mod fonts;
 pub mod ink;
+pub mod meta;
 pub mod pics;
 pub mod sheet;
 pub mod slide;

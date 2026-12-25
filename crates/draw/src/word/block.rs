@@ -1,12 +1,12 @@
 //! Paragraphs, tables, pictures and text boxes laid out for a width. Nothing here knows about pages.
 
+use super::art::{self, Area, ArtLay, FloatLay, Zone};
 use crate::fonts::{self, pt, units};
 use crate::pics;
 use pango::prelude::FontExt;
 use documents_core::edit::place::{cell_paras, note_marks, spaces};
 use documents_core::doc::geo::{self, LineRule, Place, Rule, StopKind, BOTTOM, LEFT, RIGHT, TOP};
-use documents_core::doc::object::Object;
-use documents_core::doc::{lists, Doc, Edge, Look, Looks, PStyle, Para, Run, Table, TextBox};
+use documents_core::doc::{lists, Doc, Edge, Look, Looks, PStyle, PageSetup, Para, Run, Table, TextBox};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -25,6 +25,8 @@ fn next_id() -> u64 {
 #[derive(Clone, Debug)]
 pub struct Line {
     pub line: pango::LayoutLine,
+    /// Where the layout of the line starts in the text of the paragraph (text beside a picture has more than one layout).
+    pub from: usize,
     pub start: usize,
     pub len: usize,
     pub x: f64,
@@ -35,6 +37,19 @@ pub struct Line {
     pub base: f64,
     /// Notes (footnote number from 1) whose mark is on this line.
     pub notes: Vec<usize>,
+}
+
+impl Line {
+    /// The place of a byte of the paragraph, from the left of the line.
+    pub fn x_of(&self, at: usize) -> f64 {
+        pt(self.line.index_to_x(at.saturating_sub(self.from) as i32, false))
+    }
+
+    /// The byte of the paragraph at a place, and how many letters more its nearest edge is.
+    pub fn at_x(&self, x: f64) -> (usize, usize) {
+        let hit = self.line.x_to_index(units(x));
+        (hit.index().max(0) as usize + self.from, hit.trailing().max(0) as usize)
+    }
 }
 
 /// A paragraph of text laid out.
@@ -66,10 +81,26 @@ pub struct ParaLay {
     pub under: f64,
     /// What fills the space of a tab: line, from, to, character.
     pub leads: Vec<(usize, f64, f64, char)>,
-    /// Pictures in the text: line, from the left of the line, number in `Geo::pics`, width, height.
-    pub pics: Vec<(usize, f64, usize, f64, f64)>,
-    /// Charts and other objects in the text: line, from the left of the line, the object, width, height.
-    pub objects: Vec<(usize, f64, std::sync::Arc<Object>, f64, f64)>,
+    /// The objects in the text: line, from the left of the line, the object.
+    pub pics: Vec<(usize, f64, Rc<ArtLay>)>,
+    /// The objects on the page that belong to the paragraph.
+    pub floats: Vec<Rc<FloatLay>>,
+}
+
+impl ParaLay {
+    /// The height of some of its lines, with the room between them.
+    pub fn span(&self, first: usize, end: usize) -> f64 {
+        match (self.lines.get(first), end.checked_sub(1).and_then(|e| self.lines.get(e))) {
+            (Some(a), Some(b)) if end > first => b.top + b.height - a.top,
+            _ => 0.0,
+        }
+    }
+
+    /// The empty room over a line (an object that no text stands beside).
+    pub fn gap(&self, k: usize) -> f64 {
+        let end = k.checked_sub(1).map_or(0.0, |j| self.lines[j].top + self.lines[j].height);
+        (self.lines[k].top - end).max(0.0)
+    }
 }
 
 /// The box around a paragraph, with distances from the left edge of the column.
@@ -124,6 +155,13 @@ pub struct TableLay {
 }
 
 impl TableLay {
+    /// The left edge, and the width. The first column of a table that goes from right to left is at its right.
+    pub fn left(&self) -> f64 {
+        self.xs[0].min(*self.xs.last().unwrap_or(&0.0))
+    }
+    pub fn width(&self) -> f64 {
+        (self.xs.last().unwrap_or(&0.0) - self.xs[0]).abs()
+    }
     pub fn rows(&self) -> usize {
         self.ys.len() - 1
     }
@@ -175,6 +213,8 @@ pub enum BlockKind {
 #[derive(Clone)]
 pub struct Block {
     pub para: usize,
+    /// From the left edge of the story: 0 but for a paragraph in a frame.
+    pub x: f64,
     pub y: f64,
     pub h: f64,
     /// The space under it.
@@ -236,8 +276,9 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
             continue;
         }
         let size = f64::from(if r.size > 0.0 { r.size } else { look.size_pt });
-        if r.font.is_some() || r.size > 0.0 || r.b || r.i || r.off != 0 {
-            let d = fonts::desc(r.font.as_deref().or(Some(&look.font)), size, r.bold(look), r.italic(look));
+        let (bold, italic) = (r.bold(look), r.italic(look));
+        if r.font.is_some() || r.size > 0.0 || bold != look.bold || italic != look.italic {
+            let d = fonts::desc(r.font.as_deref().or(Some(&look.font)), size, bold, italic);
             add(pango::AttrFontDesc::new(&d).into());
         }
         let color = if r.color != 0 { argb(r.color) } else if r.link.is_some() { LINK } else { 0 };
@@ -377,8 +418,9 @@ fn tab_array(pl: &Place, from: f64, hang: Option<f64>, width: f64, tab: f64) -> 
     tabs
 }
 
-/// Lays out one text paragraph for a column of `width`. `label_text` is its number or bullet.
-pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Joined, env: Env) -> ParaLay {
+/// Lays out one text paragraph for a column of `width`. `label_text` is its number or bullet. `zones` are the objects that its
+/// text goes around, from the left of the column and the top of its first line.
+pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Joined, env: Env, zones: &[Zone], depth: usize) -> ParaLay {
     let (text, attrs, double_strikes) = attributes(&p.runs, look, env);
     let pl = geo::place(p, look);
     let tab = grid(env.doc);
@@ -386,35 +428,27 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let end_size = own.map_or(0.0, |g| g.end_size);
     let size = if text.is_empty() && end_size > 0.0 { end_size } else { look.size_pt };
     let base = fonts::desc(Some(&look.font), f64::from(size), look.bold, look.italic);
-    // Room for the charts and other objects in the text.
-    let mut objects = Vec::new();
-    let place = |at: usize, w: f64, h: f64| {
-        let r = pango::Rectangle::new(0, -units(h), units(w), units(h));
-        let mut a = pango::AttrShape::new(&r, &r);
-        a.set_start_index(at as u32);
-        a.set_end_index((at + geo::PIC.len_utf8()) as u32);
-        attrs.insert(a);
-    };
+    // Room for the objects in the text.
+    let mut inline = Vec::new();
     let mut at = 0;
     for r in p.runs.iter().filter(|r| env.show_changes || r.rev != 2) {
-        if let Some(o) = r.object.as_ref().filter(|_| !r.hidden || env.show_hidden) {
-            let least = f64::from(look.size_pt);
-            let (w, h) = (f64::from(o.w).max(least), f64::from(o.h).max(least));
-            let k = (width / w).min(1.0);
-            place(at, w * k, h * k);
-            objects.push((at, o.clone(), w * k, h * k));
+        let lay = match (&r.art, &r.object) {
+            (Some(i), _) => Some(ArtLay::of_line(i, env, depth)),
+            (None, Some(o)) => Some(ArtLay::of_object(o, f64::from(look.size_pt), width)),
+            _ => None,
+        };
+        if let Some(lay) = lay.filter(|_| !r.hidden || env.show_hidden) {
+            let lay = Rc::new(lay);
+            let b = pango::Rectangle::new(0, -units(lay.h), units(lay.w), units(lay.h));
+            let mut a = pango::AttrShape::new(&b, &b);
+            a.set_start_index(at as u32);
+            a.set_end_index((at + r.text.len()) as u32);
+            attrs.insert(a);
+            inline.push((at, lay));
         }
         at += r.text.len();
     }
-    // Room for the pictures in the text of a header.
-    let mut inline = Vec::new();
-    if let Some(g) = own.filter(|g| !g.pics.is_empty()) {
-        for ((at, _), pic) in text.match_indices(geo::PIC).zip(&g.pics) {
-            let (w, h) = (f64::from(pic.w).min(width), f64::from(pic.h));
-            place(at, w, h);
-            inline.push((at, w, h));
-        }
-    }
+    let floats: Vec<Rc<FloatLay>> = p.floats().iter().map(|f| Rc::new(FloatLay::new(f, env, depth))).collect();
 
     if look.geo.as_ref().and_then(|g| g.kern) == Some(false) {
         attrs.insert(pango::AttrFontFeatures::new("kern=0"));
@@ -426,7 +460,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         // The number looks like the first letters of its text (a bold item has a bold number).
         let r = p.runs.iter().find(|r| !r.text.trim().is_empty());
         let level = pl.level.as_ref();
-        let bold = level.and_then(|l| l.bold).unwrap_or(look.bold || r.is_some_and(|r| r.b && (fonts_like || p.style == PStyle::Number)));
+        let bold = level.and_then(|l| l.bold).unwrap_or(r.map_or(look.bold, |r| if fonts_like || p.style == PStyle::Number { r.bold(look) } else { look.bold }));
         let font = level.map(|l| l.font.as_str()).filter(|f| !f.is_empty()).or(r.and_then(|r| r.font.as_deref()).filter(|_| level.is_some())).unwrap_or(&look.font);
         let size = level.map_or(0.0, |l| l.size).max(0.0);
         let size = if size > 0.0 { size } else { r.filter(|r| r.size > 0.0).map_or(look.size_pt, |r| r.size) }.max(1.0);
@@ -474,10 +508,15 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let x = start.min(rest);
     let end = (width - right).max(x + 8.0);
     let align = if p.align == 0 && look.align > 0 { look.align } else { p.align };
-    let make = |x: f64, indent: f64, tabs: pango::TabArray| {
+    // A layout of the text from byte `from`, between x and `end`.
+    let make = |from: usize, x: f64, end: f64, indent: f64, tabs: pango::TabArray| {
         let layout = fonts::layout("", &base);
-        layout.set_text(&text);
-        layout.set_attributes(Some(&attrs));
+        layout.set_text(&text[from..]);
+        if from == 0 {
+            layout.set_attributes(Some(&attrs));
+        } else {
+            layout.set_attributes(Some(&later(&attrs, from as u32)));
+        }
         wrap_of(&layout, end - x);
         layout.set_tabs(Some(&tabs));
         if indent != 0.0 {
@@ -490,39 +529,33 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         layout
     };
     let hang = (rest > start || label.is_some()).then_some(rest);
-    let layout = make(x, start - rest, tab_array(&pl, start, hang, end, tab));
-    // Pango takes the lines after a line break as first lines. Where the first line has another place, they come from a
-    // second layout of the same text.
-    let second = ((start - rest).abs() > 0.01 && text.contains('\n')).then(|| make(rest, 0.0, tab_array(&pl, rest, None, end, tab)));
-    let break_at = text.find('\n').unwrap_or(text.len());
-
+    let layout = make(0, x, end, start - rest, tab_array(&pl, start, hang, end, tab));
     let spacing = f64::from(pl.spacing.clamp(0.5, 10.0));
     let marks: Vec<(usize, usize)> = if env.doc.footnotes.is_empty() { Vec::new() } else { note_marks(&text, env.doc.footnotes.len()) };
-    let mut lines = Vec::new();
+    let mut lines: Vec<Line> = Vec::new();
     let mut top = 0.0;
     let mut leads = Vec::new();
-    let (mut shown, mut drawn) = (Vec::new(), Vec::new());
-    let mut take = |layout: &pango::Layout, dx: f64, from: usize, to: usize| {
+    let mut shown = Vec::new();
+    // Takes the lines of a layout that starts at byte `from` and at `dx` from the left of the paragraph, while `ok` says yes to
+    // the height of a line. Gives the byte of the first line that was not taken.
+    let mut take = |layout: &pango::Layout, dx: f64, from: usize, range: std::ops::RangeInclusive<usize>, top: &mut f64, ok: &mut dyn FnMut(f64, f64) -> bool| -> Option<usize> {
         let mut it = layout.iter();
         loop {
             let (_, log) = it.line_extents();
             let y0 = pt(log.y());
             let natural_base = pt(it.baseline()) - y0;
-            if let Some(line) = it.line_readonly().filter(|l| (from..=to).contains(&(l.start_index().max(0) as usize))) {
-                let (start, len) = (line.start_index().max(0) as usize, line.length().max(0) as usize);
-                let at = |i: usize| pt(line.index_to_x(i as i32, false));
-                let mut pic = 0.0f64;
-                for (k, (i, w, h)) in inline.iter().enumerate().filter(|(_, q)| (start..start + len).contains(&q.0)) {
-                    pic = pic.max(*h);
-                    shown.push((lines.len(), at(*i), k, *w, *h));
-                }
-                for (i, o, w, h) in objects.iter().filter(|q| (start..start + len).contains(&q.0)) {
-                    pic = pic.max(*h);
-                    drawn.push((lines.len(), at(*i), o.clone(), *w, *h));
-                }
+            if let Some(line) = it.line_readonly().filter(|l| range.contains(&(l.start_index().max(0) as usize + from))) {
+                let (start, len) = (line.start_index().max(0) as usize + from, line.length().max(0) as usize);
+                let at = |i: usize| pt(line.index_to_x((i - from) as i32, false));
+                let here = || inline.iter().filter(|q| (start..start + len).contains(&q.0));
+                let pic = here().map(|q| q.1.h).fold(0.0, f64::max);
                 // A picture in the line counts as a letter of its font: the line is at least as high as one of the paragraph's own text.
                 let least = if pic > 0.0 || (start == 0 && mark.is_some()) { font_height(&base) } else { 0.0 };
                 let (height, base) = line_metrics(&line, (natural_base, pt(log.height()) - natural_base), spacing, pl.line, pic, least);
+                if !ok(*top, height) {
+                    return Some(start);
+                }
+                shown.extend(here().map(|(i, lay)| (lines.len(), at(*i), lay.clone())));
                 let notes = marks.iter().filter(|(at, _)| (start..start + len).contains(at)).map(|m| m.1).collect();
                 let lx = dx + pt(log.x());
                 if pl.stops.iter().any(|s| s.lead.is_some()) {
@@ -533,20 +566,64 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
                         }
                     }
                 }
-                lines.push(Line { line, start, len, x: lx, width: pt(log.width()), top, height, base, notes });
-                top += height;
+                lines.push(Line { line, from, start, len, x: lx, width: pt(log.width()), top: *top, height, base, notes });
+                *top += height;
             }
             if !it.next_line() {
-                break;
+                return None;
             }
         }
     };
-    match &second {
-        None => take(&layout, 0.0, 0, usize::MAX),
-        Some(l) => {
-            take(&layout, 0.0, 0, break_at);
-            take(l, rest - x, break_at + 1, usize::MAX);
+    let break_at = text.find('\n').unwrap_or(text.len());
+    let mut any = |_: f64, _: f64| true;
+    let mut label = label;
+    if !zones.is_empty() {
+        // Beside objects each group of lines with the same room has a layout of its own.
+        let tall = font_height(&base) * spacing;
+        let (mut from, mut guess) = (0, tall);
+        for turn in 0..10_000 {
+            let (l, r) = match art::free(zones, top, guess, (x, end)) {
+                Ok(v) => v,
+                Err(y) => {
+                    top = y.max(top + 0.5);
+                    guess = tall;
+                    continue;
+                }
+            };
+            let opens = from == 0;
+            let lead_in = if opens { start.max(l + (start - rest).max(0.0)) } else { rest.max(l) };
+            let others = rest.max(l);
+            if let (true, Some(at)) = (opens && lead_in > start, label.as_mut()) {
+                at.1 += lead_in - start;
+            }
+            let left = lead_in.min(others);
+            let part = make(from, left, r, lead_in - others, tab_array(&pl, lead_in, hang.filter(|_| opens), r, tab));
+            let had = top;
+            // Pango takes the lines after a line break as first lines, so a layout with another first line ends there.
+            let last = if opens && (lead_in - others).abs() > 0.01 { break_at } else { usize::MAX };
+            let mut first_h = 0.0;
+            let next = take(&part, left - x, from, from..=last, &mut top, &mut |y, h| {
+                if first_h == 0.0 {
+                    first_h = h;
+                }
+                turn > 9_000 || art::free(zones, y, h, (x, end)) == Ok((l, r))
+            });
+            match next {
+                // Not even one line fits in this room: look for the room of a line of its height.
+                Some(_) if top == had => guess = first_h,
+                Some(n) => (from, guess) = (n, tall),
+                None if last < text.len() => (from, guess) = (last + 1, tall),
+                None => break,
+            }
         }
+    } else if (start - rest).abs() > 0.01 && text.contains('\n') {
+        // Pango takes the lines after a line break as first lines. Where the first line has another place, they come from a
+        // second layout.
+        let second = make(break_at + 1, rest, end, 0.0, tab_array(&pl, rest, None, end, tab));
+        take(&layout, 0.0, 0, 0..=break_at, &mut top, &mut any);
+        take(&second, rest - x, break_at + 1, 0..=usize::MAX, &mut top, &mut any);
+    } else {
+        take(&layout, 0.0, 0, 0..=usize::MAX, &mut top, &mut any);
     }
     let drop_cap = (p.drop_cap && lines.len() > 1).then(|| text.chars().next().filter(|c| c.is_alphabetic())).flatten().map(|c| {
         let d = fonts::desc(Some(&look.font), f64::from(look.size_pt) * 3.0, look.bold, look.italic);
@@ -593,8 +670,24 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         frame,
         leads,
         pics: shown,
-        objects: drawn,
+        floats,
     }
+}
+
+/// The attributes for the text from a byte on.
+fn later(list: &pango::AttrList, from: u32) -> pango::AttrList {
+    let out = pango::AttrList::new();
+    for mut a in list.attributes() {
+        if a.end_index() <= from {
+            continue;
+        }
+        a.set_start_index(a.start_index().saturating_sub(from));
+        if a.end_index() != u32::MAX {
+            a.set_end_index(a.end_index() - from);
+        }
+        out.insert(a);
+    }
+    out
 }
 
 fn has_box(p: &Place) -> bool {
@@ -674,10 +767,12 @@ pub fn table(t: &Table, body: &Look, width: f64, page_h: f64, env: Env, depth: u
     let place = t.place.as_deref();
     // A table of a file has its own width and place; one of the app is as wide as the text.
     let full = place.map(|p| f64::from(p.width)).filter(|w| *w > 0.0).unwrap_or(width);
-    let x0 = place.map_or(0.0, |p| match p.align { 1 => (width - full) / 2.0, 2 => width - full, _ => f64::from(p.x) });
+    let x0 = place.map_or(0.0, |p| match p.align { 1 => (width - full) / 2.0, 2 if p.rtl => 0.0, 2 => width - full, _ => f64::from(p.x) });
+    let rtl = place.is_some_and(|p| p.rtl);
+    let (x0, full_in) = if rtl { (if place.is_some_and(|p| p.align == 0) { width - x0 } else { x0 + full }, -full) } else { (x0, full) };
     let mut xs = vec![x0];
     for c in 0..cols {
-        xs.push(xs[c] + full * f64::from(*fr.get(c).unwrap_or(&(1.0 / cols as f32))));
+        xs.push(xs[c] + full_in * f64::from(*fr.get(c).unwrap_or(&(1.0 / cols as f32))));
     }
     let pad = f64::from(t.cell_pad.clamp(0.0, 30.0));
     let pads_at = |r: usize, c: usize| match place {
@@ -714,7 +809,7 @@ pub fn table(t: &Table, body: &Look, width: f64, page_h: f64, env: Env, depth: u
                 continue;
             }
             let (rs, cs) = spans.get(&(r, c)).copied().unwrap_or((1, 1));
-            let w = xs[c + cs] - xs[c];
+            let w = (xs[c + cs] - xs[c]).abs();
             let paras = cell_paras(t, r, c);
             let mut pads = pads_at(r, c);
             if place.is_some() {
@@ -732,11 +827,11 @@ pub fn table(t: &Table, body: &Look, width: f64, page_h: f64, env: Env, depth: u
             }
             // The paragraphs of a file's table have the space that their styles say.
             let plain = if place.is_some() { None } else { Some(&cell_look) };
-            let blocks = story(&paras, plain, (w - pads_at(r, c)[LEFT] - pads[RIGHT]).max(8.0), page_h, env, depth + 1);
+            let blocks = story(&paras, plain, (w - pads_at(r, c)[LEFT] - pads[RIGHT]).max(8.0), page_h, env, depth + 1, None);
             let content = blocks.last().map_or(0.0, |b| b.y + b.h + b.after);
             let key = (r as u32, c as u32);
             let notes = if env.doc.footnotes.is_empty() { Vec::new() } else { paras.iter().flat_map(|p| note_marks(&p.text(), env.doc.footnotes.len())).map(|m| m.1).collect() };
-            cells.push(CellLay { r, c, rs, cs, x: xs[c], w, blocks, content, pads, edges: edges.get(&key).copied(), shade: argb(*shades.get(&key).unwrap_or(&0)), valign: *valigns.get(&key).unwrap_or(&0), notes });
+            cells.push(CellLay { r, c, rs, cs, x: xs[c].min(xs[c + cs]), w, blocks, content, pads, edges: edges.get(&key).copied(), shade: argb(*shades.get(&key).unwrap_or(&0)), valign: *valigns.get(&key).unwrap_or(&0), notes });
         }
     }
     let mut hs = vec![0.0f64; n];
@@ -774,12 +869,79 @@ pub fn labels_of(ps: &[Para], doc: &Doc) -> Vec<String> {
     geo::labels(ps, &|l| doc.looks.bullet(l))
 }
 
+/// Tables in cells of tables up to here are tables.
+const DEEPEST: usize = 8;
+
+/// The page around a header, from the corner of the header.
+fn header_area(s: &PageSetup, top: f64, width: f64, y: f64) -> Area {
+    let mut a = Area::page(s, (f64::from(s.left), f64::from(s.left) + width), y + top);
+    a.h.iter_mut().for_each(|r| *r = (r.0 - f64::from(s.left), r.1 - f64::from(s.left)));
+    a.v.iter_mut().for_each(|r| *r = (r.0 - top, r.1 - top));
+    a
+}
+
+/// The paragraphs of one frame, each with its first line from the top of the frame.
+pub struct Framed {
+    /// The paragraph after them.
+    pub end: usize,
+    pub w: f64,
+    pub h: f64,
+    pub lays: Vec<(f64, Rc<ParaLay>)>,
+}
+
+impl Framed {
+    /// `lay` gives a paragraph at a width.
+    pub fn new(ps: &[Para], first: usize, f: &geo::TextFrame, width: f64, env: Env, lay: &mut dyn FnMut(usize, f64) -> Rc<ParaLay>) -> Framed {
+        let looks = &env.doc.looks;
+        let same = |j: &usize| geo::frame_of(&ps[*j], &looks.of(&ps[*j])) == Some(*f) && !(ps[*j - 1].section_break || ps[*j].page_break);
+        let end = (first + 1..ps.len()).take_while(same).last().unwrap_or(first) + 1;
+        // A frame without a width is as wide as its longest line.
+        let w = if f.w > 0.0 {
+            f64::from(f.w)
+        } else {
+            let far = |l: &ParaLay| l.lines.iter().map(|k| k.width).fold(0.0, f64::max) + l.layout.indent().max(0) as f64 / f64::from(pango::SCALE) + l.x;
+            (first..end).map(|j| far(&lay(j, width))).fold(1.0, f64::max).min(width) + 0.5
+        };
+        let (mut h, mut lays) = (0.0, Vec::new());
+        for j in first..end {
+            let l = lay(j, w);
+            let (before, after) = spaces(ps, j, &looks.of(&ps[j]), looks);
+            h += before + l.over;
+            lays.push((h, l.clone()));
+            h += l.height + l.under + after;
+        }
+        let own = f64::from(f.h);
+        Framed { end, w, h: if f.exact && own > 0.0 { own } else { h.max(own) }, lays }
+    }
+
+    /// The part of the page that text keeps clear, for a frame at (x, y).
+    pub fn zone(&self, f: &geo::TextFrame, x: f64, y: f64) -> Zone {
+        let (a, b) = (f64::from(f.gap.0), f64::from(f.gap.1));
+        Zone { x0: x - a, x1: x + self.w + a, y0: y - b, y1: y + self.h + b, whole: f.alone }
+    }
+}
+
 /// Paragraphs under each other in a cell. `plain` is the look of paragraphs that have the body style there.
-pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: Env, depth: usize) -> Vec<Block> {
+/// `header` is the page of a header or footer, and the height of its top there.
+pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: Env, depth: usize, header: Option<(&PageSetup, f64)>) -> Vec<Block> {
     let labels = labels_of(ps, env.doc);
     let mut y = 0.0;
-    let mut out = Vec::new();
+    let mut out: Vec<Block> = Vec::new();
+    let mut zones: Vec<Zone> = Vec::new();
+    // The end of the paragraphs that stand in a frame.
+    let mut framed = 0;
     for (i, p) in ps.iter().enumerate().filter(|(_, p)| env.show_hidden || !p.is_hidden()) {
+        if i < framed {
+            continue;
+        }
+        if let Some(((s, top_at), f)) = header.zip(geo::frame_of(p, &env.doc.looks.of(p))) {
+            let g = Framed::new(ps, i, &f, width, env, &mut |j, w| Rc::new(paragraph(&ps[j], &env.doc.looks.of(&ps[j]), w, &labels[j], joined(ps, j, &env.doc.looks), env, &[], depth)));
+            framed = g.end;
+            let (x, top) = art::spot_in(&f.x, &f.y, (g.w, g.h), &header_area(s, top_at, width, y));
+            zones.push(g.zone(&f, x, top));
+            out.extend(g.lays.into_iter().enumerate().map(|(k, (dy, lay))| Block { para: i + k, x, y: top + dy, h: lay.height, after: 0.0, kind: BlockKind::Text(lay) }));
+            continue;
+        }
         let look = match plain {
             Some(l) if p.style == PStyle::Body && p.style_id.is_none() => l.clone(),
             Some(l) => {
@@ -791,24 +953,51 @@ pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: En
         };
         let kind = if let Some(im) = &p.image {
             BlockKind::Picture(Rc::new(picture(p, im, width, page_h)))
-        } else if let Some(t) = p.table.as_ref().filter(|_| depth < 6) {
+        } else if let Some(t) = p.table.as_ref() {
+            // Tables in tables in tables: the deepest shows the text of those in it.
+            let flat = (depth >= DEEPEST).then(|| {
+                let mut t = t.clone();
+                t.flatten_cells();
+                t
+            });
+            let t = flat.as_ref().unwrap_or(t);
             BlockKind::Table(Rc::new(table(t, &look, width, page_h, env, depth)))
         } else if let Some(t) = &p.text_box {
             BlockKind::Box(Rc::new(text_box(t, p.align, &look, width)))
         } else {
-            BlockKind::Text(Rc::new(paragraph(p, &look, width, &labels[i], if plain.is_none() { joined(ps, i, &env.doc.looks) } else { Joined::default() }, env)))
+            BlockKind::Text(Rc::new(paragraph(p, &look, width, &labels[i], if plain.is_none() { joined(ps, i, &env.doc.looks) } else { Joined::default() }, env, &[], depth)))
         };
         let (before, after) = spaces(ps, i, &look, &env.doc.looks);
         if i > 0 || plain.is_none() {
             y += before;
+        }
+        let mut kind = kind;
+        if let BlockKind::Text(lay) = &kind {
+            let area = match header {
+                // The top of a header is at its own height on the page.
+                Some((s, top)) => header_area(s, top, width, y),
+                None => Area::cell(0.0, width, 0.0, y),
+            };
+            let own: Vec<Zone> = lay.floats.iter().filter_map(|f| f.zone(f.place(&area))).collect();
+            zones.extend(&own);
+            if zones.iter().any(|z| z.y0 < y + lay.over + lay.height && z.y1 > y) {
+                let near: Vec<Zone> = zones.iter().filter(|z| !(own.contains(z) && art::passes(p, z, y))).map(|z| z.from(0.0, y + lay.over)).collect();
+                kind = BlockKind::Text(Rc::new(paragraph(p, &look, width, &labels[i], if plain.is_none() { joined(ps, i, &env.doc.looks) } else { Joined::default() }, env, &near, depth)));
+            }
+        } else {
+            y = art::clear(&zones, y, kind.height(), (0.0, width));
         }
         let (over, under) = if let BlockKind::Text(p) = &kind { (p.over, p.under) } else { (0.0, 0.0) };
         y += over;
         let h = kind.height() + under;
         // The space under the last paragraph counts in a cell of a file.
         let after = if i + 1 < ps.len() || plain.is_none() { after } else { 0.0 };
-        out.push(Block { para: i, y, h, after, kind });
+        out.push(Block { para: i, x: 0.0, y, h, after, kind });
         y += h + after;
+    }
+    // A cell holds the objects that its text goes around.
+    if let (Some(b), Some(end)) = (out.last_mut(), zones.iter().map(|z| z.y1).reduce(f64::max)) {
+        b.after = b.after.max(end - b.y - b.h);
     }
     out
 }
@@ -843,12 +1032,16 @@ fn hash_runs(h: &mut impl Hasher, runs: &[Run]) {
     runs.len().hash(h);
     for r in runs {
         r.text.hash(h);
-        (r.b, r.i, r.u, r.color, r.strike, r.hl, r.va, r.rev, r.u_style, r.small_caps, r.double_strike, r.caps).hash(h);
-        (r.hidden, r.off).hash(h);
-        r.object.as_ref().map(std::sync::Arc::as_ptr).hash(h);
+        ((r.b, r.i, r.off, r.u), r.color, r.strike, r.hl, r.va, r.rev, r.u_style, r.small_caps, r.double_strike, r.caps).hash(h);
+        r.hidden.hash(h);
         (&r.font, r.link.is_some()).hash(h);
         hash_f(h, r.size);
         hash_f(h, r.spacing);
+        if let Some(o) = &r.art {
+            o.hash_into(h);
+        } else if let Some(o) = &r.object {
+            std::sync::Arc::as_ptr(o).hash(h);
+        }
     }
 }
 
@@ -892,6 +1085,7 @@ pub fn hash_para(h: &mut impl Hasher, p: &Para) {
         });
         if let Some(p) = &t.place {
             [p.x, p.width].iter().chain(&p.pads).chain(p.cell_pads.iter().flat_map(|c| &c.1)).for_each(|v| hash_f(h, *v));
+            (format!("{:?}", p.float), p.rtl).hash(h);
             p.align.hash(h);
             p.cell_pads.iter().for_each(|c| c.0.hash(h));
             for (r, v, e) in &p.heights {

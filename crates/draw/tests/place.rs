@@ -1,7 +1,8 @@
 //! Where the layout puts text, tables and headers, as other word processors do.
 
-use documents_core::doc::geo::{Geo, HfBody, LineRule, ListLevel, ListShape, TablePlace};
+use documents_core::doc::geo::{Art, Drawing, Float, Geo, HfBody, LineRule, ListLevel, ListShape, Part, Spot, TablePlace, TextFrame, Wrap};
 use documents_core::doc::{Doc, Looks, PStyle, Para, Run, Table};
+use documents_core::slides::model::SShape;
 use std::sync::Arc;
 use voffice_draw::word::{Addr, BlockKind, DocLayout, Item, Layouter, Pos, View};
 
@@ -148,4 +149,87 @@ fn hidden_text_takes_no_place() {
     assert!((lines(&l, 2)[0].1 - lines(&shown, 1)[0].1).abs() < 0.01);
     let x = |l: &DocLayout, off: usize| l.caret(Pos::new(Addr::body(0), off)).unwrap().x;
     assert!((x(&l, "One secret two".len()) - x(&shown, "One two".len())).abs() < 0.6);
+}
+
+fn thing(w: f32, h: f32, x: Spot, y: Spot, wrap: Wrap) -> Float {
+    let part = Part { shape: SShape { w: 1.0, h: 1.0, geom: "rect".into(), fill: Some(-1), ..Default::default() }, ..Default::default() };
+    Float { art: Art::Shapes(Arc::new(Drawing { parts: vec![part], ..Default::default() })), w, h, x, y, behind: false, wrap, room: [0.0; 4], kept: None }
+}
+
+/// The left edge and the width of each line of a paragraph.
+fn spans(l: &DocLayout, para: usize) -> Vec<(f64, f64, f64)> {
+    let mut out = Vec::new();
+    for it in l.pages.iter().flat_map(|p| &p.items) {
+        if let Item::Text { para: p, lay, first, end, x, y, .. } = it {
+            if *p == para {
+                let top = lay.lines[*first].top;
+                out.extend(lay.lines[*first..*end].iter().map(|k| (x + lay.x + k.x, k.width, y + k.top - top)));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn text_goes_beside_a_square_object_and_under_a_top_and_bottom_one() {
+    let words = "words that go on ".repeat(60);
+    let at = |by: f32| Spot { from: 2, by, align: 0 };
+    let mut p = text(&words);
+    p.set_floats(vec![thing(200.0, 60.0, at(0.0), at(0.0), Wrap::Square)]);
+    let d = doc(vec![p]);
+    let left = f64::from(d.looks.page.left);
+    let s = spans(&lay(&d), 0);
+    let top = s[0].2;
+    for (x, _, y) in &s {
+        let want = if *y < top + 60.0 - 0.1 { left + 200.0 } else { left };
+        assert!((x - want).abs() < 0.5, "a line at {y} starts at {x}");
+    }
+    let mut p = text(&words);
+    p.set_floats(vec![thing(200.0, 60.0, at(0.0), at(0.0), Wrap::TopBottom)]);
+    let d = doc(vec![p]);
+    let s = spans(&lay(&d), 0);
+    assert!(s[0].2 >= f64::from(d.looks.page.top) + 59.9 && (s[0].0 - left).abs() < 0.5, "{:?}", s[0]);
+}
+
+#[test]
+fn an_object_on_the_page_moves_the_text_before_its_paragraph_too() {
+    let mut last = text("The last paragraph has the object");
+    last.set_floats(vec![thing(300.0, 100.0, Spot { from: 1, by: 0.0, align: 1 }, Spot { from: 1, by: 0.0, align: 1 }, Wrap::Square)]);
+    let d = doc(vec![text("First"), text("Second"), last]);
+    let l = lay(&d);
+    assert!((spans(&l, 0)[0].0 - f64::from(d.looks.page.left) - 300.0).abs() < 0.5);
+    assert_eq!(l.pages[0].floats.len(), 1);
+}
+
+#[test]
+fn a_frame_stands_at_its_place_and_the_next_paragraph_beside_it() {
+    let frame = TextFrame { x: Spot { from: 1, by: 0.0, align: 3 }, y: Spot { from: 2, by: 0.0, align: 0 }, ..Default::default() };
+    let l = lay(&doc(vec![geo(text("12"), |g| g.frame = Some(frame)), geo(text("13"), |g| g.frame = Some(frame)), text("Text")]));
+    let (a, b, c) = (spans(&l, 0)[0], spans(&l, 1)[0], spans(&l, 2)[0]);
+    let page = &l.pages[0].setup;
+    assert!((a.0 + a.1 - f64::from(page.w - page.right)).abs() < 1.5, "{a:?}");
+    assert!(b.2 > a.2 + 5.0 && (c.2 - f64::from(page.top)).abs() < 0.1 && (c.0 - f64::from(page.left)).abs() < 0.1, "{b:?} {c:?}");
+}
+
+#[test]
+fn tables_in_tables_far_down_show_their_text() {
+    let mut p = text("Deep");
+    for _ in 0..20 {
+        let mut t = Table::new(vec![vec![String::new()]], true, None);
+        t.rich = vec![((0, 0), vec![p])];
+        p = text("");
+        p.table = Some(t);
+    }
+    fn words(list: &[voffice_draw::word::Block]) -> usize {
+        list.iter()
+            .map(|b| match &b.kind {
+                BlockKind::Text(p) => usize::from(p.layout.text() == "Deep"),
+                BlockKind::Table(t) => t.cells.iter().map(|c| words(&c.blocks)).sum(),
+                _ => 0,
+            })
+            .sum()
+    }
+    let l = lay(&doc(vec![p]));
+    let Item::Row { lay, .. } = &l.pages[0].items[0] else { panic!() };
+    assert_eq!(lay.cells.iter().map(|c| words(&c.blocks)).sum::<usize>(), 1);
 }

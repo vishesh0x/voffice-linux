@@ -1,10 +1,11 @@
 //! Puts laid-out blocks on pages, and answers where things are. The core decides where a paragraph breaks
 //! (keep with next, keep lines together, widows and orphans); here is only the arithmetic of frames.
 
-use super::block::{self, Block, BlockKind, BoxLay, Env, ParaLay, PicLay, TableLay};
+use super::art::{self, Area, FloatLay, Zone};
+use super::block::{self, Block, BlockKind, BoxLay, Env, Framed, ParaLay, PicLay, TableLay};
 use crate::fonts::{pt, units};
 use super::hf::PageHf;
-use documents_core::doc::{notes, paging, Doc, Look, PStyle, PageSetup, Para, Run};
+use documents_core::doc::{geo, hf, notes, paging, Doc, Look, PStyle, PageSetup, Para, Run};
 use documents_core::edit::place::{spaces, Addr, Pos};
 use documents_core::office_more::page_sane;
 use std::collections::HashMap;
@@ -39,10 +40,10 @@ impl Item {
     pub fn rect(&self) -> (f64, f64, f64, f64) {
         match self {
             Item::Text { lay, first, end, x, y, .. } => {
-                let h = lay.lines[*first..*end].iter().map(|l| l.height).sum();
+                let h = lay.span(*first, *end);
                 (*x, *y, lay.x + pt(lay.layout.width()).max(8.0), h)
             }
-            Item::Row { lay, x, y, h, .. } => (*x + lay.xs[0], *y, lay.xs.last().unwrap_or(&0.0) - lay.xs[0], *h),
+            Item::Row { lay, x, y, h, .. } => (*x + lay.left(), *y, lay.width(), *h),
             Item::Picture { lay, x, y, .. } => (*x + lay.x, *y, lay.w, lay.h),
             Item::Box { lay, x, y, .. } => (*x + lay.x, *y, lay.w, lay.h),
             Item::Note { lay, x, y } => (*x, *y, pt(lay.layout.width()), lay.height),
@@ -50,13 +51,26 @@ impl Item {
     }
 }
 
+/// An object that stands on the page, with its corner.
+#[derive(Clone)]
+pub struct Placed {
+    /// The paragraph that it belongs to.
+    pub para: usize,
+    pub lay: Rc<FloatLay>,
+    pub x: f64,
+    pub y: f64,
+}
+
 #[derive(Clone, Default)]
 pub struct Page {
     pub items: Vec<Item>,
+    pub floats: Vec<Placed>,
     /// The height of the rule over the footnotes, when the page has some.
     pub notes_rule: Option<f64>,
     /// The section that the page starts in, from 0.
     pub section: usize,
+    /// Which header and footer it shows (see [`hf`]).
+    pub heads: i32,
     pub setup: Rc<PageSetup>,
 }
 
@@ -99,9 +113,18 @@ pub struct DocLayout {
 pub struct Layouter {
     cache: HashMap<u64, (BlockKind, u32)>,
     run: u32,
+    /// The objects over their paragraph: text before the paragraph goes around them too.
+    early: Early,
 }
 
-struct Frames {
+/// Objects that text before their paragraph has to know: the page (from 0), the paragraph, the place.
+type Early = Vec<(usize, usize, Zone)>;
+
+struct Frames<'a> {
+    doc: &'a Doc,
+    /// The objects of this page that text goes around.
+    zones: Vec<Zone>,
+    early: Early,
     setup: Rc<PageSetup>,
     pages: Vec<Page>,
     cols: usize,
@@ -119,12 +142,13 @@ struct Frames {
 /// The rule and the space over the first footnote of a page.
 const NOTE_GAP: f64 = 10.0;
 
-impl Frames {
+impl<'a> Frames<'a> {
     /// Nothing is on the first page yet.
-    fn new(setup: Rc<PageSetup>, heads: PageHf) -> Frames {
-        let mut f = Frames { setup: setup.clone(), pages: vec![Page { setup: setup.clone(), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, notes_h: 0.0, notes: Vec::new(), section: 0, heads };
+    fn new(doc: &'a Doc, setup: Rc<PageSetup>, heads: PageHf, early: Early) -> Frames<'a> {
+        let mut f = Frames { doc, zones: Vec::new(), early, setup: setup.clone(), pages: vec![Page { setup: setup.clone(), heads: hf::kind_at(doc, 1, 0, true), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, notes_h: 0.0, notes: Vec::new(), section: 0, heads };
         f.take(setup);
         f.y = f.top;
+        f.take_early();
         f
     }
     fn take(&mut self, setup: Rc<PageSetup>) {
@@ -141,12 +165,12 @@ impl Frames {
         self.take(setup);
         self.start_page();
     }
-    /// Whether the section begins on this page.
-    fn opens(&self) -> bool {
-        self.pages.len().checked_sub(2).is_none_or(|k| self.pages[k].section != self.section)
+    /// The kind of header of this page.
+    fn kind(&self) -> i32 {
+        self.pages.last().map_or(hf::DEFAULT, |p| p.heads)
     }
     fn top_of(&self) -> f64 {
-        let (head, _) = self.heads.room(self.pages.len().max(1), self.section, self.opens());
+        let (head, _) = self.heads.room(self.kind(), self.section);
         f64::from(self.setup.top).max(if head > 0.0 { f64::from(self.setup.head_at + self.setup.head_gap) + head } else { 0.0 }).min(f64::from(self.setup.h) * 0.6)
     }
     fn page_h(&self) -> f64 {
@@ -156,7 +180,7 @@ impl Frames {
         f64::from(self.setup.left) + self.col as f64 * (self.col_w + f64::from(self.setup.col_gap))
     }
     fn floor(&self) -> f64 {
-        let (_, foot) = self.heads.room(self.pages.len().max(1), self.section, self.opens());
+        let (_, foot) = self.heads.room(self.kind(), self.section);
         let h = f64::from(self.setup.h);
         (h - f64::from(self.setup.bottom).max(if foot > 0.0 { f64::from(self.setup.foot_at + self.setup.foot_gap) + foot } else { 0.0 })).max(h * 0.4)
     }
@@ -193,10 +217,34 @@ impl Frames {
         self.start_page();
     }
     fn start_page(&mut self) {
-        self.pages.push(Page { section: self.section, setup: self.setup.clone(), ..Default::default() });
+        let opens = self.pages.last().is_none_or(|p| p.section != self.section);
+        let heads = hf::kind_at(self.doc, self.pages.len() as u32 + 1, self.section, opens);
+        self.pages.push(Page { section: self.section, heads, setup: self.setup.clone(), ..Default::default() });
         self.col = 0;
         self.top = self.top_of();
         self.y = self.top;
+        self.take_early();
+    }
+    fn take_early(&mut self) {
+        let page = self.pages.len() - 1;
+        self.zones = self.early.iter().filter(|e| e.0 == page).map(|e| e.2).collect();
+    }
+    fn column(&self) -> (f64, f64) {
+        (self.left(), self.left() + self.col_w)
+    }
+    /// The zones for a paragraph whose first line starts at `y`, when it meets one.
+    fn zones_at(&self, y: f64, h: f64) -> Vec<Zone> {
+        let (l, r) = self.column();
+        if self.zones.iter().any(|z| z.y0 < y + h && z.y1 > y && z.x0 < r && z.x1 > l) {
+            self.zones.iter().map(|z| z.from(l, y)).collect()
+        } else {
+            Vec::new()
+        }
+    }
+    /// Goes on where a block of this size has room.
+    fn clear(&mut self, x: f64, w: f64, h: f64) {
+        let x = self.left() + x;
+        self.y = art::clear(&self.zones, self.y, h, (x, x + w));
     }
     fn next_frame(&mut self) {
         if self.col + 1 < self.cols {
@@ -233,7 +281,7 @@ impl Layouter {
             let size = (look.size_pt - 1.5).max(6.0);
             let l = Look { size_pt: size, before: 0.0, after: 0.0, line: 1.0, ..look.clone() };
             let p = Para::new(PStyle::Body, vec![Run::plain(format!("{mark} {text}"))]);
-            BlockKind::Text(Rc::new(block::paragraph(&p, &l, width, "", Default::default(), Env { doc: &EMPTY.with(|d| d.clone()), ..env })))
+            BlockKind::Text(Rc::new(block::paragraph(&p, &l, width, "", Default::default(), Env { doc: &EMPTY.with(|d| d.clone()), ..env }, &[], 0)))
         });
         match k {
             BlockKind::Text(p) => p,
@@ -243,12 +291,29 @@ impl Layouter {
 
     /// Lays out the whole document, or as much as the budget allows.
     pub fn run(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> DocLayout {
-        let started = Instant::now();
         self.run = self.run.wrapping_add(1);
+        // Text before an object that stands higher on the page goes around it, so the objects of the last run come first.
+        // When they moved, the text is laid out again.
+        let mut out = None;
+        for _ in 0..4 {
+            let (l, early) = self.once(doc, view, budget);
+            let same = early == self.early || !l.done;
+            self.early = early;
+            out = Some(l);
+            if same {
+                break;
+            }
+        }
+        out.unwrap_or_else(|| DocLayout { pages: vec![Page::default()], done: true, index: Vec::new() })
+    }
+
+    fn once(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> (DocLayout, Early) {
+        let started = Instant::now();
+        let mut early: Early = Vec::new();
         let color = doc.looks.page.color;
         let mut setups = doc.section_pages().into_iter().map(|p| Rc::new(PageSetup { color, ..page_sane(&p) }));
         let env = Env { doc, show_changes: view.show_changes, show_hidden: view.show_hidden };
-        let mut f = Frames::new(setups.next().unwrap_or_default(), PageHf::new(env));
+        let mut f = Frames::new(doc, setups.next().unwrap_or_default(), PageHf::new(env), self.early.clone());
         let (mut col_w, mut page_h, mut text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
         let ps = &doc.paras;
         let labels = block::labels_of(ps, doc);
@@ -266,8 +331,12 @@ impl Layouter {
             }};
         }
         macro_rules! kind {
-            ($i:expr) => {{
+            ($i:expr) => {
+                kind!($i, &[][..])
+            };
+            ($i:expr, $zones:expr) => {{
                 let i: usize = $i;
+                let zones: &[Zone] = $zones;
                 let p = &ps[i];
                 let look = look!(p);
                 let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -275,6 +344,9 @@ impl Layouter {
                 block::hash_look(&mut h, &look);
                 let join = if block::may_have_box(p, &look) { block::joined(ps, i, &doc.looks) } else { block::Joined::default() };
                 (units(col_w), doc.looks.tab.to_bits(), &labels[i], view, doc.footnotes.len(), join.before, join.after.map(f64::to_bits)).hash(&mut h);
+                for z in zones {
+                    ([z.x0, z.x1, z.y0, z.y1].map(f64::to_bits), z.whole).hash(&mut h);
+                }
                 if p.image.is_some() {
                     units(page_h).hash(&mut h);
                 }
@@ -289,7 +361,7 @@ impl Layouter {
                     } else if let Some(t) = &p.text_box {
                         BlockKind::Box(Rc::new(block::text_box(t, p.align, &look, col_w)))
                     } else {
-                        BlockKind::Text(Rc::new(block::paragraph(p, &look, col_w, &labels[i], join, env)))
+                        BlockKind::Text(Rc::new(block::paragraph(p, &look, col_w, &labels[i], join, env, zones, 0)))
                     }
                 })
             }};
@@ -302,6 +374,8 @@ impl Layouter {
             }};
         }
 
+        // The end of the paragraphs that stand in a frame.
+        let mut framed = 0;
         for (i, p) in ps.iter().enumerate() {
             if budget.is_some_and(|b| i % 16 == 0 && started.elapsed() > b) {
                 done = false;
@@ -314,6 +388,52 @@ impl Layouter {
             // The first page, a page after a page break and the first page of a section.
             let hard_top = f.at_top() && f.col == 0 && (i == 0 || (p.page_break && !doc.looks.skip_top) || ps[i - 1].section_break) && f.pages.last().is_some_and(|p| p.items.is_empty());
             let look = look!(p);
+            let frame = if i < framed { None } else { geo::frame_of(p, &look) };
+            if i < framed || frame.is_some() {
+                if let Some(fr) = frame {
+                    let wide = col_w;
+                    let mut lay = |j: usize, w: f64| {
+                        col_w = w;
+                        match kind!(j) {
+                            BlockKind::Text(l) => l,
+                            _ => unreachable!("a frame has only text"),
+                        }
+                    };
+                    let g = Framed::new(ps, i, &fr, wide, env, &mut lay);
+                    col_w = wide;
+                    if g.h <= f.frame() {
+                        framed = g.end;
+                        let at = |f: &Frames| art::spot_in(&fr.x, &fr.y, (g.w, g.h), &Area::page(&f.setup, f.column(), f.y));
+                        let (mut x, mut y) = at(&f);
+                        if fr.y.from == 2 && y + g.h > f.floor() - f.notes_h && !f.at_top() {
+                            f.next_frame();
+                            (x, y) = at(&f);
+                        }
+                        let zone = g.zone(&fr, x, y);
+                        if !f.zones.contains(&zone) {
+                            f.zones.push(zone);
+                        }
+                        let col = f.column();
+                        if zone.y0 < f.y - 1.0 && zone.x0 < col.1 && zone.x1 > col.0 {
+                            early.push((f.pages.len() - 1, i, zone));
+                        }
+                        for (k, (dy, lay)) in g.lays.into_iter().enumerate() {
+                            let named: Vec<Rc<ParaLay>> = lay.lines.iter().flat_map(|l| l.notes.iter().copied()).map(|n| note!(n)).collect();
+                            f.add_notes(named.into_iter());
+                            f.put(Item::Text { para: i + k, first: 0, end: lay.lines.len(), x, y: y + dy, number: 0, lay });
+                        }
+                    }
+                }
+                if i < framed {
+                    if p.section_break && i + 1 < ps.len() {
+                        if let Some(s) = setups.next() {
+                            f.next_section(s);
+                            (col_w, page_h, text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
+                        }
+                    }
+                    continue;
+                }
+            }
             let kind = kind!(i);
             let (before, after) = spaces(ps, i, &look, &doc.looks);
             match kind {
@@ -323,6 +443,10 @@ impl Layouter {
                     }
                     if !f.at_top() {
                         f.y += before;
+                    }
+                    f.clear(lay.x, lay.w, lay.h);
+                    if lay.h > f.room() && !f.at_top() {
+                        f.next_frame();
                     }
                     let (x, y) = (f.left(), f.y);
                     f.y += lay.h + after;
@@ -338,9 +462,37 @@ impl Layouter {
                 }
                 BlockKind::Table(lay) => {
                     let (above, below) = p.table.as_ref().and_then(|t| t.place.as_ref()).map_or((0.0, 0.0), |t| (f64::from(t.over), f64::from(t.under)));
+                    let whole = (lay.width(), lay.height());
+                    let float = p.table.as_ref().and_then(|t| t.place.as_ref()?.float).filter(|_| whole.1 <= f.frame());
+                    if let Some(fl) = float {
+                        // The table stands on the page, and the text goes around it.
+                        let at = |f: &Frames| art::spot_in(&fl.x, &fl.y, whole, &Area::page(&f.setup, f.column(), f.y));
+                        let (mut x, mut y) = at(&f);
+                        if fl.y.from == 2 && y + whole.1 > f.floor() - f.notes_h && !f.at_top() {
+                            f.next_frame();
+                            (x, y) = at(&f);
+                        }
+                        let r = fl.room.map(f64::from);
+                        let zone = Zone { x0: x - r[0], x1: x + whole.0 + r[2], y0: y - r[1], y1: y + whole.1 + r[3], whole: false };
+                        if !f.zones.contains(&zone) {
+                            f.zones.push(zone);
+                        }
+                        let col = f.column();
+                        if zone.y0 < f.y - 1.0 && zone.x0 < col.1 && zone.x1 > col.0 {
+                            early.push((f.pages.len() - 1, i, zone));
+                        }
+                        for row in 0..lay.rows() {
+                            let named: Vec<Rc<ParaLay>> = lay.cells.iter().filter(|k| k.r == row).flat_map(|k| k.notes.iter().copied()).map(|n| note!(n)).collect();
+                            f.add_notes(named.into_iter());
+                            let h = lay.ys[row + 1] - lay.ys[row];
+                            f.put(Item::Row { para: i, lay: lay.clone(), row, x: x - lay.left(), y: y + lay.ys[row], from: 0.0, h, seen: (0.0, h), repeated: false, closes: false });
+                        }
+                        continue;
+                    }
                     if !f.at_top() {
                         f.y += above;
                     }
+                    f.clear(lay.left(), lay.width(), lay.ys.get(1).copied().unwrap_or(0.0));
                     for row in 0..lay.rows() {
                         let row_notes: Vec<Rc<ParaLay>> = lay.cells.iter().filter(|k| k.r == row).flat_map(|k| k.notes.iter().copied()).map(|n| note!(n)).collect();
                         let extra: f64 = row_notes.iter().map(|n| n.height + 2.0).sum::<f64>() + if row_notes.is_empty() { 0.0 } else { NOTE_GAP };
@@ -437,17 +589,74 @@ impl Layouter {
                     if !f.at_top() || hard_top {
                         f.y += before;
                     }
+                    let start = f.y;
+                    // The objects of the paragraph, and the text around all objects of the page.
+                    let mut lay = lay;
+                    let base = lay.clone();
+                    let own = |f: &Frames, lay: &ParaLay| -> Vec<Placed> {
+                        lay.floats
+                            .iter()
+                            .map(|l| {
+                                let (x, y) = l.place(&Area::page(&f.setup, f.column(), f.y));
+                                Placed { para: i, lay: l.clone(), x, y }
+                            })
+                            .collect()
+                    };
+                    let mut placed = own(&f, &lay);
+                    // Objects over their paragraph are among the zones already.
+                    let add = |f: &mut Frames, fresh: &[Zone]| {
+                        let new: Vec<Zone> = fresh.iter().filter(|z| !f.zones.contains(z)).copied().collect();
+                        f.zones.extend(&new);
+                        new.len()
+                    };
+                    let mut fresh: Vec<Zone> = placed.iter().filter_map(|p| p.lay.zone((p.x, p.y))).collect();
+                    let added = add(&mut f, &fresh);
                     f.y += lay.over;
+                    let near = {
+                        let hidden: Vec<Zone> = fresh.iter().filter(|z| art::passes(p, z, start)).map(|z| z.from(f.left(), f.y)).collect();
+                        let mut near = f.zones_at(f.y, lay.height);
+                        near.retain(|z| !hidden.contains(z));
+                        near
+                    };
+                    if !near.is_empty() {
+                        if let BlockKind::Text(l) = kind!(i, &near) {
+                            lay = l;
+                        }
+                    }
                     // A line and the footnotes that it names go on one page, so they count together.
                     let with_notes = lay.lines.iter().any(|l| !l.notes.is_empty());
-                    let heights: Vec<f32> = if with_notes {
-                        lay.lines.iter().map(|l| (l.height + l.notes.iter().map(|&n| note!(n).height + 2.0).sum::<f64>() + if l.notes.is_empty() { 0.0 } else { NOTE_GAP }) as f32).collect()
-                    } else {
-                        lay.lines.iter().map(|l| l.height as f32).collect()
-                    };
+                    macro_rules! heights {
+                        ($lay:expr) => {
+                            $lay.lines
+                                .iter()
+                                .enumerate()
+                                .map(|(k, l)| ($lay.gap(k) + l.height + l.notes.iter().map(|&n| note!(n).height + 2.0).sum::<f64>() + if l.notes.is_empty() { 0.0 } else { NOTE_GAP }) as f32)
+                                .collect::<Vec<f32>>()
+                        };
+                    }
+                    let mut heights = heights!(lay);
                     let total: f64 = heights.iter().map(|h| f64::from(*h)).sum();
                     let room = f.room() + lay.slack.max(0.05);
-                    let plan = if total <= room { vec![heights.len() as u32] } else { paging::split_lines(&heights, room as f32, (f.frame() + lay.slack) as f32, f.at_top(), keep_lines, widow) };
+                    let mut plan = if total <= room { vec![heights.len() as u32] } else { paging::split_lines(&heights, room as f32, (f.frame() + lay.slack) as f32, f.at_top(), keep_lines, widow) };
+                    if plan.first() == Some(&0) && (!near.is_empty() || !placed.is_empty()) {
+                        // The paragraph goes to the next page as a whole, and its objects with it.
+                        f.zones.truncate(f.zones.len() - added);
+                        f.next_frame();
+                        placed = own(&f, &base);
+                        fresh = placed.iter().filter_map(|p| p.lay.zone((p.x, p.y))).collect();
+                        add(&mut f, &fresh);
+                        let near = f.zones_at(f.y, base.height);
+                        lay = if near.is_empty() { base } else if let BlockKind::Text(l) = kind!(i, &near) { l } else { base };
+                        heights = heights!(lay);
+                        plan = paging::split_lines(&heights, (f.room() + lay.slack) as f32, (f.frame() + lay.slack) as f32, true, keep_lines, widow);
+                    }
+                    let _ = heights;
+                    // An object over the start of its paragraph concerns the text before it.
+                    let (page, col) = (f.pages.len() - 1, f.column());
+                    early.extend(fresh.iter().filter(|z| z.y0 < start - 1.0 && z.x0 < col.1 && z.x1 > col.0).map(|z| (page, i, *z)));
+                    if let Some(p) = f.pages.last_mut() {
+                        p.floats.append(&mut placed);
+                    }
                     let mut line = 0usize;
                     for (k, n) in plan.iter().enumerate() {
                         if k > 0 {
@@ -462,6 +671,10 @@ impl Layouter {
                             let all: Vec<Rc<ParaLay>> = named.into_iter().map(|n| note!(n)).collect();
                             f.add_notes(all.into_iter());
                         }
+                        // On a new page there is no empty room over the first line.
+                        if k == 0 {
+                            f.y += lay.gap(line);
+                        }
                         let (x, y) = (f.left(), f.y);
                         if f.setup.line_restart && line_page != f.pages.len() {
                             line_no = 1;
@@ -472,7 +685,7 @@ impl Layouter {
                         if counted {
                             line_no += (end - line) as u32;
                         }
-                        f.y += lay.lines[line..end].iter().map(|l| l.height).sum::<f64>();
+                        f.y += lay.span(line, end);
                         line = end;
                     }
                     if lay.rule != 0 {
@@ -515,7 +728,7 @@ impl Layouter {
                 }
             }
         }
-        DocLayout { pages, done, index }
+        (DocLayout { pages, done, index }, early)
     }
 }
 
@@ -536,6 +749,17 @@ fn row_lines(t: &TableLay, row: usize) -> Vec<(f64, f64)> {
         for b in &k.blocks {
             match &b.kind {
                 BlockKind::Text(p) => edges.extend(p.lines.iter().map(|l| (y0 + b.y + l.top, y0 + b.y + l.top + l.height))),
+                // A table in a cell goes on over pages line by line too.
+                BlockKind::Table(t) => {
+                    for r in 0..t.rows() {
+                        let top = y0 + b.y + t.ys[r];
+                        let had = edges.len();
+                        edges.extend(row_lines(t, r).into_iter().map(|(a, z)| (top + a, top + z)));
+                        if edges.len() == had {
+                            edges.push((top, y0 + b.y + t.ys[r + 1]));
+                        }
+                    }
+                }
                 _ => edges.push((y0 + b.y, y0 + b.y + b.h)),
             }
         }
@@ -664,7 +888,7 @@ impl DocLayout {
             for k in f.first..f.end {
                 let l = &f.lay.lines[k];
                 if l.start <= pos.off && pos.off <= l.start + l.len {
-                    let x = f.x + l.x + pt(l.line.index_to_x(pos.off as i32, false));
+                    let x = f.x + l.x + l.x_of(pos.off);
                     best = Some(Place { page, x, y: f.line_y(k), h: l.height });
                 }
             }
@@ -698,8 +922,7 @@ impl DocLayout {
         if l.len == 0 {
             return l.start;
         }
-        let hit = l.line.x_to_index(units(x - f.x - l.x));
-        let (index, trailing) = (hit.index().max(0) as usize, hit.trailing());
+        let (index, trailing) = l.at_x(x - f.x - l.x);
         let text = f.lay.layout.text();
         let mut off = index.min(text.len());
         for _ in 0..trailing {
@@ -826,8 +1049,9 @@ impl DocLayout {
                     let (y, h) = (f.line_y(k), l.height);
                     if s < e {
                         // Text of two directions gives more than one range. The ranges count from the left of the line.
-                        let origin = l.line.x_ranges(l.start as i32, (l.start + l.len) as i32).first().copied().unwrap_or(0);
-                        for r in l.line.x_ranges(s as i32, e as i32).as_chunks::<2>().0 {
+                        let (from, i) = (l.from, |v: usize| v as i32);
+                        let origin = l.line.x_ranges(i(l.start - from), i(l.start + l.len - from)).first().copied().unwrap_or(0);
+                        for r in l.line.x_ranges(i(s - from), i(e - from)).as_chunks::<2>().0 {
                             out.push((page, f.x + l.x + pt(r[0] - origin), y, pt(r[1] - r[0]), h));
                         }
                     }
@@ -854,6 +1078,9 @@ impl DocLayout {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         if let Some(p) = self.pages.get(page) {
             (p.section, format!("{:?}", p.setup), p.notes_rule.map(f64::to_bits)).hash(&mut h);
+            for o in &p.floats {
+                (Rc::as_ptr(&o.lay) as usize, o.x.to_bits(), o.y.to_bits()).hash(&mut h);
+            }
             for it in &p.items {
                 let r = it.rect();
                 [r.0, r.1, r.2, r.3].iter().for_each(|v| v.to_bits().hash(&mut h));

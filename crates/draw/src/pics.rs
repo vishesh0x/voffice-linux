@@ -69,32 +69,36 @@ pub fn surface(img: &image::RgbaImage) -> Option<ImageSurface> {
 /// The decoded picture, from the cache when it is there.
 pub fn get(bytes: &[u8]) -> Option<Rc<ImageSurface>> {
     let k = key(bytes);
+    let hit = CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        let i = c.iter().position(|(q, _, _)| *q == k)?;
+        let hit = c.remove(i);
+        let s = hit.1.clone();
+        c.push(hit);
+        Some(s)
+    });
+    if let Some(s) = hit {
+        return s;
+    }
+    let s = if documents_core::metafile::is_metafile(bytes) || bytes.starts_with(&[0x1F, 0x8B]) { crate::meta::surface(bytes) } else { decode(bytes).and_then(|i| surface(&i)) }.map(Rc::new);
+    let size = s.as_ref().map_or(0, |s| s.stride() as usize * s.height() as usize);
+    if let Some(s) = &s {
+        // A JPEG goes into a PDF as it is, so an exported file stays small and sharp.
+        let plain = bytes.starts_with(&[0xFF, 0xD8]) && documents_core::doc::picture::size_of(bytes) == Some((s.width(), s.height()));
+        if plain {
+            // Cairo keeps the bytes, so they must be a copy.
+            #[allow(clippy::unnecessary_to_owned)]
+            let _ = s.set_mime_data("image/jpeg", bytes.to_vec());
+        }
+    }
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
-        if let Some(i) = c.iter().position(|(q, _, _)| *q == k) {
-            let hit = c.remove(i);
-            let s = hit.1.clone();
-            c.push(hit);
-            return s;
-        }
-        let img = decode(bytes);
-        let size = img.as_ref().map_or(0, |i| i.as_raw().len());
-        let s = img.and_then(|i| surface(&i)).map(Rc::new);
-        if let Some(s) = &s {
-            // A JPEG goes into a PDF as it is, so an exported file stays small and sharp.
-            let plain = bytes.starts_with(&[0xFF, 0xD8]) && documents_core::doc::picture::size_of(bytes) == Some((s.width(), s.height()));
-            if plain {
-                // Cairo keeps the bytes, so they must be a copy.
-                #[allow(clippy::unnecessary_to_owned)]
-                let _ = s.set_mime_data("image/jpeg", bytes.to_vec());
-            }
-        }
         c.push((k, s.clone(), size));
         while c.len() > 1 && c.iter().map(|e| e.2).sum::<usize>() > CACHE_BYTES {
             c.remove(0);
         }
-        s
-    })
+    });
+    s
 }
 
 /// Which part of a picture shows, as fractions to cut from each side. A negative cut leaves a gap on that side.

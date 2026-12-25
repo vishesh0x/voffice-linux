@@ -6,9 +6,9 @@ use crate::fonts;
 use crate::ink::Ink;
 use crate::pics;
 use cairo::Context;
+use super::art::{missing, Area};
 use super::hf;
-use documents_core::doc::geo::{Float, Geo, Rule, Spot, BOTTOM, LEFT, RIGHT, TOP};
-use documents_core::doc::object::Object;
+use documents_core::doc::geo::{Rule, BOTTOM, LEFT, RIGHT, TOP};
 use documents_core::doc::{hf as kinds, notes, Doc, Edge, HfArt, PageSetup};
 
 fn rule_line(cr: &Context, (x0, y0, x1, y1): (f64, f64, f64, f64), r: &Rule, ink: u32) {
@@ -70,7 +70,7 @@ fn leader(cr: &Context, p: &ParaLay, x0: f64, x1: f64, base: f64, c: char) {
 fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64) {
     let top = p.lines[first].top;
     if let Some(f) = &p.frame {
-        let h: f64 = p.lines[first..end].iter().map(|l| l.height).sum();
+        let h = p.span(first, end);
         frame(cr, p, f, (first == 0, end == p.lines.len()), x, y, h);
     }
     for (k, l) in p.lines.iter().enumerate().take(end).skip(first) {
@@ -81,13 +81,13 @@ fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64
         }
         cr.move_to(x + p.x + l.x, ly + l.base);
         pangocairo::functions::show_layout_line(cr, &l.line);
-        for (_, a, o, w, h) in p.objects.iter().filter(|q| q.0 == k) {
-            object(cr, o, x + p.x + l.x + a, ly + l.base - h, *w, *h);
+        for (_, at, o) in p.pics.iter().filter(|q| q.0 == k) {
+            o.draw(cr, x + p.x + l.x + at, ly + l.base - o.h);
         }
         for (s, e, size, c) in &p.double_strikes {
             let (s, e) = ((*s).max(l.start), (*e).min(l.start + l.len));
             if s < e {
-                let (a, b) = (fonts::pt(l.line.index_to_x(s as i32, false)), fonts::pt(l.line.index_to_x(e as i32, false)));
+                let (a, b) = (l.x_of(s), l.x_of(e));
                 for up in [0.38, 0.22] {
                     let sy = ly + l.base - size * up;
                     cr.segment(x + p.x + l.x + a.min(b), sy, x + p.x + l.x + a.max(b), sy, (size * 0.05).max(0.4), *c);
@@ -112,40 +112,12 @@ fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64
     }
 }
 
-/// A chart or another object of the file: the chart itself, else the picture that the file has of it, else a box with its name.
-fn object(cr: &Context, o: &Object, x: f64, y: f64, w: f64, h: f64) {
-    if let Some(c) = o.chart() {
-        cr.saved(|cr| {
-            cr.translate(x, y);
-            crate::slide::chart_in(cr, &c, w, h, (w / f64::from(o.w.max(1.0))).clamp(0.1, 4.0), 0xFF40_4040);
-        });
-        return;
-    }
-    if let Some((im, s)) = o.picture.as_ref().and_then(|im| Some((im, pics::get(&im.bytes)?))) {
-        let c = |v: f32| f64::from(v.clamp(0.0, 0.95));
-        return pics::draw(cr, &s, x, y, w, h, pics::Crop { l: c(im.crop_l), t: c(im.crop_t), r: c(im.crop_r), b: c(im.crop_b) }, 1.0);
-    }
-    cr.fill_rect(x, y, w, h, 0xFFF4_F2EE);
-    cr.frame_rect(x + 0.5, y + 0.5, (w - 1.0).max(0.5), (h - 1.0).max(0.5), 0.75, 0xFFB5_AFA3);
-    if h < 14.0 || w < 30.0 {
-        return;
-    }
-    let l = fonts::layout(&o.name, &fonts::desc(Some("Arial"), 9.0, false, false));
-    l.set_width(fonts::units(w - 8.0));
-    l.set_height(fonts::units(h - 4.0));
-    l.set_ellipsize(pango::EllipsizeMode::End);
-    l.set_alignment(pango::Alignment::Center);
-    cr.color(0xFF60_5C54);
-    cr.text(x + 4.0, y + ((h - fonts::size(&l).1) / 2.0).max(2.0), &l);
-}
-
 fn picture(cr: &Context, p: &PicLay, x: f64, y: f64) {
     let Some(s) = &p.surface else {
-        // A picture that cannot be read shows its place.
-        cr.fill_rect(x, y, p.w, p.h, 0xFFF0_EEE9);
-        cr.frame_rect(x + 0.5, y + 0.5, p.w - 1.0, p.h - 1.0, 1.0, 0xFFB5_AFA3);
-        cr.segment(x, y, x + p.w, y + p.h, 0.75, 0xFFB5_AFA3);
-        cr.segment(x + p.w, y, x, y + p.h, 0.75, 0xFFB5_AFA3);
+        cr.saved(|cr| {
+            cr.translate(x, y);
+            missing(cr, p.w, p.h);
+        });
         return;
     };
     if p.rotation.rem_euclid(360) == 0 {
@@ -183,10 +155,23 @@ fn text_box(cr: &Context, b: &BoxLay, x: f64, y: f64) {
     cr.text(x + 10.0, y + 10.0, &b.text);
 }
 
-fn blocks(cr: &Context, list: &[super::Block], x: f64, y: f64) {
+/// The paragraphs of a cell, of a shape or of a header, `width` wide, with their objects behind and before the text. `page`: the
+/// page of a header.
+pub(super) fn blocks(cr: &Context, list: &[super::Block], x: f64, y: f64, width: f64, page: Option<&PageSetup>) {
+    let floats = |behind: bool| {
+        for b in list {
+            let BlockKind::Text(p) = &b.kind else { continue };
+            for f in p.floats.iter().filter(|f| f.behind == behind) {
+                let area = page.map_or_else(|| Area::cell(x, width, y, y + b.y), |s| Area::page(s, (x, x + width), y + b.y));
+                let (x, y) = f.place(&area);
+                f.art.draw(cr, x, y);
+            }
+        }
+    };
+    floats(true);
     for b in list {
         match &b.kind {
-            BlockKind::Text(p) => paragraph(cr, p, 0, p.lines.len(), x, y + b.y),
+            BlockKind::Text(p) => paragraph(cr, p, 0, p.lines.len(), x + b.x, y + b.y + if p.lines.is_empty() { 0.0 } else { p.gap(0) }),
             BlockKind::Picture(p) => picture(cr, p, x + p.x, y + b.y),
             BlockKind::Box(t) => text_box(cr, t, x + t.x, y + b.y),
             BlockKind::Table(t) => {
@@ -199,6 +184,7 @@ fn blocks(cr: &Context, list: &[super::Block], x: f64, y: f64) {
             }
         }
     }
+    floats(false);
 }
 
 /// One row, or the piece of it from `from` with the height `h` that shows the text `seen`. A merged cell draws its content with
@@ -222,7 +208,7 @@ fn row(cr: &Context, t: &TableLay, r: usize, (x, y): (f64, f64), (from, h): (f64
                     cr.clip();
                 }
             }
-            blocks(cr, &k.blocks, x + k.x + k.pads[LEFT], y - from + t.content_y(k));
+            blocks(cr, &k.blocks, x + k.x + k.pads[LEFT], y - from + t.content_y(k), k.w - k.pads[LEFT] - k.pads[RIGHT], None);
         });
     }
     let last_row = r + 1 == t.rows();
@@ -249,7 +235,7 @@ fn row(cr: &Context, t: &TableLay, r: usize, (x, y): (f64, f64), (from, h): (f64
                 dash(cr);
                 // Lines meet in the corners.
                 let e2 = if y0 == y1 && of_table(1).width > 0.0 { f64::from(e.width) / 2.0 } else { 0.0 };
-                cr.segment(x0 - e2, y0, x1 + e2, y1, f64::from(e.width), if e.color != 0 { e.color as u32 } else { 0xFF00_0000 });
+                cr.segment(x0.min(x1) - e2, y0, x0.max(x1) + e2, y1, f64::from(e.width), if e.color != 0 { e.color as u32 } else { 0xFF00_0000 });
             });
         }
     };
@@ -262,7 +248,8 @@ fn row(cr: &Context, t: &TableLay, r: usize, (x, y): (f64, f64), (from, h): (f64
     };
     let bottom = y + h;
     for k in t.cells.iter().filter(|k| (k.r..k.r + k.rs).contains(&r)) {
-        let (x0, x1) = (x + k.x, x + k.x + k.w);
+        // The start of a cell is at the right in a table that goes from right to left.
+        let (x0, x1) = (x + t.xs[k.c], x + t.xs[k.c + k.cs]);
         if k.r == r || seen.0 > 0.0 {
             // Each column of the cell can have another cell over it.
             for c in k.c..k.c + k.cs {
@@ -281,64 +268,16 @@ fn row(cr: &Context, t: &TableLay, r: usize, (x, y): (f64, f64), (from, h): (f64
     }
 }
 
-/// Pictures that a header puts on the page.
-fn floats(cr: &Context, list: &[Float], setup: &PageSetup, behind: bool, y: f64) {
-    let at = |s: &Spot, size: f32, page: f32, a: f32, b: f32, own: f64| -> f64 {
-        let (from, to) = match s.from { 0 => (0.0, f64::from(page)), 1 => (f64::from(a), f64::from(page - b)), _ => (own, f64::from(page - b)) };
-        let size = f64::from(size);
-        match s.align { 1 => from, 2 => (from + to - size) / 2.0, 3 => to - size, _ => from + f64::from(s.by) }
-    };
-    for f in list.iter().filter(|f| f.behind == behind) {
-        let Some(s) = pics::get(&f.pic.bytes) else { continue };
-        let x = at(&f.x, f.w, setup.w, setup.left, setup.right, f64::from(setup.left));
-        let y = at(&f.y, f.h, setup.h, setup.top, setup.bottom, y);
-        let c = |v: f32| f64::from(v.clamp(0.0, 0.95));
-        let crop = pics::Crop { l: c(f.pic.crop_l), t: c(f.pic.crop_t), r: c(f.pic.crop_r), b: c(f.pic.crop_b) };
-        pics::draw(cr, &s, x, y, f64::from(f.w), f64::from(f.h), crop, 1.0);
-    }
-}
-
-/// The kind of header that page `n` (from 0) shows.
-fn kind_of(doc: &Doc, l: &DocLayout, n: usize) -> i32 {
-    let section = |n: usize| l.pages.get(n).map(|p| p.section);
-    let here = section(n).unwrap_or(0);
-    kinds::kind_at(doc, n as u32 + 1, here, n.checked_sub(1).is_none_or(|k| section(k) != Some(here)))
-}
-
 /// A header or footer as the file has it. False when there is only its text.
-fn full_header(cr: &Context, doc: &Doc, l: &DocLayout, footer: bool, page: usize, section: usize) -> bool {
-    let Some(b) = hf::shown(doc, footer, kind_of(doc, l, page), section).body else { return false };
+fn full_header(cr: &Context, doc: &Doc, l: &DocLayout, footer: bool, page: usize) -> bool {
+    let Some(b) = l.pages.get(page).and_then(|p| hf::shown(doc, footer, p.heads, p.section).body) else { return false };
     let pg = l.setup(page);
     let env = Env { doc, show_changes: false, show_hidden: false };
-    let (list, ps, h) = hf::lay_out(b, f64::from(pg.text_width()), env, page + 1, l.pages.len());
+    let (list, h) = hf::lay_out(b, pg, footer, env, page + 1, l.pages.len());
     let y = if footer { f64::from(pg.h - pg.foot_at) - h } else { f64::from(pg.head_at) };
     let x = f64::from(pg.left);
-    let geo = |k: usize| -> Option<&Geo> { ps.get(k)?.geo.as_deref() };
-    for behind in [true, false] {
-        for b in &list {
-            floats(cr, geo(b.para).map_or(&[], |g| &g.floats), pg, behind, y + b.y);
-        }
-        if behind {
-            blocks(cr, &list, x, y);
-            for b in &list {
-                if let (BlockKind::Text(p), Some(g)) = (&b.kind, geo(b.para)) {
-                    inline_pictures(cr, p, g, x, y + b.y);
-                }
-            }
-        }
-    }
+    blocks(cr, &list, x, y, f64::from(pg.text_width()), Some(pg));
     true
-}
-
-/// The pictures that stand in the text of a header.
-fn inline_pictures(cr: &Context, p: &ParaLay, g: &Geo, x: f64, y: f64) {
-    for (line, at, k, w, h) in &p.pics {
-        let (Some(l), Some(pic)) = (p.lines.get(*line), g.pics.get(*k)) else { continue };
-        let Some(s) = pics::get(&pic.pic.bytes) else { continue };
-        let c = |v: f32| f64::from(v.clamp(0.0, 0.95));
-        let crop = pics::Crop { l: c(pic.pic.crop_l), t: c(pic.pic.crop_t), r: c(pic.pic.crop_r), b: c(pic.pic.crop_b) };
-        pics::draw(cr, &s, x + p.x + l.x + at, y + l.top + l.base - h, *w, *h, crop, 1.0);
-    }
 }
 
 fn header_footer(cr: &Context, doc: &Doc, l: &DocLayout, text: &str, art: Option<&HfArt>, header: bool, page: usize) {
@@ -417,14 +356,16 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
     let (setup, (w, h)) = (&page.setup, l.size(n));
     cr.fill_rect(0.0, 0.0, w, h, if setup.color != 0 { setup.color as u32 | 0xFF00_0000 } else { 0xFFFF_FFFF });
     watermark(cr, &doc.watermark, w, h);
-    let kind = kind_of(doc, l, n);
-    let own = kind == kinds::DEFAULT;
+    let own = page.heads == kinds::DEFAULT;
     for footer in [false, true] {
-        if !full_header(cr, doc, l, footer, n, page.section) {
-            let text = hf::shown(doc, footer, kind, page.section).text;
+        if !full_header(cr, doc, l, footer, n) {
+            let text = hf::shown(doc, footer, page.heads, page.section).text;
             let art = if footer { &doc.footer_art } else { &doc.header_art };
             header_footer(cr, doc, l, &text, own.then_some(art), !footer, n);
         }
+    }
+    for o in page.floats.iter().filter(|o| o.lay.behind) {
+        o.lay.art.draw(cr, o.x, o.y);
     }
     for it in &page.items {
         match it {
@@ -449,6 +390,9 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
             Item::Box { lay, x, y, .. } => text_box(cr, lay, x + lay.x, *y),
             Item::Note { lay, x, y } => paragraph(cr, lay, 0, lay.lines.len(), *x, *y),
         }
+    }
+    for o in page.floats.iter().filter(|o| !o.lay.behind) {
+        o.lay.art.draw(cr, o.x, o.y);
     }
     if let Some(y) = page.notes_rule {
         let x = f64::from(setup.left);

@@ -1,6 +1,7 @@
 //! Draws slides: shapes with the core's outlines, their fills, lines and shadows, pictures, tables, charts and text.
 
-use crate::chart::{self, Chart, Kind};
+use crate::chart;
+use documents_core::plot::{Kind, Plot};
 use crate::fonts::{self, pt, units};
 use crate::ink::{luminance, rgba, Ink};
 use crate::pics;
@@ -280,7 +281,7 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
             table(cr, sh, t, bw, bh, k, dark);
         }
         if let Some(c) = &sh.chart {
-            chart_in(cr, c, bw, bh, k, if dark { 0xFFFF_FFFF } else { 0xFF33_3333 });
+            chart_in(cr, c, bw, bh, k, if dark { 0xFFFF_FFFF } else { 0xFF33_3333 }, 18.0);
         }
         if !sh.lines.is_empty() {
             let own = match sh.look.as_ref().and_then(|l| l.fill.as_ref()) {
@@ -294,12 +295,20 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
     });
 }
 
-pub(crate) fn chart_in(cr: &Context, c: &SChart, w: f64, h: f64, k: f64, ink: u32) {
+pub(crate) fn chart_in(cr: &Context, c: &SChart, w: f64, h: f64, k: f64, ink: u32, size: f64) {
     cr.saved(|cr| {
         // The chart is laid out in points of the slide, so its text grows with the zoom.
         cr.scale(k, k);
-        let kind = match c.kind { 1 => Kind::Bar, 2 => Kind::Line, 3 => Kind::Pie, _ => Kind::Column };
-        chart::draw(cr, &Chart { kind, title: &c.title, categories: &c.categories, series: &c.series, stack: chart::Stack::No, colors: &[], ink, font: None }, 0.0, 0.0, w / k, h / k);
+        let made;
+        let p = match &c.look {
+            Some(p) => &**p,
+            None => {
+                let kind = match c.kind { 1 => Kind::Bar, 2 => Kind::Line, 3 => Kind::Pie, _ => Kind::Column };
+                made = Plot::simple(kind, 0, &c.title, &c.categories, &c.series, &[]);
+                &made
+            }
+        };
+        chart::draw(cr, p, chart::Style { ink, font: None, size: c.look.is_some().then_some(size), back: None, frame: None }, 0.0, 0.0, w / k, h / k);
     });
 }
 
