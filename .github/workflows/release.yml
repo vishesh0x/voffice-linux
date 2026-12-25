@@ -41,6 +41,19 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
+      - name: Packaging from the workflow commit
+        # A dispatched re-run builds the tag, but packaging fixes land
+        # on main after tagging (build-tarball.sh, Flatpak manifest).
+        # Overlay packaging/ from the commit this workflow runs from;
+        # on a tag push that is the tag itself, so this is a no-op.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - run: |
+          cp -r .workflow-src/packaging/. packaging/
+          cp .workflow-src/CHANGELOG.md CHANGELOG.md
+          rm -rf .workflow-src
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -87,6 +100,19 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
+      - name: Packaging from the workflow commit
+        # A dispatched re-run builds the tag, but packaging fixes land
+        # on main after tagging (build-tarball.sh, Flatpak manifest).
+        # Overlay packaging/ from the commit this workflow runs from;
+        # on a tag push that is the tag itself, so this is a no-op.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - run: |
+          cp -r .workflow-src/packaging/. packaging/
+          cp .workflow-src/CHANGELOG.md CHANGELOG.md
+          rm -rf .workflow-src
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -131,6 +157,19 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
+      - name: Packaging from the workflow commit
+        # A dispatched re-run builds the tag, but packaging fixes land
+        # on main after tagging (build-tarball.sh, Flatpak manifest).
+        # Overlay packaging/ from the commit this workflow runs from;
+        # on a tag push that is the tag itself, so this is a no-op.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - run: |
+          cp -r .workflow-src/packaging/. packaging/
+          cp .workflow-src/CHANGELOG.md CHANGELOG.md
+          rm -rf .workflow-src
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -162,13 +201,26 @@ jobs:
   flatpak:
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-49
       options: --privileged
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
+      - name: Packaging from the workflow commit
+        # A dispatched re-run builds the tag, but packaging fixes land
+        # on main after tagging (build-tarball.sh, Flatpak manifest).
+        # Overlay packaging/ from the commit this workflow runs from;
+        # on a tag push that is the tag itself, so this is a no-op.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - run: |
+          cp -r .workflow-src/packaging/. packaging/
+          cp .workflow-src/CHANGELOG.md CHANGELOG.md
+          rm -rf .workflow-src
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -202,6 +254,19 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           submodules: true
+      - name: Packaging from the workflow commit
+        # A dispatched re-run builds the tag, but packaging fixes land
+        # on main after tagging (build-tarball.sh, Flatpak manifest).
+        # Overlay packaging/ from the commit this workflow runs from;
+        # on a tag push that is the tag itself, so this is a no-op.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - run: |
+          cp -r .workflow-src/packaging/. packaging/
+          cp .workflow-src/CHANGELOG.md CHANGELOG.md
+          rm -rf .workflow-src
       - name: Tag matches the workspace version
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -233,6 +298,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
+      - name: Packaging from the workflow commit
+        # A dispatched re-run builds the tag, but packaging fixes land
+        # on main after tagging (build-tarball.sh, Flatpak manifest).
+        # Overlay packaging/ from the commit this workflow runs from;
+        # on a tag push that is the tag itself, so this is a no-op.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - run: |
+          cp -r .workflow-src/packaging/. packaging/
+          cp .workflow-src/CHANGELOG.md CHANGELOG.md
+          rm -rf .workflow-src
       - uses: actions/download-artifact@v7
         with:
           pattern: voffice-*
