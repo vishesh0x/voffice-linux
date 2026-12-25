@@ -365,7 +365,7 @@ pub fn theme(v: &Rc<DeckView>) {
     let d = adw::Dialog::builder().title("Theme").content_width(560).content_height(480).build();
     let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).max_children_per_line(4).min_children_per_line(2).row_spacing(10).column_spacing(10).margin_start(14).margin_end(14).margin_top(6).margin_bottom(14).homogeneous(true).build();
     for t in themes::builtin() {
-        let area = gtk::DrawingArea::builder().content_width(116).content_height(66).build();
+        let area = gtk::DrawingArea::builder().content_width(116).content_height(66).accessible_role(gtk::AccessibleRole::Presentation).build();
         let c = t.colors.clone();
         let font = t.major_font.clone();
         area.set_draw_func(move |_, cr, w, h| {

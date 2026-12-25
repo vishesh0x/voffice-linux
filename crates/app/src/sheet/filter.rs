@@ -44,6 +44,7 @@ pub fn open(v: &Rc<SheetView>, c: u32) {
         col.append(b);
     }
     let find = gtk::SearchEntry::builder().placeholder_text("Find a value").build();
+    ui::name(&find, "Find a value");
     col.append(&find);
     let all = gtk::CheckButton::with_label("All values");
     col.append(&all);

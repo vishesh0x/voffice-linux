@@ -59,6 +59,7 @@ cp -a %{voffice_stage}/. %{buildroot}/
 /usr/bin/voffice
 /usr/share/applications/%{app_id}.desktop
 /usr/share/metainfo/%{app_id}.metainfo.xml
+/usr/share/dbus-1/services/%{app_id}.service
 /usr/share/icons/hicolor/scalable/apps/%{app_id}.svg
 /usr/share/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 /usr/share/man/man1/voffice.1.gz

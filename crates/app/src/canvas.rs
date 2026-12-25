@@ -212,7 +212,7 @@ impl Canvas {
         c.set_focusable(true);
         c.set_hexpand(true);
         c.set_vexpand(true);
-        c.update_property(&[gtk::accessible::Property::Label(label)]);
+        c.update_property(&[gtk::accessible::Property::Label(&crate::i18n::t(label))]);
         c
     }
 

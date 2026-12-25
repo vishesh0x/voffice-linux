@@ -56,6 +56,8 @@ modules:
       - install -Dm644 data/icons/hicolor/symbolic/apps/in.visheshraghuvanshi.Voffice-symbolic.svg
           /app/share/icons/hicolor/symbolic/apps/in.visheshraghuvanshi.Voffice-symbolic.svg
       - install -Dm644 packaging/voffice.1 /app/share/man/man1/voffice.1
+      - install -Dm644 data/in.visheshraghuvanshi.Voffice.service /app/share/dbus-1/services/in.visheshraghuvanshi.Voffice.service
+      - sed -i "s|/usr/bin/voffice|/app/bin/voffice|" /app/share/dbus-1/services/in.visheshraghuvanshi.Voffice.service
       - install -Dm644 LICENSE /app/share/licenses/in.visheshraghuvanshi.Voffice/LICENSE
     sources:
       - type: dir

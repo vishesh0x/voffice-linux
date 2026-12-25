@@ -34,6 +34,7 @@ pub fn choices(v: &Rc<SheetView>) {
         v.host.say("The list of this cell is empty.");
         return;
     }
+    ui::name(&find, "Find a function");
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     ui::name(&list, "Values for this cell");
     list.add_css_class("navigation-sidebar");

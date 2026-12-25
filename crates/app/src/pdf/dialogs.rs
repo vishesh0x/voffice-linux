@@ -120,7 +120,7 @@ pub fn sign(v: &Rc<PdfView>) {
         d.add_responses(&[("cancel", "Cancel"), ("picture", "Use a picture…"), ("clear", "Start again"), ("ok", "Use")]);
         d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
         let strokes: Rc<RefCell<Vec<Vec<(f64, f64)>>>> = Default::default();
-        let pad = gtk::DrawingArea::builder().content_width(460).content_height(170).cursor(&gtk::gdk::Cursor::from_name("crosshair", None).unwrap_or_else(|| unreachable!())).build();
+        let pad = gtk::DrawingArea::builder().accessible_role(gtk::AccessibleRole::Img).content_width(460).content_height(170).cursor(&gtk::gdk::Cursor::from_name("crosshair", None).unwrap_or_else(|| unreachable!())).build();
         pad.add_css_class("sign-pad");
         ui::name(&pad, "Signature pad");
         let s = strokes.clone();

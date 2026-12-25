@@ -9,6 +9,7 @@ stage_tree() {
   strip --strip-unneeded "$root/usr/bin/voffice" 2>/dev/null || true
   install -Dm644 "data/$id.desktop" "$root/usr/share/applications/$id.desktop"
   install -Dm644 "data/$id.metainfo.xml" "$root/usr/share/metainfo/$id.metainfo.xml"
+  install -Dm644 "data/$id.service" "$root/usr/share/dbus-1/services/$id.service"
   install -Dm644 "data/icons/hicolor/scalable/apps/$id.svg" \
     "$root/usr/share/icons/hicolor/scalable/apps/$id.svg"
   install -Dm644 "data/icons/hicolor/symbolic/apps/$id-symbolic.svg" \

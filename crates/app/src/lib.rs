@@ -3,6 +3,7 @@
 pub mod brand;
 pub mod i18n;
 pub mod canvas;
+pub mod desktop;
 pub mod deck;
 pub mod editor;
 pub mod library;

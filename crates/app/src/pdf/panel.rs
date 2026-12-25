@@ -183,7 +183,7 @@ impl Panel {
             let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).build();
             card.add_css_class("comment-card");
             let top = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let dot = gtk::DrawingArea::builder().content_width(12).content_height(12).valign(gtk::Align::Center).build();
+            let dot = gtk::DrawingArea::builder().content_width(12).content_height(12).valign(gtk::Align::Center).accessible_role(gtk::AccessibleRole::Presentation).build();
             let c = 0xFF00_0000 | m.rgb;
             dot.set_draw_func(move |_, cr, w, h| {
                 cr.color(c);

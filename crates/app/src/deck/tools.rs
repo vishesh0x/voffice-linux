@@ -74,7 +74,7 @@ fn shape_button(v: &Rc<DeckView>) -> gtk::MenuButton {
         }
         for (i, (kind, arrow)) in list.into_iter().enumerate() {
             let tip = name_of(&kind, arrow);
-            let area = gtk::DrawingArea::builder().content_width(24).content_height(22).build();
+            let area = gtk::DrawingArea::builder().content_width(24).content_height(22).accessible_role(gtk::AccessibleRole::Presentation).build();
             let k = kind.clone();
             area.set_draw_func(move |_, cr, w, h| {
                 let c = brand::color(brand::INK);

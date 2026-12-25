@@ -195,6 +195,8 @@ pub fn show(app: &adw::Application) {
     let clear = adw::ActionRow::builder().title(&*t("Recent files")).subtitle(&*t("Voffice keeps this list on this computer only.")).build();
     let b = gtk::Button::builder().label(&*t("Clear the list")).valign(gtk::Align::Center).build();
     b.connect_clicked(|b| {
+        let paths: Vec<std::path::PathBuf> = voffice_files::recent::Recent::load().entries.iter().filter(|e| !e.starred).map(|e| e.path.clone()).collect();
+        crate::desktop::forget_recents(paths.iter().map(|p| p.as_path()));
         voffice_files::recent::Recent::load().clear();
         crate::library::refresh();
         b.set_sensitive(false);

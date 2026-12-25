@@ -127,7 +127,7 @@ pub fn color_button(icon: &str, tip: &str, none: Option<&str>, pick: impl Fn(Opt
         let b = gtk::Button::builder().tooltip_text(color_name(*c)).build();
         name(&b, &color_name(*c));
         b.add_css_class("swatch");
-        let area = gtk::DrawingArea::builder().content_width(22).content_height(22).build();
+        let area = gtk::DrawingArea::builder().content_width(22).content_height(22).accessible_role(gtk::AccessibleRole::Presentation).build();
         let k = brand::rgba(0xFF00_0000 | c);
         area.set_draw_func(move |_, cr, _, _| {
             cr.set_source_rgb(k.red().into(), k.green().into(), k.blue().into());
@@ -524,7 +524,7 @@ pub fn table_button(pick: impl Fn(usize, usize) + 'static) -> gtk::MenuButton {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let label = gtk::Label::new(Some("Pick the size"));
     label.add_css_class("mono");
-    let area = gtk::DrawingArea::builder().content_width(C as i32 * 24).content_height(R as i32 * 24).focusable(true).build();
+    let area = gtk::DrawingArea::builder().accessible_role(gtk::AccessibleRole::Grid).content_width(C as i32 * 24).content_height(R as i32 * 24).focusable(true).build();
     name(&area, "Table size. Use the arrow keys and Enter.");
     let now = Rc::new(std::cell::Cell::new((1usize, 1usize)));
     let n = now.clone();

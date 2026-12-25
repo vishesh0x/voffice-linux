@@ -120,6 +120,10 @@ async fn open_file(app: &adw::Application, path: PathBuf) {
             match show(app, content, origin, &name) {
                 Ok(w) => {
                     voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
+                    crate::desktop::note_recent(&path);
+                    if let Some(who) = crate::desktop::foreign_lock(&path) {
+                        w.say(&crate::i18n::t("Another program has this file open: {who}. Saving here asks first if it changes.").replace("{who}", &who));
+                    }
                     w.win.present();
                     library::opened();
                 }
@@ -144,6 +148,7 @@ async fn ask_password(parent: &gtk::Window, name: &str, wrong: bool) -> Option<S
     d.add_responses(&[("cancel", "Cancel"), ("ok", "Open")]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     let e = gtk::PasswordEntry::builder().show_peek_icon(true).activates_default(true).build();
+    ui::name(&e, "Password");
     ui::name(&e, "Password");
     d.set_extra_child(Some(&e));
     d.set_focus(Some(&e));
@@ -283,12 +288,13 @@ impl DocWin {
         let folio = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         folio.add_css_class("folio-bar");
         let place = gtk::MenuButton::builder().label("").always_show_arrow(false).tooltip_text("Go to a page").direction(gtk::ArrowType::Up).build();
+        ui::name(&place, "Place in the document. Go to another one.");
         place.add_css_class("flat");
         place.add_css_class("folio");
         let stamp_at = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         let message = gtk::Label::builder().ellipsize(gtk::pango::EllipsizeMode::End).xalign(0.0).hexpand(true).accessible_role(gtk::AccessibleRole::Status).build();
         message.add_css_class("words");
-        let count = gtk::Label::builder().ellipsize(gtk::pango::EllipsizeMode::End).build();
+        let count = gtk::Label::builder().ellipsize(gtk::pango::EllipsizeMode::End).accessible_role(gtk::AccessibleRole::Status).build();
         count.add_css_class("folio");
         let zoom = gtk::MenuButton::builder()
             .label("100 %")
@@ -307,6 +313,7 @@ impl DocWin {
                 ("400 %", "win.zoom::400"),
             ]))
             .build();
+        ui::name(&zoom, "Zoom");
         zoom.add_css_class("flat");
         zoom.add_css_class("folio");
         folio.append(&place);
@@ -929,6 +936,7 @@ impl DocWin {
             }
             Ok(stamp) => {
                 voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
+                crate::desktop::note_recent(&path);
                 library::refresh();
                 if copy {
                     self.say(&format!("Saved a copy: {name}"));
@@ -1061,6 +1069,7 @@ impl DocWin {
                 self.stamp("EXPORTED");
                 self.say(&format!("{} is ready.", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
                 voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
+                crate::desktop::note_recent(&path);
                 library::refresh();
             }
             Err(e) => ui::tell(&self.win, "The PDF was not made", &e).await,
