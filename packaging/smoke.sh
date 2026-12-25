@@ -6,8 +6,10 @@ export GSK_RENDERER=cairo GDK_BACKEND=x11 GTK_A11Y=none XDG_STATE_HOME XDG_CONFI
 XDG_STATE_HOME=$(mktemp -d) XDG_CONFIG_HOME=$(mktemp -d)
 f=core/rust/core/tests/fixtures
 bad=0
-for file in "$@" ${1:-$f/form.pdf $f/*.docx $f/*.xlsx $f/*.pptx}; do
-  [ -f "$file" ] || continue
+c=$f/corpus
+[ $# -gt 0 ] || set -- $c/report.docx $c/report.odt $c/sales.xlsx $c/sales.ods $c/launch.pptx $c/launch.odp $f/form.pdf
+for file in "$@"; do
+  [ -f "$file" ] || { echo "FAILED: $file is not there"; bad=1; continue; }
   log=$(mktemp)
   timeout 6 xvfb-run -a -s "-screen 0 1400x960x24" dbus-run-session -- "${VOFFICE:-voffice}" "$file" > "$log" 2>&1
   # 124: it still ran when the time was over, as it should.
