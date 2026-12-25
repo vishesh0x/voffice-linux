@@ -14,7 +14,7 @@ use crate::strip::{self, Zoom};
 use crate::ui::{self, Later};
 use documents_core::edit::sheet::{Clip, Paste, Range, SheetEdit};
 use documents_core::file::workbook::Workbook;
-use documents_core::sheet_grid::{chart_box, picture_box, px_col, Grid, View, COLS, ROWS};
+use documents_core::sheet_grid::{box_place, chart_box, picture_box, px_col, Grid, View, COLS, ROWS};
 use documents_core::{numfmt, refs};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
@@ -49,7 +49,7 @@ enum Drag {
     /// The block that a pull of the small square continues.
     Fill(Range, (u32, u32)),
     /// (picture, its first box, first point, whether the corner moves)
-    Picture(usize, (f64, f64, f64, f64), (f64, f64), bool),
+    Object(Object, (f64, f64, f64, f64), (f64, f64), bool),
     /// A reference in the formula that is typed.
     Point((u32, u32)),
 }
@@ -158,7 +158,7 @@ impl SheetView {
         let corner = if e.range().whole_cols() || e.range().whole_rows() { e.active } else { (e.active.0.max(e.corner.0), e.active.1.max(e.corner.1)) };
         let mut right = g.cols.pos(s.cols().max(corner.1 + 1).min(COLS));
         let mut down = g.rows.pos(s.rows().max(corner.0 + 1).min(ROWS));
-        for k in 0..s.charts.len() {
+        for k in 0..s.chart_count() {
             let b = chart_box(&g, s, k);
             right = right.max(b.0 + b.2);
             down = down.max(b.1 + b.3);
@@ -483,10 +483,8 @@ impl SheetView {
                 cr.rectangle(hw, hh, w, h);
                 cr.clip();
                 cr.frame_rect(x, y, bw, bh, 2.0, accent);
-                if matches!(self.object.get(), Some(Object::Picture(_))) {
-                    cr.fill_rect(x + bw - 6.0, y + bh - 6.0, 12.0, 12.0, accent);
-                    cr.fill_rect(x + bw - 4.0, y + bh - 4.0, 8.0, 8.0, 0xFFFF_FFFF);
-                }
+                cr.fill_rect(x + bw - 6.0, y + bh - 6.0, 12.0, 12.0, accent);
+                cr.fill_rect(x + bw - 4.0, y + bh - 4.0, 8.0, 8.0, 0xFFFF_FFFF);
             });
         }
         let q = e.range();
@@ -495,10 +493,19 @@ impl SheetView {
         self.painter.borrow_mut().headers(&cr, s, &g, &v, &look, accent, &col_mark, &row_mark);
     }
 
+    /// Puts a picture or a chart in another place, or gives it another size. `live`: moves with one number are one step to undo.
+    fn put_object(&self, o: Object, b: (f64, f64, f64, f64), live: u32) {
+        let to = box_place(&self.grid(), b);
+        self.now(|e| match o {
+            Object::Picture(k) => e.change_picture(k, live, |p| (p.row, p.col, p.dx, p.dy, p.cx, p.cy) = (to.row, to.col, to.dx, to.dy, to.cx, to.cy)),
+            Object::Chart(k) => e.place_chart(k, live, to, |p| *p = to),
+        });
+    }
+
     fn object_box(&self, o: Object, s: &documents_core::Sheet, g: &Grid) -> Option<(f64, f64, f64, f64)> {
         match o {
             Object::Picture(k) => s.pictures.get(k).map(|p| picture_box(g, p)),
-            Object::Chart(k) => (k < s.charts.len()).then(|| chart_box(g, s, k)),
+            Object::Chart(k) => (k < s.chart_count()).then(|| chart_box(g, s, k)),
         }
     }
 
@@ -517,10 +524,10 @@ impl SheetView {
         let near = 9.0 / v.zoom;
         let hit = |o: Object| {
             let b = self.object_box(o, s, &g)?;
-            let corner = (px - b.0 - b.2).abs() < near && (py - b.1 - b.3).abs() < near && self.object.get() == Some(o) && matches!(o, Object::Picture(_));
+            let corner = (px - b.0 - b.2).abs() < near && (py - b.1 - b.3).abs() < near && self.object.get() == Some(o);
             (corner || (px >= b.0 && px <= b.0 + b.2 && py >= b.1 && py <= b.1 + b.3)).then_some((o, corner))
         };
-        (0..s.pictures.len()).rev().find_map(|k| hit(Object::Picture(k))).or_else(|| (0..s.charts.len()).rev().find_map(|k| hit(Object::Chart(k))))
+        (0..s.pictures.len()).rev().find_map(|k| hit(Object::Picture(k))).or_else(|| (0..s.chart_count()).rev().find_map(|k| hit(Object::Chart(k))))
     }
 
     /// The edge between two columns (or rows) in the headers, near a point: the one before the edge.
@@ -631,11 +638,9 @@ impl SheetView {
         }
         if let Some((o, corner)) = self.object_at(x, y) {
             self.object.set(Some(o));
-            if let Object::Picture(k) = o {
-                let b = self.object_box(o, self.ed.borrow().sheet(), &self.grid());
-                if let Some(b) = b.filter(|_| !self.ed.borrow().sheet().protected) {
-                    self.drag.replace(Drag::Picture(k, b, (x, y), corner));
-                }
+            let b = self.object_box(o, self.ed.borrow().sheet(), &self.grid());
+            if let Some(b) = b.filter(|_| !self.ed.borrow().sheet().protected) {
+                self.drag.replace(Drag::Object(o, b, (x, y), corner));
             }
             if n >= 2 && matches!(o, Object::Chart(_)) {
                 dialogs::chart_title(self);
@@ -728,28 +733,21 @@ impl SheetView {
                     self.canvas.queue_draw();
                 }
             }
-            Drag::Picture(k, b, from, corner) => {
+            Drag::Object(o, b, from, corner) => {
                 let (dx, dy) = ((x - from.0) / v.zoom, (y - from.1) / v.zoom);
                 if dx.abs() + dy.abs() < 2.0 {
                     return;
                 }
-                let g = self.grid();
-                self.now(|e| {
-                    e.change_picture(k, 7, |p| {
-                        if corner {
-                            // The picture keeps its shape.
-                            let f = ((b.2 + dx) / b.2).max((b.3 + dy) / b.3).max(12.0 / b.2.min(b.3));
-                            p.cx = (b.2 * f * 9525.0) as i64;
-                            p.cy = (b.3 * f * 9525.0) as i64;
-                        } else {
-                            let (nx, ny) = ((b.0 + dx).max(0.0), (b.1 + dy).max(0.0));
-                            p.col = g.cols.at(nx);
-                            p.row = g.rows.at(ny);
-                            p.dx = ((nx - g.cols.pos(p.col)) * 9525.0) as i64;
-                            p.dy = ((ny - g.rows.pos(p.row)) * 9525.0) as i64;
-                        }
-                    })
-                });
+                let new = match (o, corner) {
+                    (_, false) => ((b.0 + dx).max(0.0), (b.1 + dy).max(0.0), b.2, b.3),
+                    // A picture keeps its shape, a chart does not.
+                    (Object::Picture(_), _) => {
+                        let f = ((b.2 + dx) / b.2).max((b.3 + dy) / b.3).max(12.0 / b.2.min(b.3));
+                        (b.0, b.1, b.2 * f, b.3 * f)
+                    }
+                    _ => (b.0, b.1, (b.2 + dx).max(80.0), (b.3 + dy).max(60.0)),
+                };
+                self.put_object(o, new, 7);
                 return;
             }
             Drag::Point(a) => typing::point(self, a, at),
@@ -917,17 +915,18 @@ impl SheetView {
                     self.sync();
                     return true;
                 }
-                K::Left | K::Right | K::Up | K::Down if matches!(o, Object::Picture(_)) => {
-                    let Object::Picture(k) = o else { return true };
-                    let d = if shift { 1 } else { 8 } * 9525;
-                    self.edit(|e| {
-                        e.change_picture(k, 8, |p| match key {
-                            K::Left => p.dx = (p.dx - d).max(if p.col > 0 { i64::MIN } else { 0 }),
-                            K::Right => p.dx += d,
-                            K::Up => p.dy = (p.dy - d).max(if p.row > 0 { i64::MIN } else { 0 }),
-                            _ => p.dy += d,
-                        })
-                    });
+                K::Left | K::Right | K::Up | K::Down => {
+                    let d = if shift { 1.0 } else { 8.0 };
+                    let b = self.object_box(o, self.ed.borrow().sheet(), &self.grid());
+                    if let Some(b) = b.filter(|_| !self.ed.borrow().sheet().protected) {
+                        let (x, y) = match key {
+                            K::Left => (b.0 - d, b.1),
+                            K::Right => (b.0 + d, b.1),
+                            K::Up => (b.0, b.1 - d),
+                            _ => (b.0, b.1 + d),
+                        };
+                        self.put_object(o, (x, y, b.2, b.3), 8);
+                    }
                     return true;
                 }
                 _ => {}
@@ -1141,8 +1140,7 @@ impl SheetView {
                 None if v.on_fill(x, y) => "crosshair",
                 None => match v.object_at(x, y) {
                     Some((_, true)) => "nwse-resize",
-                    Some((Object::Picture(_), _)) => "move",
-                    Some(_) => "default",
+                    Some(_) => "move",
                     None => "cell",
                 },
             };
@@ -1158,6 +1156,7 @@ impl SheetView {
         let mut items: Vec<(&str, &str)> = vec![];
         match self.object.get() {
             Some(Object::Picture(_)) => items.extend([("Replace picture…", "ed.picture-replace"), ("Save picture…", "ed.picture-save"), ("Delete picture", "ed.object-delete")]),
+            Some(Object::Chart(k)) if k >= self.ed.borrow().sheet().charts.len() => items.push(("Delete chart", "ed.object-delete")),
             Some(Object::Chart(_)) => {
                 items.extend(tools::CHARTS.map(|c| (c.0, c.2)));
                 items.extend([("", ""), ("Title…", "ed.chart-title"), ("Use the selected cells", "ed.chart-cells"), ("Delete chart", "ed.object-delete")]);

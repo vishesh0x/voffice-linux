@@ -220,6 +220,10 @@ pub fn add(v: &Rc<SheetView>) {
     a.with("chart", |v, t| {
         let kind = t.parse().unwrap_or(0);
         if let Some(Object::Chart(k)) = v.object.get() {
+            if k >= v.ed.borrow().sheet().charts.len() {
+                v.host.say("This chart stays as it is in the file. You can move it, change its size or delete it.");
+                return;
+            }
             v.edit(|e| e.change_chart(k, |c| c.kind = kind));
             return;
         }
@@ -228,7 +232,12 @@ pub fn add(v: &Rc<SheetView>) {
             v.host.say("Select the cells for the chart first.");
             return;
         }
-        v.edit(|e| e.add_chart(kind, ""));
+        let place = {
+            let e = v.ed.borrow();
+            let g = v.grid();
+            documents_core::sheet_grid::box_place(&g, documents_core::sheet_grid::new_chart_box(&g, e.sheet()))
+        };
+        v.edit(|e| e.add_chart(kind, "", Some(place)));
         let Some(k) = v.ed.borrow().sheet().charts.len().checked_sub(1) else { return };
         v.object.set(Some(Object::Chart(k)));
         let b = documents_core::sheet_grid::chart_box(&v.grid(), v.ed.borrow().sheet(), k);

@@ -299,7 +299,7 @@ fn chart_in(cr: &Context, c: &SChart, w: f64, h: f64, k: f64, ink: u32) {
         // The chart is laid out in points of the slide, so its text grows with the zoom.
         cr.scale(k, k);
         let kind = match c.kind { 1 => Kind::Bar, 2 => Kind::Line, 3 => Kind::Pie, _ => Kind::Column };
-        chart::draw(cr, &Chart { kind, title: &c.title, categories: &c.categories, series: &c.series, ink, font: None }, 0.0, 0.0, w / k, h / k);
+        chart::draw(cr, &Chart { kind, title: &c.title, categories: &c.categories, series: &c.series, stack: chart::Stack::No, colors: &[], ink, font: None }, 0.0, 0.0, w / k, h / k);
     });
 }
 

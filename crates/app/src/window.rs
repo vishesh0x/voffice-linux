@@ -662,6 +662,8 @@ impl DocWin {
             };
             let me = self.me.clone();
             b.connect_active_notify(move |b| {
+                // The tip of an open menu lies over its first item.
+                b.set_has_tooltip(!b.is_active());
                 if !b.is_active() {
                     let (me, b) = (me.clone(), b.clone());
                     glib::idle_add_local_once(move || {

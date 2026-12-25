@@ -116,11 +116,14 @@ pub fn go_to(v: &SheetView, t: &GoTo) {
 
 pub fn chart_title(v: &Rc<SheetView>) {
     let Some(Object::Chart(k)) = v.object.get() else { return };
+    if k >= v.ed.borrow().sheet().charts.len() {
+        return;
+    }
     let v = v.clone();
     go(async move {
         let old = v.ed.borrow().sheet().charts.get(k).map(|c| c.title.clone()).unwrap_or_default();
         if let Some(a) = ui::ask(&v.canvas, "Chart title", "", &[("Title", &old)], "Save").await {
-            v.edit(|e| e.change_chart(k, |c| c.title = a[0].trim().into()));
+            v.edit(|e| e.title_chart(k, a[0].trim()));
         }
     });
 }

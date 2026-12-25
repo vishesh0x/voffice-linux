@@ -6,6 +6,7 @@ use crate::fonts::{self, pt, units};
 use crate::ink::{mix, Ink};
 use crate::pics;
 use cairo::Context;
+use documents_core::charts::KeptChart;
 use documents_core::sheet_grid::{chart_box, font_px, picture_box, CellLook, CondLooks, Grid, View, COLS};
 use documents_core::{col_name, Book, Border, CellFmt, ChartSpec, Sheet, Value};
 use std::collections::HashMap;
@@ -227,6 +228,12 @@ impl Painter {
                 sheet_chart(cr, book, i, spec, b);
             }
         }
+        for (k, c) in s.kept_charts.iter().enumerate() {
+            let b = chart_box(g, s, s.charts.len() + k);
+            if b.0 < x + w && b.0 + b.2 > x && b.1 < y + h && b.1 + b.3 > y {
+                kept_chart(cr, book, i, c, b);
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -391,10 +398,31 @@ fn sheet_chart(cr: &Context, book: &Book, i: usize, spec: &ChartSpec, (x, y, w, 
             (name, (first..=last).map(|r| if let Value::Number(n) = s.value_in(r, c, &book.sheets) { n } else { f64::NAN }).collect())
         })
         .collect();
-    let kind = match spec.kind { 1 => Kind::Line, 2 => Kind::Pie, 3 => Kind::Bar, 4 => Kind::Area, 5 => Kind::Doughnut, _ => Kind::Column };
+    paint_chart(cr, (spec.kind, spec.stack), &spec.title, &categories, &series, &spec.colors, (x, y, w, h));
+}
+
+fn paint_chart(cr: &Context, (kind, stack): (u8, u8), title: &str, categories: &[String], series: &[(String, Vec<f64>)], colors: &[u32], (x, y, w, h): (f64, f64, f64, f64)) {
+    let kind = match kind { 1 => Kind::Line, 2 => Kind::Pie, 3 => Kind::Bar, 4 => Kind::Area, 5 => Kind::Doughnut, _ => Kind::Column };
     cr.fill_rect(x, y, w, h, 0xFFFF_FFFF);
     cr.frame_rect(x, y, w, h, 1.0, 0xFFC9_C3B6);
-    chart::draw(cr, &Chart { kind, title: &spec.title, categories: &categories, series: &series, ink: INK, font: Some("Calibri") }, x, y, w, h);
+    chart::draw(cr, &Chart { kind, title, categories, series, stack: chart::Stack::of(stack), colors, ink: INK, font: Some("Calibri") }, x, y, w, h);
+}
+
+/// A chart that only the file knows. One of a kind that is not drawn shows that it is there.
+fn kept_chart(cr: &Context, book: &Book, i: usize, c: &KeptChart, b: (f64, f64, f64, f64)) {
+    if let Some(kind) = c.kind {
+        let d = c.data(&book.sheets, i);
+        return paint_chart(cr, (kind, c.stack), &c.title, &d.categories, &d.series, &c.colors, b);
+    }
+    let (x, y, w, h) = b;
+    cr.fill_rect(x, y, w, h, 0xFFFF_FFFF);
+    cr.frame_rect(x, y, w, h, 1.0, 0xFFC9_C3B6);
+    let words = format!("{}{}This chart stays in the file as it is.\nVoffice cannot draw this type yet.", c.title, if c.title.is_empty() { "" } else { "\n" });
+    let t = fonts::layout(&words, &fonts::desc(Some("Calibri"), 11.0, false, false));
+    t.set_width(fonts::units((w - 16.0).max(20.0)));
+    t.set_alignment(pango::Alignment::Center);
+    cr.color(INK);
+    cr.text(x + 8.0, y + ((h - fonts::size(&t).1) / 2.0).max(4.0), &t);
 }
 
 fn borders(cr: &Context, x: f64, y: f64, w: f64, h: f64, b: &[Border; 4]) {
