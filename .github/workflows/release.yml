@@ -1,0 +1,99 @@
+name: Release
+# Push a tag like v0.2.0 to publish a GitHub release with .deb packages
+# for amd64 and arm64, plus SHA-256 checksums. The tag must match the
+# workspace version in Cargo.toml; the workflow fails if it does not.
+on:
+  push:
+    tags: ["v*"]
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+env:
+  CARGO_INCREMENTAL: 0
+  DEBIAN_FRONTEND: noninteractive
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Tag matches the workspace version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - name: GTK and tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common dpkg-dev xvfb dbus-x11
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the package
+        run: packaging/build-deb.sh
+      - name: Install it and open one file of each type
+        run: |
+          sudo apt-get install -qy --no-install-recommends ./target/voffice_*.deb
+          packaging/smoke.sh
+      - name: Checksum
+        run: cd target && sha256sum voffice_*.deb > "voffice_${GITHUB_REF_NAME#v}_${{ matrix.arch }}.deb.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-deb-${{ matrix.arch }}
+          path: |
+            target/voffice_*.deb
+            target/*.sha256
+          if-no-files-found: error
+  release:
+    needs: package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: voffice-deb-*
+          merge-multiple: true
+          path: dist
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found=1; next }
+            found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "Voffice $version for Linux." > notes.md
+          fi
+          cat >> notes.md <<EOF
+
+          ## Install
+
+          Ubuntu 24.04 or newer, Debian 13 or newer, or another system with
+          GTK 4.14 and libadwaita 1.5:
+
+              sudo apt install ./voffice_${version}_amd64.deb
+
+          Use the arm64 package on ARM machines. Verify the download with
+          the matching .sha256 file: sha256sum -c voffice_${version}_amd64.deb.sha256
+          EOF
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/voffice_*.deb dist/*.sha256 \
+            --title "Voffice $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --verify-tag
