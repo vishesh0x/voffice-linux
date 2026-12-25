@@ -109,10 +109,11 @@ pub fn desc(name: Option<&str>, pt: f64, bold: bool, italic: bool) -> pango::Fon
         d.set_weight(pango::Weight::Bold);
     } else if font_is_light(name) {
         d.set_weight(pango::Weight::Light);
+    } else {
+        // Said also for plain text, because it can stand in a bold paragraph.
+        d.set_weight(pango::Weight::Normal);
     }
-    if italic {
-        d.set_style(pango::Style::Italic);
-    }
+    d.set_style(if italic { pango::Style::Italic } else { pango::Style::Normal });
     d
 }
 

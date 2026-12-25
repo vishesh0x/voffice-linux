@@ -507,7 +507,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     // The layout starts at the left of its lines; the indent of Pango moves the first line, or all others.
     let x = start.min(rest);
     let end = (width - right).max(x + 8.0);
-    let align = if p.align == 0 && look.align > 0 { look.align } else { p.align };
+    let align = p.align;
     // A layout of the text from byte `from`, between x and `end`.
     let make = |from: usize, x: f64, end: f64, indent: f64, tabs: pango::TabArray| {
         let layout = fonts::layout("", &base);
