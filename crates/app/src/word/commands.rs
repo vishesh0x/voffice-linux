@@ -62,6 +62,7 @@ pub const KEYS: [(&str, &str); 39] = [
     ("<Control>bracketright", "ed.bigger"),
     ("<Control>bracketleft", "ed.smaller"),
     ("F7", "ed.check"),
+    ("<Control><Shift>w", "ed.count"),
     ("<Control>m", "ed.indent"),
     ("<Control><Shift>m", "ed.outdent"),
 ];
@@ -263,6 +264,7 @@ pub fn add(v: &Rc<WordView>) {
     on(v, "page-setup", dialogs::page_setup);
     on(v, "paragraph", dialogs::paragraph);
     on(v, "check", dialogs::check);
+    on(v, "count", dialogs::count);
     on(v, "date", |v| {
         if let Some(t) = glib::DateTime::now_local().ok().and_then(|d| d.format("%-d %B %Y").ok()) {
             v.edit(|e| e.insert(&t, Kind::Other));

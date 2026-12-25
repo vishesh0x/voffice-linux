@@ -4,7 +4,7 @@
 # This file is distributed under the same licence as Voffice.
 msgid ""
 msgstr ""
-"Project-Id-Version: voffice 0.1.0\n"
+"Project-Id-Version: voffice 0.5.0\n"
 "Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: 2026-12-25 00:00+0000\n"
@@ -715,3 +715,240 @@ msgstr "Word दस्तावेज़"
 
 msgid "Your name"
 msgstr "आपका नाम"
+
+msgid "Another program has this file open: {who}. Saving here asks first if it changes."
+msgstr "दूसरा प्रोग्राम यह फ़ाइल खोले हुए है: {who}। यदि यह बदलती है तो यहाँ सहेजने से पहले पूछा जाएगा।"
+
+msgid "Clear contents"
+msgstr ""
+
+msgid "Column width…"
+msgstr ""
+
+msgid "Common text sizes"
+msgstr ""
+
+msgid "Contents"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Copy the page as a picture"
+msgstr ""
+
+msgid "Crop…"
+msgstr ""
+
+msgid "Cut"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete chart"
+msgstr ""
+
+msgid "Delete columns"
+msgstr ""
+
+msgid "Delete picture"
+msgstr ""
+
+msgid "Delete rows"
+msgstr ""
+
+msgid "Delete slide"
+msgstr ""
+
+msgid "Delete the mark"
+msgstr ""
+
+msgid "Description for screen readers…"
+msgstr ""
+
+msgid "Document"
+msgstr "दस्तावेज़"
+
+msgid "Duplicate slide"
+msgstr ""
+
+msgid "Edit text"
+msgstr ""
+
+msgid "Edit the comment…"
+msgstr ""
+
+msgid "Edit the numbers…"
+msgstr ""
+
+msgid "Edit the table…"
+msgstr ""
+
+msgid "Find a function"
+msgstr "फ़ंक्शन खोजें"
+
+msgid "Find a value"
+msgstr "मान खोजें"
+
+msgid "Fit to text"
+msgstr ""
+
+msgid "Font"
+msgstr ""
+
+msgid "Fonts"
+msgstr ""
+
+msgid "Functions"
+msgstr ""
+
+msgid "Go to"
+msgstr ""
+
+msgid "Hide columns"
+msgstr ""
+
+msgid "Hide rows"
+msgstr ""
+
+msgid "Highlight"
+msgstr ""
+
+msgid "Insert columns left"
+msgstr ""
+
+msgid "Insert rows above"
+msgstr ""
+
+msgid "Insert table"
+msgstr ""
+
+msgid "Notes for the speaker"
+msgstr ""
+
+msgid "Note…"
+msgstr ""
+
+msgid "Pages"
+msgstr "पृष्ठ"
+
+msgid "Paragraph style"
+msgstr ""
+
+msgid "Password"
+msgstr "पासवर्ड"
+
+msgid "Paste"
+msgstr ""
+
+msgid "Paste formats"
+msgstr ""
+
+msgid "Paste turned"
+msgstr ""
+
+msgid "Paste values"
+msgstr ""
+
+msgid "PDF pages"
+msgstr "PDF पृष्ठ"
+
+msgid "Picture"
+msgstr "तस्वीर"
+
+msgid "Place in the document. Go to another one."
+msgstr "दस्तावेज़ में स्थान। दूसरे पर जाएं।"
+
+msgid "Present"
+msgstr "प्रस्तुत करें"
+
+msgid "Replace picture…"
+msgstr ""
+
+msgid "Replace with"
+msgstr ""
+
+msgid "Row height…"
+msgstr ""
+
+msgid "Save picture…"
+msgstr ""
+
+msgid "Select all"
+msgstr ""
+
+msgid "Sheet"
+msgstr "शीट"
+
+msgid "Show hidden columns"
+msgstr ""
+
+msgid "Show hidden rows"
+msgstr ""
+
+msgid "Slide"
+msgstr "स्लाइड"
+
+msgid "Slide show"
+msgstr "स्लाइड शो"
+
+msgid "Sort A to Z"
+msgstr ""
+
+msgid "Sort Z to A"
+msgstr ""
+
+msgid "Strike out"
+msgstr ""
+
+msgid "Table size. Use the arrow keys and Enter."
+msgstr "तालिका का आकार। तीर कुंजियों और Enter का उपयोग करें।"
+
+msgid "Text size"
+msgstr ""
+
+msgid "Title…"
+msgstr ""
+
+msgid "Turn left"
+msgstr ""
+
+msgid "Use the selected cells"
+msgstr ""
+
+msgid "Values for this cell"
+msgstr ""
+
+msgid "Whole picture"
+msgstr ""
+
+msgid "Zoom"
+msgstr "ज़ूम"
+
+msgid "Characters"
+msgstr "अक्षर"
+
+msgid "Characters without spaces"
+msgstr "रिक्त स्थान के बिना अक्षर"
+
+msgid "Paragraphs"
+msgstr "अनुच्छेद"
+
+msgid "Selection"
+msgstr "चयन"
+
+msgid "Sentences"
+msgstr "वाक्य"
+
+msgid "Whole document"
+msgstr "पूरा दस्तावेज़"
+
+msgid "Word count"
+msgstr "शब्द संख्या"
+
+msgid "Word count…"
+msgstr "शब्द संख्या…"
+
+msgid "Words"
+msgstr "शब्द"

@@ -261,6 +261,9 @@ impl DocWin {
         if family != Family::Picture {
             let save = gtk::Button::builder().label("Save").tooltip_text("Save (Ctrl+S)").action_name("win.save").build();
             header.pack_end(&save);
+            // In a narrow window Save is in the main menu and on Ctrl+S.
+            // Its label made the content need 434 px in a 430 px window.
+            wide.push(save.upcast());
         }
         if family == Family::Slides {
             let p = gtk::Button::builder().tooltip_text("Start the slide show (F5)").action_name("ed.present").build();

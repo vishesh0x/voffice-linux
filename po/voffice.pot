@@ -3,7 +3,7 @@
 # This file is distributed under the same licence as Voffice.
 msgid ""
 msgstr ""
-"Project-Id-Version: voffice 0.1.0\n"
+"Project-Id-Version: voffice 0.5.0\n"
 "Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -71,6 +71,10 @@ msgstr ""
 msgid "An idea in a few slides"
 msgstr ""
 
+#: crates/app/src/window.rs
+msgid "Another program has this file open: {who}. Saving here asks first if it changes."
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "As in the style"
 msgstr ""
@@ -128,6 +132,14 @@ msgid "Change case"
 msgstr ""
 
 #: crates/app/src/word/dialogs.rs
+msgid "Characters"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Characters without spaces"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
 msgid "Check"
 msgstr ""
 
@@ -135,7 +147,12 @@ msgstr ""
 msgid "Check grammar and words…"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Clear contents"
+msgstr ""
+
 #: crates/app/src/settings.rs
+#: crates/app/src/sheet/mod.rs
 #: crates/app/src/word/tools.rs
 msgid "Clear formats"
 msgstr ""
@@ -156,6 +173,10 @@ msgstr ""
 msgid "Colours"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Column width…"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Columns of equal width"
 msgstr ""
@@ -164,12 +185,43 @@ msgstr ""
 msgid "Comment"
 msgstr ""
 
+#: crates/app/src/word/mod.rs
 #: crates/app/src/word/tools.rs
 msgid "Comment…"
 msgstr ""
 
+#: crates/app/src/ui.rs
+msgid "Common text sizes"
+msgstr ""
+
+#: crates/app/src/pdf/panel.rs
+msgid "Contents"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/pdf/mod.rs
+#: crates/app/src/picture.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Copy"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Copy the page as a picture"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Crop…"
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "CSV, the current sheet only"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Cut"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -180,16 +232,52 @@ msgstr ""
 msgid "Date of today"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+msgid "Delete"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete chart"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Delete column"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete columns"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete picture"
 msgstr ""
 
 #: crates/app/src/word/tools.rs
 msgid "Delete row"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Delete rows"
+msgstr ""
+
+#: crates/app/src/deck/thumbs.rs
+msgid "Delete slide"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Delete table"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Delete the mark"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Description for screen readers…"
+msgstr ""
+
+#: crates/app/src/word/mod.rs
+msgid "Document"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -204,8 +292,13 @@ msgstr ""
 msgid "Double"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
 #: crates/app/src/settings.rs
 msgid "Duplicate"
+msgstr ""
+
+#: crates/app/src/deck/thumbs.rs
+msgid "Duplicate slide"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -216,8 +309,24 @@ msgstr ""
 msgid "EARLIER"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+msgid "Edit text"
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "Edit the cell"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Edit the comment…"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Edit the numbers…"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Edit the table…"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -282,6 +391,14 @@ msgstr ""
 msgid "Find a file by name"
 msgstr ""
 
+#: crates/app/src/sheet/dialogs.rs
+msgid "Find a function"
+msgstr ""
+
+#: crates/app/src/sheet/filter.rs
+msgid "Find a value"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "First row on every page"
 msgstr ""
@@ -290,8 +407,20 @@ msgstr ""
 msgid "Fit columns to text"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Fit to text"
+msgstr ""
+
 #: crates/app/src/word/dialogs.rs
 msgid "Fixed. Run the check again for the rest."
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Font"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Fonts"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -311,8 +440,16 @@ msgstr ""
 msgid "Full width"
 msgstr ""
 
+#: crates/app/src/sheet/dialogs.rs
+msgid "Functions"
+msgstr ""
+
 #: crates/app/src/library.rs
 msgid "Get it back"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Go to"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -339,6 +476,18 @@ msgstr ""
 msgid "Heading 1 to 4"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Hide columns"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Hide rows"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Highlight"
+msgstr ""
+
 #: crates/app/src/library.rs
 msgid "Home"
 msgstr ""
@@ -355,12 +504,24 @@ msgstr ""
 msgid "Insert column right"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Insert columns left"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Insert row above"
 msgstr ""
 
 #: crates/app/src/word/tools.rs
 msgid "Insert row below"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Insert rows above"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Insert table"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -424,6 +585,8 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/word/mod.rs
 #: crates/app/src/word/tools.rs
 msgid "Link…"
 msgstr ""
@@ -441,6 +604,7 @@ msgid "Made for paper people"
 msgstr ""
 
 #: crates/app/src/library.rs
+#: crates/app/src/window.rs
 msgid "Main menu"
 msgstr ""
 
@@ -500,6 +664,7 @@ msgstr ""
 msgid "New sheets save as"
 msgstr ""
 
+#: crates/app/src/deck/thumbs.rs
 #: crates/app/src/settings.rs
 msgid "New slide"
 msgstr ""
@@ -514,6 +679,14 @@ msgstr ""
 
 #: crates/app/src/settings.rs
 msgid "Next sheet"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Notes for the speaker"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Note…"
 msgstr ""
 
 #: crates/app/src/word/dialogs.rs
@@ -585,8 +758,21 @@ msgstr ""
 msgid "Page width"
 msgstr ""
 
+#: crates/app/src/pdf/panel.rs
+#: crates/app/src/word/dialogs.rs
+msgid "Pages"
+msgstr ""
+
 #: crates/app/src/word/dialogs.rs
 msgid "Paragraph"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Paragraph style"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Paragraphs"
 msgstr ""
 
 #: crates/app/src/word/tools.rs
@@ -594,11 +780,42 @@ msgid "Paragraph…"
 msgstr ""
 
 #: crates/app/src/window.rs
+msgid "Password"
+msgstr ""
+
+#: crates/app/src/window.rs
 msgid "Password…"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Paste"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Paste formats"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Paste turned"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Paste values"
+msgstr ""
+
 #: crates/app/src/settings.rs
+#: crates/app/src/word/mod.rs
 msgid "Paste without formats"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "PDF pages"
+msgstr ""
+
+#: crates/app/src/picture.rs
+msgid "Picture"
 msgstr ""
 
 #: crates/app/src/word/tools.rs
@@ -609,12 +826,20 @@ msgstr ""
 msgid "Pitch"
 msgstr ""
 
+#: crates/app/src/window.rs
+msgid "Place in the document. Go to another one."
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "Plain text"
 msgstr ""
 
 #: crates/app/src/settings.rs
 msgid "PowerPoint presentation"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Present"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -642,6 +867,7 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
+#: crates/app/src/picture.rs
 #: crates/app/src/settings.rs
 msgid "Real size"
 msgstr ""
@@ -671,6 +897,16 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Replace picture…"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Replace with"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Replace…"
 msgstr ""
@@ -681,6 +917,10 @@ msgstr ""
 
 #: crates/app/src/settings.rs
 msgid "Rich text"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Row height…"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -708,6 +948,12 @@ msgstr ""
 msgid "Save automatically"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Save picture…"
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "Saving"
 msgstr ""
@@ -724,6 +970,11 @@ msgstr ""
 msgid "Sections"
 msgstr ""
 
+#: crates/app/src/pdf/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Select all"
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "Select the column"
 msgstr ""
@@ -732,8 +983,16 @@ msgstr ""
 msgid "Select the row"
 msgstr ""
 
+#: crates/app/src/word/dialogs.rs
+msgid "Selection"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Sentence case"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Sentences"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -741,8 +1000,20 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Sheet"
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "Sheets"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Show hidden columns"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Show hidden rows"
 msgstr ""
 
 #: crates/app/src/window.rs
@@ -757,6 +1028,15 @@ msgstr ""
 msgid "Single"
 msgstr ""
 
+#: crates/app/src/deck/mod.rs
+msgid "Slide"
+msgstr ""
+
+#: crates/app/src/deck/show.rs
+msgid "Slide show"
+msgstr ""
+
+#: crates/app/src/deck/thumbs.rs
 #: crates/app/src/settings.rs
 msgid "Slides"
 msgstr ""
@@ -773,12 +1053,20 @@ msgstr ""
 msgid "Something new"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Sort A to Z"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Sort rows A to Z"
 msgstr ""
 
 #: crates/app/src/word/tools.rs
 msgid "Sort rows Z to A"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Sort Z to A"
 msgstr ""
 
 #: crates/app/src/word/dialogs.rs
@@ -809,6 +1097,10 @@ msgstr ""
 msgid "Status update"
 msgstr ""
 
+#: crates/app/src/pdf/mod.rs
+msgid "Strike out"
+msgstr ""
+
 #: crates/app/src/settings.rs
 #: crates/app/src/word/tools.rs
 msgid "Strikethrough"
@@ -832,6 +1124,10 @@ msgstr ""
 msgid "Superscript"
 msgstr ""
 
+#: crates/app/src/ui.rs
+msgid "Table size. Use the arrow keys and Enter."
+msgstr ""
+
 #: crates/app/src/library.rs
 msgid "Task list"
 msgstr ""
@@ -850,6 +1146,10 @@ msgstr ""
 
 #: crates/app/src/word/tools.rs
 msgid "Text in the middle"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Text size"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -876,6 +1176,10 @@ msgstr ""
 msgid "Title Case"
 msgstr ""
 
+#: crates/app/src/sheet/mod.rs
+msgid "Title…"
+msgstr ""
+
 #: crates/app/src/library.rs
 msgid "TODAY"
 msgstr ""
@@ -888,10 +1192,17 @@ msgstr ""
 msgid "Try fewer letters, or open the file with Ctrl+O."
 msgstr ""
 
+#: crates/app/src/picture.rs
+msgid "Turn left"
+msgstr ""
+
+#: crates/app/src/picture.rs
+#: crates/app/src/word/mod.rs
 #: crates/app/src/word/tools.rs
 msgid "Turn right"
 msgstr ""
 
+#: crates/app/src/pdf/mod.rs
 #: crates/app/src/settings.rs
 msgid "Underline"
 msgstr ""
@@ -910,6 +1221,14 @@ msgstr ""
 
 #: crates/app/src/word/dialogs.rs
 msgid "Use"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Use the selected cells"
+msgstr ""
+
+#: crates/app/src/sheet/dialogs.rs
+msgid "Values for this cell"
 msgstr ""
 
 #: crates/app/src/settings.rs
@@ -932,12 +1251,32 @@ msgstr ""
 msgid "Who does what, by when"
 msgstr ""
 
+#: crates/app/src/word/dialogs.rs
+msgid "Whole document"
+msgstr ""
+
 #: crates/app/src/window.rs
 msgid "Whole page"
 msgstr ""
 
+#: crates/app/src/picture.rs
+msgid "Whole picture"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Word count"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Word count…"
+msgstr ""
+
 #: crates/app/src/settings.rs
 msgid "Word document"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Words"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -954,6 +1293,10 @@ msgstr ""
 
 #: crates/app/src/settings.rs
 msgid "Your name"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Zoom"
 msgstr ""
 
 #: crates/app/src/settings.rs

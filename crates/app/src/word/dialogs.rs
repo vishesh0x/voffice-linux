@@ -486,3 +486,97 @@ pub fn check(v: &Rc<WordView>) {
     d.set_child(Some(&tv));
     d.present(Some(&v.canvas));
 }
+
+/// Counts for one set of paragraphs: words (core rule), characters with
+/// and without spaces, sentences and paragraphs with text.
+fn counts(texts: &[String]) -> (i32, usize, usize, usize, usize) {
+    let words = documents_core::core_more::doc_word_count(texts);
+    let (mut chars, mut no_spaces, mut sentences, mut paras) = (0usize, 0usize, 0usize, 0usize);
+    for text in texts {
+        if !text.trim().is_empty() {
+            paras += 1;
+        }
+        let mut end = false;
+        for c in text.chars() {
+            chars += 1;
+            if !c.is_whitespace() {
+                no_spaces += 1;
+            }
+            if matches!(c, '.' | '!' | '?' | '।') {
+                end = true;
+            } else if end && c.is_whitespace() {
+                sentences += 1;
+                end = false;
+            }
+        }
+        if end {
+            sentences += 1;
+        }
+    }
+    (words, chars, no_spaces, sentences, paras)
+}
+
+/// Word count for the whole document, and for the selection when there is
+/// one. The status line already shows the word total; this is the detail.
+pub fn count(v: &Rc<WordView>) {
+    use crate::i18n::{number, t};
+    use std::borrow::Cow;
+
+    let pages = v.layout().pages.len();
+    let (all, picked) = {
+        let e = v.ed.borrow();
+        let all: Vec<String> = e.doc.paras.iter().filter(|p| !p.is_block()).map(|p| p.text()).collect();
+        let picked = e.has_selection().then(|| e.copy().iter().map(|p| p.text()).collect::<Vec<_>>());
+        (all, picked)
+    };
+    let page = adw::PreferencesPage::new();
+    let mut group = |title: Cow<'_, str>, texts: &[String], with_pages: bool| {
+        let (words, chars, no_spaces, sentences, paras) = counts(texts);
+        let g = adw::PreferencesGroup::builder().title(&*title).build();
+        let rows: [(Cow<'_, str>, f64); 6] = [
+            (t("Words"), f64::from(words)),
+            (t("Characters"), chars as f64),
+            (t("Characters without spaces"), no_spaces as f64),
+            (t("Sentences"), sentences as f64),
+            (t("Paragraphs"), paras as f64),
+            (t("Pages"), pages as f64),
+        ];
+        for (i, (label, value)) in rows.into_iter().enumerate() {
+            if i == 5 && !with_pages {
+                continue;
+            }
+            let row = adw::ActionRow::builder().title(&*label).build();
+            row.add_suffix(&gtk::Label::new(Some(&number(value, 0))));
+            g.add(&row);
+        }
+        page.add(&g);
+    };
+    if let Some(picked) = &picked {
+        group(t("Selection"), picked, false);
+    }
+    group(t("Whole document"), &all, true);
+    let d = adw::Dialog::builder().title(&*t("Word count")).content_width(420).build();
+    let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
+    let close = gtk::Button::with_label(&t("Close"));
+    let d2 = d.clone();
+    close.connect_clicked(move |_| {
+        d2.close();
+    });
+    bar.pack_end(&close);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&bar);
+    tv.set_content(Some(&page));
+    d.set_child(Some(&tv));
+    d.present(Some(&v.canvas));
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::counts;
+
+    #[test]
+    fn counts_words_chars_and_sentences() {
+        let texts = vec!["One two. Three!".to_string(), String::new(), "Four".to_string()];
+        assert_eq!(counts(&texts), (4, 19, 17, 2, 2));
+    }
+}

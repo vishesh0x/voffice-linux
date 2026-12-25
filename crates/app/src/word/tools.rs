@@ -112,6 +112,7 @@ impl Tools {
                 ("Clear formats", "ed.clear"),
                 ("", ""),
                 ("Check grammar and words…", "ed.check"),
+                ("Word count…", "ed.count"),
             ],
         );
         let align = ui::menu_button(

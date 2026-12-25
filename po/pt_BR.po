@@ -4,7 +4,7 @@
 # This file is distributed under the same licence as Voffice.
 msgid ""
 msgstr ""
-"Project-Id-Version: voffice 0.1.0\n"
+"Project-Id-Version: voffice 0.5.0\n"
 "Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: 2026-12-25 00:00+0000\n"
@@ -715,3 +715,240 @@ msgstr "Documento do Word"
 
 msgid "Your name"
 msgstr "Seu nome"
+
+msgid "Another program has this file open: {who}. Saving here asks first if it changes."
+msgstr "Outro programa está com este arquivo aberto: {who}. Salvar aqui perguntará antes se ele mudar."
+
+msgid "Clear contents"
+msgstr ""
+
+msgid "Column width…"
+msgstr ""
+
+msgid "Common text sizes"
+msgstr ""
+
+msgid "Contents"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Copy the page as a picture"
+msgstr ""
+
+msgid "Crop…"
+msgstr ""
+
+msgid "Cut"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete chart"
+msgstr ""
+
+msgid "Delete columns"
+msgstr ""
+
+msgid "Delete picture"
+msgstr ""
+
+msgid "Delete rows"
+msgstr ""
+
+msgid "Delete slide"
+msgstr ""
+
+msgid "Delete the mark"
+msgstr ""
+
+msgid "Description for screen readers…"
+msgstr ""
+
+msgid "Document"
+msgstr "Documento"
+
+msgid "Duplicate slide"
+msgstr ""
+
+msgid "Edit text"
+msgstr ""
+
+msgid "Edit the comment…"
+msgstr ""
+
+msgid "Edit the numbers…"
+msgstr ""
+
+msgid "Edit the table…"
+msgstr ""
+
+msgid "Find a function"
+msgstr "Encontrar uma função"
+
+msgid "Find a value"
+msgstr "Encontrar um valor"
+
+msgid "Fit to text"
+msgstr ""
+
+msgid "Font"
+msgstr ""
+
+msgid "Fonts"
+msgstr ""
+
+msgid "Functions"
+msgstr ""
+
+msgid "Go to"
+msgstr ""
+
+msgid "Hide columns"
+msgstr ""
+
+msgid "Hide rows"
+msgstr ""
+
+msgid "Highlight"
+msgstr ""
+
+msgid "Insert columns left"
+msgstr ""
+
+msgid "Insert rows above"
+msgstr ""
+
+msgid "Insert table"
+msgstr ""
+
+msgid "Notes for the speaker"
+msgstr ""
+
+msgid "Note…"
+msgstr ""
+
+msgid "Pages"
+msgstr "Páginas"
+
+msgid "Paragraph style"
+msgstr ""
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "Paste"
+msgstr ""
+
+msgid "Paste formats"
+msgstr ""
+
+msgid "Paste turned"
+msgstr ""
+
+msgid "Paste values"
+msgstr ""
+
+msgid "PDF pages"
+msgstr "Páginas do PDF"
+
+msgid "Picture"
+msgstr "Imagem"
+
+msgid "Place in the document. Go to another one."
+msgstr "Lugar no documento. Ir para outro."
+
+msgid "Present"
+msgstr "Apresentar"
+
+msgid "Replace picture…"
+msgstr ""
+
+msgid "Replace with"
+msgstr ""
+
+msgid "Row height…"
+msgstr ""
+
+msgid "Save picture…"
+msgstr ""
+
+msgid "Select all"
+msgstr ""
+
+msgid "Sheet"
+msgstr "Planilha"
+
+msgid "Show hidden columns"
+msgstr ""
+
+msgid "Show hidden rows"
+msgstr ""
+
+msgid "Slide"
+msgstr "Slide"
+
+msgid "Slide show"
+msgstr "Apresentação de slides"
+
+msgid "Sort A to Z"
+msgstr ""
+
+msgid "Sort Z to A"
+msgstr ""
+
+msgid "Strike out"
+msgstr ""
+
+msgid "Table size. Use the arrow keys and Enter."
+msgstr "Tamanho da tabela. Use as setas e Enter."
+
+msgid "Text size"
+msgstr ""
+
+msgid "Title…"
+msgstr ""
+
+msgid "Turn left"
+msgstr ""
+
+msgid "Use the selected cells"
+msgstr ""
+
+msgid "Values for this cell"
+msgstr ""
+
+msgid "Whole picture"
+msgstr ""
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Characters"
+msgstr "Caracteres"
+
+msgid "Characters without spaces"
+msgstr "Caracteres sem espaços"
+
+msgid "Paragraphs"
+msgstr "Parágrafos"
+
+msgid "Selection"
+msgstr "Seleção"
+
+msgid "Sentences"
+msgstr "Frases"
+
+msgid "Whole document"
+msgstr "Documento inteiro"
+
+msgid "Word count"
+msgstr "Contagem de palavras"
+
+msgid "Word count…"
+msgstr "Contagem de palavras…"
+
+msgid "Words"
+msgstr "Palavras"

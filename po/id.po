@@ -4,7 +4,7 @@
 # This file is distributed under the same licence as Voffice.
 msgid ""
 msgstr ""
-"Project-Id-Version: voffice 0.1.0\n"
+"Project-Id-Version: voffice 0.5.0\n"
 "Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: 2026-12-25 00:00+0000\n"
@@ -715,3 +715,240 @@ msgstr "Dokumen Word"
 
 msgid "Your name"
 msgstr "Nama Anda"
+
+msgid "Another program has this file open: {who}. Saving here asks first if it changes."
+msgstr "Program lain sedang membuka berkas ini: {who}. Menyimpan di sini akan bertanya dulu jika berkas berubah."
+
+msgid "Clear contents"
+msgstr ""
+
+msgid "Column width…"
+msgstr ""
+
+msgid "Common text sizes"
+msgstr ""
+
+msgid "Contents"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Copy the page as a picture"
+msgstr ""
+
+msgid "Crop…"
+msgstr ""
+
+msgid "Cut"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete chart"
+msgstr ""
+
+msgid "Delete columns"
+msgstr ""
+
+msgid "Delete picture"
+msgstr ""
+
+msgid "Delete rows"
+msgstr ""
+
+msgid "Delete slide"
+msgstr ""
+
+msgid "Delete the mark"
+msgstr ""
+
+msgid "Description for screen readers…"
+msgstr ""
+
+msgid "Document"
+msgstr "Dokumen"
+
+msgid "Duplicate slide"
+msgstr ""
+
+msgid "Edit text"
+msgstr ""
+
+msgid "Edit the comment…"
+msgstr ""
+
+msgid "Edit the numbers…"
+msgstr ""
+
+msgid "Edit the table…"
+msgstr ""
+
+msgid "Find a function"
+msgstr "Cari fungsi"
+
+msgid "Find a value"
+msgstr "Cari nilai"
+
+msgid "Fit to text"
+msgstr ""
+
+msgid "Font"
+msgstr ""
+
+msgid "Fonts"
+msgstr ""
+
+msgid "Functions"
+msgstr ""
+
+msgid "Go to"
+msgstr ""
+
+msgid "Hide columns"
+msgstr ""
+
+msgid "Hide rows"
+msgstr ""
+
+msgid "Highlight"
+msgstr ""
+
+msgid "Insert columns left"
+msgstr ""
+
+msgid "Insert rows above"
+msgstr ""
+
+msgid "Insert table"
+msgstr ""
+
+msgid "Notes for the speaker"
+msgstr ""
+
+msgid "Note…"
+msgstr ""
+
+msgid "Pages"
+msgstr "Halaman"
+
+msgid "Paragraph style"
+msgstr ""
+
+msgid "Password"
+msgstr "Kata sandi"
+
+msgid "Paste"
+msgstr ""
+
+msgid "Paste formats"
+msgstr ""
+
+msgid "Paste turned"
+msgstr ""
+
+msgid "Paste values"
+msgstr ""
+
+msgid "PDF pages"
+msgstr "Halaman PDF"
+
+msgid "Picture"
+msgstr "Gambar"
+
+msgid "Place in the document. Go to another one."
+msgstr "Posisi dalam dokumen. Pindah ke posisi lain."
+
+msgid "Present"
+msgstr "Presentasikan"
+
+msgid "Replace picture…"
+msgstr ""
+
+msgid "Replace with"
+msgstr ""
+
+msgid "Row height…"
+msgstr ""
+
+msgid "Save picture…"
+msgstr ""
+
+msgid "Select all"
+msgstr ""
+
+msgid "Sheet"
+msgstr "Lembar"
+
+msgid "Show hidden columns"
+msgstr ""
+
+msgid "Show hidden rows"
+msgstr ""
+
+msgid "Slide"
+msgstr "Slide"
+
+msgid "Slide show"
+msgstr "Peragaan slide"
+
+msgid "Sort A to Z"
+msgstr ""
+
+msgid "Sort Z to A"
+msgstr ""
+
+msgid "Strike out"
+msgstr ""
+
+msgid "Table size. Use the arrow keys and Enter."
+msgstr "Ukuran tabel. Gunakan tombol panah dan Enter."
+
+msgid "Text size"
+msgstr ""
+
+msgid "Title…"
+msgstr ""
+
+msgid "Turn left"
+msgstr ""
+
+msgid "Use the selected cells"
+msgstr ""
+
+msgid "Values for this cell"
+msgstr ""
+
+msgid "Whole picture"
+msgstr ""
+
+msgid "Zoom"
+msgstr "Zum"
+
+msgid "Characters"
+msgstr "Karakter"
+
+msgid "Characters without spaces"
+msgstr "Karakter tanpa spasi"
+
+msgid "Paragraphs"
+msgstr "Paragraf"
+
+msgid "Selection"
+msgstr "Pilihan"
+
+msgid "Sentences"
+msgstr "Kalimat"
+
+msgid "Whole document"
+msgstr "Seluruh dokumen"
+
+msgid "Word count"
+msgstr "Jumlah kata"
+
+msgid "Word count…"
+msgstr "Jumlah kata…"
+
+msgid "Words"
+msgstr "Kata"
