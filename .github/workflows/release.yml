@@ -1,7 +1,10 @@
 name: Release
-# Push a tag like v0.2.0 to publish a GitHub release with .deb packages
-# for amd64 and arm64, plus SHA-256 checksums. The tag must match the
-# workspace version in Cargo.toml; the workflow fails if it does not.
+# Push a tag like v0.5.0 to publish a GitHub release with packages for
+# every format: .deb (amd64, arm64), .rpm (x86_64, aarch64), AppImage
+# (x86_64, aarch64) and a Flatpak bundle, each with a SHA-256 checksum.
+# The tag must match the workspace version in Cargo.toml; every job
+# fails if it does not. Snap is not built here: it needs a registered
+# store name and a build service (see snap/snapcraft.yaml).
 on:
   push:
     tags: ["v*"]
@@ -14,7 +17,7 @@ env:
   CARGO_INCREMENTAL: 0
   DEBIAN_FRONTEND: noninteractive
 jobs:
-  package:
+  deb:
     strategy:
       fail-fast: false
       matrix:
@@ -42,11 +45,11 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - name: Build the package
-        run: packaging/build-deb.sh
+        run: bash packaging/build-deb.sh
       - name: Install it and open one file of each type
         run: |
           sudo apt-get install -qy --no-install-recommends ./target/voffice_*.deb
-          packaging/smoke.sh
+          bash packaging/smoke.sh
       - name: Checksum
         run: cd target && sha256sum voffice_*.deb > "voffice_${GITHUB_REF_NAME#v}_${{ matrix.arch }}.deb.sha256"
       - uses: actions/upload-artifact@v7
@@ -56,14 +59,137 @@ jobs:
             target/voffice_*.deb
             target/*.sha256
           if-no-files-found: error
+  rpm:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: fedora:41
+    steps:
+      - name: Tools for checkout
+        run: dnf install -y git-core
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Tag matches the workspace version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - name: GTK, rpmbuild and Rust
+        run: |
+          dnf install -y gcc pkgconf-pkg-config gtk4-devel libadwaita-devel librsvg2-devel rpm-build python3 curl
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the package
+        run: bash packaging/build-rpm.sh
+      - name: Install it and check the program answers
+        run: |
+          dnf install -y ./target/voffice-*.rpm
+          voffice --version
+      - name: Checksum
+        run: cd target && sha256sum voffice-*.rpm > "voffice-${GITHUB_REF_NAME#v}-1.${{ matrix.arch }}.rpm.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-rpm-${{ matrix.arch }}
+          path: |
+            target/voffice-*.rpm
+            target/*.sha256
+          if-no-files-found: error
+  appimage:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Tag matches the workspace version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - name: GTK and tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common librsvg2-bin file xvfb dbus-x11
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the AppImage
+        run: bash packaging/build-appimage.sh
+      - name: Check the AppImage answers without a display
+        run: |
+          chmod +x target/Voffice-*.AppImage
+          ./target/Voffice-*.AppImage --version
+      - name: Checksum
+        run: cd target && sha256sum Voffice-*.AppImage > "Voffice-${GITHUB_REF_NAME#v}-${{ matrix.arch }}.AppImage.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-appimage-${{ matrix.arch }}
+          path: |
+            target/Voffice-*.AppImage
+            target/*.sha256
+          if-no-files-found: error
+  flatpak:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Tag matches the workspace version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "v$version" = "$GITHUB_REF_NAME" || {
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2
+            exit 1
+          }
+      - name: Vendor the crates for the offline build
+        run: |
+          pip install --quiet flatpak-cargo-generator || pip3 install --quiet flatpak-cargo-generator
+          packaging/flatpak/generate-cargo-sources.sh
+      - name: Build the Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: voffice-${{ github.ref_name }}.flatpak
+          manifest-path: packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+      - name: Checksum
+        run: sha256sum voffice-*.flatpak > "voffice-${GITHUB_REF_NAME#v}.flatpak.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-flatpak
+          path: |
+            voffice-*.flatpak
+            voffice-*.flatpak.sha256
+          if-no-files-found: error
   release:
-    needs: package
+    needs: [deb, rpm, appimage, flatpak]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          pattern: voffice-deb-*
+          pattern: voffice-*
           merge-multiple: true
           path: dist
       - name: Release notes from CHANGELOG.md
@@ -81,19 +207,38 @@ jobs:
 
           ## Install
 
-          Ubuntu 24.04 or newer, Debian 13 or newer, or another system with
-          GTK 4.14 and libadwaita 1.5:
+          Every package needs GTK 4.14 and libadwaita 1.5 or newer,
+          except the AppImage and the Flatpak, which carry their own.
+
+          Debian and Ubuntu:
 
               sudo apt install ./voffice_${version}_amd64.deb
 
-          Use the arm64 package on ARM machines. Verify the download with
-          the matching .sha256 file: sha256sum -c voffice_${version}_amd64.deb.sha256
+          Fedora and other RPM systems:
+
+              sudo dnf install ./voffice-${version}-1.x86_64.rpm
+
+          Any distribution, no install:
+
+              chmod +x Voffice-${version}-x86_64.AppImage
+              ./Voffice-${version}-x86_64.AppImage
+
+          Flatpak:
+
+              flatpak install ./voffice-v${version}.flatpak
+
+          Use the arm64 / aarch64 package on ARM machines. Verify a
+          download with its .sha256 file, for example:
+          sha256sum -c voffice_${version}_amd64.deb.sha256
           EOF
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/voffice_*.deb dist/*.sha256 \
+          gh release create "$GITHUB_REF_NAME" \
+            dist/voffice_*.deb dist/voffice-*.rpm \
+            dist/Voffice-*.AppImage dist/voffice-*.flatpak \
+            dist/*.sha256 \
             --title "Voffice $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --verify-tag
