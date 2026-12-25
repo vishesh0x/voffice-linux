@@ -14,941 +14,1828 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "A clean desk."
-msgstr "Un escritorio limpio."
-
-msgid "About Voffice"
-msgstr "Acerca de Voffice"
-
-msgid "Address, date and closing"
-msgstr "Dirección, fecha y despedida"
-
-msgid "Agenda, notes, next steps"
-msgstr "Orden del día, notas, próximos pasos"
-
-msgid "An empty page"
-msgstr "Una página vacía"
-
-msgid "An idea in a few slides"
-msgstr "Una idea en pocas diapositivas"
-
-msgid "As the system"
-msgstr "Como el sistema"
-
-msgid "Blank document"
-msgstr "Documento en blanco"
-
-msgid "Blank sheet"
-msgstr "Hoja en blanco"
-
-msgid "Blank slides"
-msgstr "Diapositivas en blanco"
-
-msgid "Body text"
-msgstr "Texto principal"
-
-msgid "Bold"
-msgstr "Negrita"
-
-msgid "Budget"
-msgstr "Presupuesto"
-
-msgid "Bulleted list"
-msgstr "Lista con viñetas"
-
-msgid "Cancel"
-msgstr "Cancelar"
-
-msgid "Change case"
-msgstr "Cambiar mayúsculas"
-
-msgid "Clear formats"
-msgstr "Borrar formatos"
-
-msgid "Clear the list"
-msgstr "Vaciar la lista"
-
-msgid "Close the window"
-msgstr "Cerrar la ventana"
-
-msgid "Colours"
-msgstr "Colores"
-
-msgid "Comment"
-msgstr "Comentario"
-
-msgid "Dark"
-msgstr "Oscuro"
-
-msgid "Date of today"
-msgstr "Fecha de hoy"
-
-msgid "Documents"
-msgstr "Documentos"
-
-msgid "Done, doing, next"
-msgstr "Hecho, en curso, siguiente"
-
-msgid "Duplicate"
-msgstr "Duplicar"
-
-msgid "Earlier"
-msgstr "Antes"
-
-msgid "EARLIER"
-msgstr "ANTES"
-
-msgid "Edit the cell"
-msgstr "Editar la celda"
-
-msgid "Edit the text of an object"
-msgstr "Editar el texto de un objeto"
-
-msgid "Empty cells"
-msgstr "Celdas vacías"
-
-msgid "End of the data"
-msgstr "Fin de los datos"
-
-msgid "Event"
-msgstr "Evento"
-
-msgid "Every document"
-msgstr "Todos los documentos"
-
-msgid "Expenses"
-msgstr "Gastos"
-
-msgid "Export as PDF…"
-msgstr "Exportar como PDF…"
-
-msgid "Files"
-msgstr "Archivos"
-
-msgid "Fill down"
-msgstr "Rellenar hacia abajo"
-
-msgid "Fill right"
-msgstr "Rellenar hacia la derecha"
-
-msgid "Find"
-msgstr "Buscar"
-
-msgid "Find a file by name"
-msgstr "Buscar un archivo por nombre"
-
-msgid "Footnote"
-msgstr "Nota al pie"
-
-msgid "Full screen"
-msgstr "Pantalla completa"
-
-msgid "Get it back"
-msgstr "Recuperarlo"
-
-msgid "Goal, plan and price"
-msgstr "Objetivo, plan y precio"
-
-msgid "Goals, steps, practice"
-msgstr "Objetivos, pasos, práctica"
-
-msgid "Grades"
-msgstr "Notas"
-
-msgid "Heading 1 to 4"
-msgstr "Título 1 a 4"
-
-msgid "Home"
-msgstr "Inicio"
-
-msgid "Invoice"
-msgstr "Factura"
-
-msgid "Italic"
-msgstr "Cursiva"
-
-msgid "Keyboard shortcuts"
-msgstr "Atajos de teclado"
-
-msgid "Larger text"
-msgstr "Texto más grande"
-
-msgid "Left, centre, right, justify"
-msgstr "Izquierda, centro, derecha, justificado"
-
-msgid "Less indent"
-msgstr "Reducir sangría"
-
-msgid "Lesson"
-msgstr "Lección"
-
-msgid "Letter"
-msgstr "Carta"
-
-msgid "Library"
-msgstr "Biblioteca"
-
-msgid "Light"
-msgstr "Claro"
-
-msgid "Lines, tax and total"
-msgstr "Líneas, impuestos y total"
-
-msgid "Link"
-msgstr "Enlace"
-
-msgid "Look"
-msgstr "Aspecto"
-
-msgid "Made for paper people"
-msgstr "Hecho para gente de papel"
-
-msgid "Main menu"
-msgstr "Menú principal"
-
-msgid "Main menu (F10)"
-msgstr "Menú principal (F10)"
-
-msgid "Marks and averages"
-msgstr "Notas y promedios"
-
-msgid "Meeting notes"
-msgstr "Notas de la reunión"
-
-msgid "Money in and money out"
-msgstr "Dinero que entra y sale"
-
-msgid "More indent"
-msgstr "Aumentar sangría"
-
-msgid "Move an object"
-msgstr "Mover un objeto"
-
-msgid "New"
-msgstr "Nuevo"
-
-msgid "New document"
-msgstr "Documento nuevo"
-
-msgid "New slide"
-msgstr "Diapositiva nueva"
-
-msgid "Next match"
-msgstr "Coincidencia siguiente"
-
-msgid "Next sheet"
-msgstr "Hoja siguiente"
-
-msgid "Nothing matches"
-msgstr "Nada coincide con"
-
-msgid "Nothing starred yet."
-msgstr "Aún no hay favoritos."
-
-msgid "Numbered list"
-msgstr "Lista numerada"
-
-msgid "One title slide"
-msgstr "Una diapositiva de título"
-
-msgid "Open"
-msgstr "Abrir"
-
-msgid "Open a file (Ctrl+O)"
-msgstr "Abrir un archivo (Ctrl+O)"
-
-msgid "Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are."
-msgstr "Abre un archivo, suelta uno aquí o empieza algo nuevo. Voffice funciona sin conexión y tus archivos se quedan donde están."
-
-msgid "Open…"
-msgstr "Abrir…"
-
-msgid "Page break"
-msgstr "Salto de página"
-
-msgid "Page width"
-msgstr "Ancho de página"
-
-msgid "Password…"
-msgstr "Contraseña…"
-
-msgid "Paste without formats"
-msgstr "Pegar sin formatos"
-
-msgid "Pitch"
-msgstr "Presentación breve"
-
-msgid "Previous match"
-msgstr "Coincidencia anterior"
-
-msgid "Previous sheet"
-msgstr "Hoja anterior"
-
-msgid "Print"
-msgstr "Imprimir"
-
-msgid "Print…"
-msgstr "Imprimir…"
-
-msgid "Proposal"
-msgstr "Propuesta"
-
-msgid "Quit"
-msgstr "Salir"
-
-msgid "Real size"
-msgstr "Tamaño real"
-
-msgid "Receipts for a trip"
-msgstr "Recibos de un viaje"
-
-msgid "Recent"
-msgstr "Recientes"
-
-msgid "Recent files"
-msgstr "Archivos recientes"
-
-msgid "Record changes"
-msgstr "Registrar cambios"
-
-msgid "Redo"
-msgstr "Rehacer"
-
-msgid "Replace"
-msgstr "Reemplazar"
-
-msgid "Report"
-msgstr "Informe"
-
-msgid "Résumé"
-msgstr "Currículum"
-
-msgid "Save"
-msgstr "Guardar"
-
-msgid "Save as"
-msgstr "Guardar como"
-
-msgid "Save as…"
-msgstr "Guardar como…"
-
-msgid "Search"
-msgstr "Buscar"
-
-msgid "Sections"
-msgstr "Secciones"
-
-msgid "Select the column"
-msgstr "Seleccionar la columna"
-
-msgid "Select the row"
-msgstr "Seleccionar la fila"
-
-msgid "Settings"
-msgstr "Ajustes"
-
-msgid "Sheets"
-msgstr "Hojas"
-
-msgid "Show in folder"
-msgstr "Mostrar en la carpeta"
-
-msgid "Sidebar"
-msgstr "Barra lateral"
-
-msgid "Slides"
-msgstr "Diapositivas"
-
-msgid "Smaller text"
-msgstr "Texto más pequeño"
-
-msgid "Something new"
-msgstr "Algo nuevo"
-
-msgid "Star a file and it waits for you here."
-msgstr "Marca un archivo y te esperará aquí."
-
-msgid "Starred"
-msgstr "Favoritos"
-
-msgid "Start from this slide"
-msgstr "Empezar desde esta diapositiva"
-
-msgid "Start the slide show"
-msgstr "Iniciar la presentación"
-
-msgid "Status update"
-msgstr "Informe de estado"
-
-msgid "Strikethrough"
-msgstr "Tachado"
-
-msgid "Subscript"
-msgstr "Subíndice"
-
-msgid "Sum"
-msgstr "Suma"
-
-msgid "Summary, parts and a table"
-msgstr "Resumen, partes y una tabla"
-
-msgid "Superscript"
-msgstr "Superíndice"
-
-msgid "Task list"
-msgstr "Lista de tareas"
-
-msgid "The pages of your documents stay white in both."
-msgstr "Las páginas de tus documentos se quedan blancas en ambos."
-
-msgid "THIS WEEK"
-msgstr "ESTA SEMANA"
-
-msgid "Throw away"
-msgstr "Descartar"
-
-msgid "Throw the unsaved work away?"
-msgstr "¿Descartar el trabajo sin guardar?"
-
-msgid "TODAY"
-msgstr "HOY"
-
-msgid "Try fewer letters, or open the file with Ctrl+O."
-msgstr "Prueba con menos letras o abre el archivo con Ctrl+O."
-
-msgid "Underline"
-msgstr "Subrayado"
-
-msgid "Undo"
-msgstr "Deshacer"
-
-msgid "Voffice keeps this list on this computer only."
-msgstr "Voffice guarda esta lista solo en este ordenador."
-
-msgid "Voffice opens files from this computer only."
-msgstr "Voffice solo abre archivos de este ordenador."
-
-msgid "When, where and what"
-msgstr "Cuándo, dónde y qué"
-
-msgid "Who does what, by when"
-msgstr "Quién hace qué y para cuándo"
-
-msgid "Whole page"
-msgstr "Página entera"
-
-msgid "Work, school and skills"
-msgstr "Trabajo, estudios y habilidades"
-
-msgid "YESTERDAY"
-msgstr "AYER"
-
-msgid "You cannot get it back after this."
-msgstr "Después no podrás recuperarlo."
-
-msgid "Zoom in"
-msgstr "Acercar"
-
-msgid "Zoom out"
-msgstr "Alejar"
-
+#: crates/app/src/word/tools.rs
 msgid "1.15 lines"
 msgstr ""
 
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/word/tools.rs
 msgid "1.5 lines"
 msgstr ""
 
+#: crates/app/src/deck/tools.rs
+msgid "1½ points"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
 msgid "25 % of the text"
 msgstr ""
 
+#: crates/app/src/deck/tools.rs
+msgid "3 points"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
 msgid "50 % of the text"
 msgstr ""
 
+#: crates/app/src/deck/tools.rs
+msgid "6 points"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
 msgid "75 % of the text"
 msgstr ""
 
+#: crates/app/src/library.rs
+msgid "A clean desk."
+msgstr "Un escritorio limpio."
+
+#: crates/app/src/library.rs
+#: crates/app/src/window.rs
+msgid "About Voffice"
+msgstr "Acerca de Voffice"
+
+#: crates/app/src/settings.rs
 msgid "About you"
 msgstr "Sobre usted"
 
+#: crates/app/src/pdf/tools.rs
+msgid "Add an empty page"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Add pages from a file…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Address, date and closing"
+msgstr "Dirección, fecha y despedida"
+
+#: crates/app/src/library.rs
+msgid "Agenda, notes, next steps"
+msgstr "Orden del día, notas, próximos pasos"
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/word/tools.rs
 msgid "Align left"
 msgstr ""
 
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/word/tools.rs
 msgid "Align right"
 msgstr ""
 
-msgid "As in the style"
+#: crates/app/src/sheet/tools.rs
+msgid "All functions…"
 msgstr ""
 
-msgid "Bookmark…"
+#: crates/app/src/sheet/tools.rs
+msgid "All lines"
 msgstr ""
 
-msgid "Centimetres"
-msgstr "Centímetros"
+#: crates/app/src/library.rs
+msgid "An empty page"
+msgstr "Una página vacía"
 
-msgid "Centre"
+#: crates/app/src/library.rs
+msgid "An idea in a few slides"
+msgstr "Una idea en pocas diapositivas"
+
+#: crates/app/src/deck/dialogs.rs
+msgid "Animations of this slide"
 msgstr ""
 
-msgid "Check"
-msgstr "Revisar"
-
-msgid "Check grammar and words…"
-msgstr "Revisar gramática y palabras…"
-
-msgid "Close"
-msgstr "Cerrar"
-
-msgid "Columns of equal width"
-msgstr ""
-
-msgid "Comment…"
-msgstr ""
-
-msgid "CSV, the current sheet only"
-msgstr "CSV, solo la hoja actual"
-
-msgid "Delete column"
-msgstr ""
-
-msgid "Delete row"
-msgstr ""
-
-msgid "Delete table"
-msgstr ""
-
-msgid "Double"
-msgstr ""
-
-msgid "Endnote…"
-msgstr ""
-
-msgid "Excel workbook"
-msgstr "Libro de Excel"
-
-msgid "File"
-msgstr "Archivo"
-
-msgid "First row on every page"
-msgstr ""
-
-msgid "Fit columns to text"
-msgstr ""
-
-msgid "Fixed. Run the check again for the rest."
-msgstr "Corregido. Revise de nuevo para el resto."
-
-msgid "Footnote…"
-msgstr ""
-
-msgid "Full width"
-msgstr ""
-
-msgid "Grammar and style"
-msgstr "Gramática y estilo"
-
-msgid "Header and footer…"
-msgstr ""
-
-msgid "Inches"
-msgstr "Pulgadas"
-
-msgid "Insert column left"
-msgstr ""
-
-msgid "Insert column right"
-msgstr ""
-
-msgid "Insert row above"
-msgstr ""
-
-msgid "Insert row below"
-msgstr ""
-
-msgid "Justify"
-msgstr ""
-
-msgid "Large first letter"
-msgstr ""
-
-msgid "Lines on or off"
-msgstr ""
-
-msgid "Link…"
-msgstr ""
-
-msgid "lower case"
-msgstr ""
-
-msgid "Markdown"
-msgstr "Markdown"
-
-msgid "Merge cells"
-msgstr ""
-
-msgid "Millimetres"
-msgstr "Milímetros"
-
-msgid "Minutes between automatic saves"
-msgstr "Minutos entre guardados automáticos"
-
-msgid "New documents save as"
-msgstr "Los documentos nuevos se guardan como"
-
-msgid "New sheets save as"
-msgstr "Las hojas nuevas se guardan como"
-
-msgid "New slides save as"
-msgstr "Las presentaciones nuevas se guardan como"
-
-msgid "Nothing found."
-msgstr "No se encontró nada."
-
-msgid "Only files that already have a name. A save that would leave something out still asks first."
-msgstr "Solo archivos que ya tienen nombre. Un guardado que omita algo sigue preguntando primero."
-
-msgid "OpenDocument presentation"
-msgstr "Presentación OpenDocument"
-
-msgid "OpenDocument spreadsheet"
-msgstr "Hoja de cálculo OpenDocument"
-
-msgid "OpenDocument text"
-msgstr "Texto OpenDocument"
-
-msgid "Other words for"
-msgstr "Otras palabras para"
-
-msgid "Page setup…"
-msgstr ""
-
-msgid "Paragraph"
-msgstr "Párrafo"
-
-msgid "Paragraph…"
-msgstr ""
-
-msgid "Picture…"
-msgstr ""
-
-msgid "Plain text"
-msgstr "Texto sin formato"
-
-msgid "PowerPoint presentation"
-msgstr "Presentación de PowerPoint"
-
-msgid "Replace…"
-msgstr ""
-
-msgid "Rich text"
-msgstr "Texto enriquecido"
-
-msgid "Save as a file…"
-msgstr ""
-
-msgid "Save automatically"
-msgstr "Guardar automáticamente"
-
-msgid "Saving"
-msgstr "Guardado"
-
-msgid "Section break"
-msgstr ""
-
-msgid "Sentence case"
-msgstr ""
-
-msgid "Single"
-msgstr ""
-
-msgid "Small capitals"
-msgstr ""
-
-msgid "Sort rows A to Z"
-msgstr ""
-
-msgid "Sort rows Z to A"
-msgstr ""
-
-msgid "Spelling is not checked yet: Voffice has no dictionary of its own on Linux."
-msgstr "La ortografía aún no se revisa: Voffice no tiene diccionario propio en Linux."
-
-msgid "Split cell"
-msgstr ""
-
-msgid "Text at the bottom"
-msgstr ""
-
-msgid "Text at the top"
-msgstr ""
-
-msgid "Text box…"
-msgstr ""
-
-msgid "Text in the middle"
-msgstr ""
-
-msgid "The thesaurus does not know this word."
-msgstr "El tesauro no conoce esta palabra."
-
-msgid "Title Case"
-msgstr ""
-
-msgid "Today's date"
-msgstr ""
-
-msgid "Turn right"
-msgstr ""
-
-msgid "Units"
-msgstr "Unidades"
-
-msgid "UPPER CASE"
-msgstr ""
-
-msgid "Use"
-msgstr "Usar"
-
-msgid "Web page"
-msgstr "Página web"
-
-msgid "Word document"
-msgstr "Documento de Word"
-
-msgid "Your name"
-msgstr "Su nombre"
-
+#: crates/app/src/window.rs
 msgid "Another program has this file open: {who}. Saving here asks first if it changes."
 msgstr "Otro programa tiene este archivo abierto: {who}. Al guardar aquí se preguntará primero si cambia."
 
-msgid "Clear contents"
+#: crates/app/src/sheet/tools.rs
+msgid "Around"
 msgstr ""
 
-msgid "Column width…"
+#: crates/app/src/pdf/tools.rs
+msgid "Arrow"
 msgstr ""
 
-msgid "Common text sizes"
+#: crates/app/src/deck/tools.rs
+msgid "Arrow at both ends"
 msgstr ""
 
-msgid "Contents"
+#: crates/app/src/deck/tools.rs
+msgid "Arrow at the end"
 msgstr ""
 
-msgid "Copy"
+#: crates/app/src/sheet/tools.rs
+msgid "Arrows"
 msgstr ""
 
-msgid "Copy the page as a picture"
+#: crates/app/src/word/tools.rs
+msgid "As in the style"
 msgstr ""
 
-msgid "Crop…"
+#: crates/app/src/settings.rs
+msgid "As the system"
+msgstr "Como el sistema"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Automatic"
 msgstr ""
 
-msgid "Cut"
+#: crates/app/src/sheet/tools.rs
+msgid "Average"
 msgstr ""
 
-msgid "Delete"
+#: crates/app/src/deck/tools.rs
+msgid "Background picture…"
 msgstr ""
 
-msgid "Delete chart"
+#: crates/app/src/deck/tools.rs
+msgid "Background…"
 msgstr ""
 
-msgid "Delete columns"
+#: crates/app/src/deck/tools.rs
+msgid "Bar chart"
 msgstr ""
 
-msgid "Delete picture"
+#: crates/app/src/sheet/tools.rs
+msgid "Bars"
 msgstr ""
 
-msgid "Delete rows"
+#: crates/app/src/library.rs
+msgid "Blank document"
+msgstr "Documento en blanco"
+
+#: crates/app/src/library.rs
+msgid "Blank sheet"
+msgstr "Hoja en blanco"
+
+#: crates/app/src/library.rs
+msgid "Blank slides"
+msgstr "Diapositivas en blanco"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Blue"
 msgstr ""
 
-msgid "Delete slide"
+#: crates/app/src/settings.rs
+msgid "Body text"
+msgstr "Texto principal"
+
+#: crates/app/src/settings.rs
+msgid "Bold"
+msgstr "Negrita"
+
+#: crates/app/src/word/tools.rs
+msgid "Bookmark…"
 msgstr ""
 
-msgid "Delete the mark"
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Bottom"
 msgstr ""
 
-msgid "Description for screen readers…"
+#: crates/app/src/pdf/tools.rs
+msgid "Box"
 msgstr ""
 
-msgid "Document"
-msgstr "Documento"
-
-msgid "Duplicate slide"
+#: crates/app/src/deck/tools.rs
+msgid "Bring forward"
 msgstr ""
 
-msgid "Edit text"
+#: crates/app/src/deck/tools.rs
+msgid "Bring to front"
 msgstr ""
 
-msgid "Edit the comment…"
+#: crates/app/src/library.rs
+msgid "Budget"
+msgstr "Presupuesto"
+
+#: crates/app/src/settings.rs
+msgid "Bulleted list"
+msgstr "Lista con viñetas"
+
+#: crates/app/src/library.rs
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: crates/app/src/settings.rs
+msgid "Centimetres"
+msgstr "Centímetros"
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Centre"
 msgstr ""
 
-msgid "Edit the numbers…"
-msgstr ""
+#: crates/app/src/settings.rs
+msgid "Change case"
+msgstr "Cambiar mayúsculas"
 
-msgid "Edit the table…"
-msgstr ""
-
-msgid "Find a function"
-msgstr "Buscar una función"
-
-msgid "Find a value"
-msgstr "Buscar un valor"
-
-msgid "Fit to text"
-msgstr ""
-
-msgid "Font"
-msgstr ""
-
-msgid "Fonts"
-msgstr ""
-
-msgid "Functions"
-msgstr ""
-
-msgid "Go to"
-msgstr ""
-
-msgid "Hide columns"
-msgstr ""
-
-msgid "Hide rows"
-msgstr ""
-
-msgid "Highlight"
-msgstr ""
-
-msgid "Insert columns left"
-msgstr ""
-
-msgid "Insert rows above"
-msgstr ""
-
-msgid "Insert table"
-msgstr ""
-
-msgid "Notes for the speaker"
-msgstr ""
-
-msgid "Note…"
-msgstr ""
-
-msgid "Pages"
-msgstr "Páginas"
-
-msgid "Paragraph style"
-msgstr ""
-
-msgid "Password"
-msgstr "Contraseña"
-
-msgid "Paste"
-msgstr ""
-
-msgid "Paste formats"
-msgstr ""
-
-msgid "Paste turned"
-msgstr ""
-
-msgid "Paste values"
-msgstr ""
-
-msgid "PDF pages"
-msgstr "Páginas PDF"
-
-msgid "Picture"
-msgstr "Imagen"
-
-msgid "Place in the document. Go to another one."
-msgstr "Lugar en el documento. Ir a otro."
-
-msgid "Present"
-msgstr "Presentar"
-
-msgid "Replace picture…"
-msgstr ""
-
-msgid "Replace with"
-msgstr ""
-
-msgid "Row height…"
-msgstr ""
-
-msgid "Save picture…"
-msgstr ""
-
-msgid "Select all"
-msgstr ""
-
-msgid "Sheet"
-msgstr "Hoja"
-
-msgid "Show hidden columns"
-msgstr ""
-
-msgid "Show hidden rows"
-msgstr ""
-
-msgid "Slide"
-msgstr "Diapositiva"
-
-msgid "Slide show"
-msgstr "Presentación"
-
-msgid "Sort A to Z"
-msgstr ""
-
-msgid "Sort Z to A"
-msgstr ""
-
-msgid "Strike out"
-msgstr ""
-
-msgid "Table size. Use the arrow keys and Enter."
-msgstr "Tamaño de la tabla. Use las flechas y Enter."
-
-msgid "Text size"
-msgstr ""
-
-msgid "Title…"
-msgstr ""
-
-msgid "Turn left"
-msgstr ""
-
-msgid "Use the selected cells"
-msgstr ""
-
-msgid "Values for this cell"
-msgstr ""
-
-msgid "Whole picture"
-msgstr ""
-
-msgid "Zoom"
-msgstr "Zoom"
-
+#: crates/app/src/word/dialogs.rs
 msgid "Characters"
 msgstr "Caracteres"
 
+#: crates/app/src/word/dialogs.rs
 msgid "Characters without spaces"
 msgstr "Caracteres sin espacios"
 
+#: crates/app/src/word/dialogs.rs
+msgid "Check"
+msgstr "Revisar"
+
+#: crates/app/src/word/tools.rs
+msgid "Check grammar and words…"
+msgstr "Revisar gramática y palabras…"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Check the signatures"
+msgstr ""
+
+#: crates/app/src/pdf/fields.rs
+msgid "Choices"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Clear contents"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/tools.rs
+msgid "Clear formats"
+msgstr "Borrar formatos"
+
+#: crates/app/src/settings.rs
+msgid "Clear the list"
+msgstr "Vaciar la lista"
+
+#: crates/app/src/word/dialogs.rs
+msgid "Close"
+msgstr "Cerrar"
+
+#: crates/app/src/settings.rs
+msgid "Close the window"
+msgstr "Cerrar la ventana"
+
+#: crates/app/src/deck/tools.rs
+msgid "Colour gradient…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Colours"
+msgstr "Colores"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Colours, low to high"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Column chart"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Column width…"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Columns left"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Columns of equal width"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Comment"
+msgstr "Comentario"
+
+#: crates/app/src/word/mod.rs
+#: crates/app/src/word/tools.rs
+msgid "Comment…"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Common text sizes"
+msgstr ""
+
+#: crates/app/src/pdf/panel.rs
+msgid "Contents"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Convert to PDF/A"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/pdf/mod.rs
+#: crates/app/src/picture.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Copy"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Copy the page as a picture"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Count"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/pdf/tools.rs
+msgid "Crop…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "CSV, the current sheet only"
+msgstr "CSV, solo la hoja actual"
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Cut"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Dark"
+msgstr "Oscuro"
+
+#: crates/app/src/deck/tools.rs
+msgid "Dashes"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Date of today"
+msgstr "Fecha de hoy"
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Delete"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete chart"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Delete column"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete columns"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete picture"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Delete row"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Delete rows"
+msgstr ""
+
+#: crates/app/src/deck/thumbs.rs
+msgid "Delete slide"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Delete table"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Delete the mark"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Description for screen readers…"
+msgstr ""
+
+#: crates/app/src/word/mod.rs
+msgid "Document"
+msgstr "Documento"
+
+#: crates/app/src/settings.rs
+msgid "Documents"
+msgstr "Documentos"
+
+#: crates/app/src/library.rs
+msgid "Done, doing, next"
+msgstr "Hecho, en curso, siguiente"
+
+#: crates/app/src/deck/tools.rs
+msgid "Dots"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Double"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Double line under"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/settings.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#: crates/app/src/deck/thumbs.rs
+msgid "Duplicate slide"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Earlier"
+msgstr "Antes"
+
+#: crates/app/src/library.rs
+msgid "EARLIER"
+msgstr "ANTES"
+
+#: crates/app/src/deck/mod.rs
+msgid "Edit text"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Edit the cell"
+msgstr "Editar la celda"
+
+#: crates/app/src/pdf/mod.rs
+msgid "Edit the comment…"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Edit the numbers…"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Edit the table…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Edit the text of an object"
+msgstr "Editar el texto de un objeto"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Ellipse"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Empty cells"
+msgstr "Celdas vacías"
+
+#: crates/app/src/settings.rs
+msgid "End of the data"
+msgstr "Fin de los datos"
+
+#: crates/app/src/word/tools.rs
+msgid "Endnote…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Event"
+msgstr "Evento"
+
+#: crates/app/src/settings.rs
+msgid "Every document"
+msgstr "Todos los documentos"
+
+#: crates/app/src/deck/tools.rs
+msgid "Exact place and size…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Excel workbook"
+msgstr "Libro de Excel"
+
+#: crates/app/src/library.rs
+msgid "Expenses"
+msgstr "Gastos"
+
+#: crates/app/src/window.rs
+msgid "Export as PDF…"
+msgstr "Exportar como PDF…"
+
+#: crates/app/src/deck/commands.rs
+msgid "F5"
+msgstr ""
+
+#: crates/app/src/word/commands.rs
+msgid "F7"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "File"
+msgstr "Archivo"
+
+#: crates/app/src/library.rs
+#: crates/app/src/settings.rs
+msgid "Files"
+msgstr "Archivos"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Fill down"
+msgstr "Rellenar hacia abajo"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Fill right"
+msgstr "Rellenar hacia la derecha"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Filter"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/window.rs
+msgid "Find"
+msgstr "Buscar"
+
+#: crates/app/src/library.rs
+msgid "Find a file by name"
+msgstr "Buscar un archivo por nombre"
+
+#: crates/app/src/sheet/dialogs.rs
+msgid "Find a function"
+msgstr "Buscar una función"
+
+#: crates/app/src/sheet/filter.rs
+msgid "Find a value"
+msgstr "Buscar un valor"
+
+#: crates/app/src/sheet/tools.rs
+msgid "First column"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "First row"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "First row on every page"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Fit columns to text"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Fit to text"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Fix the marks on the pages…"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Fixed. Run the check again for the rest."
+msgstr "Corregido. Revise de nuevo para el resto."
+
+#: crates/app/src/ui.rs
+msgid "Font"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Fonts"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Footnote"
+msgstr "Nota al pie"
+
+#: crates/app/src/word/tools.rs
+msgid "Footnote…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/window.rs
+msgid "Full screen"
+msgstr "Pantalla completa"
+
+#: crates/app/src/word/tools.rs
+msgid "Full width"
+msgstr ""
+
+#: crates/app/src/sheet/dialogs.rs
+#: crates/app/src/sheet/typing.rs
+msgid "Functions"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Get it back"
+msgstr "Recuperarlo"
+
+#: crates/app/src/window.rs
+msgid "Go to"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Goal, plan and price"
+msgstr "Objetivo, plan y precio"
+
+#: crates/app/src/library.rs
+msgid "Goals, steps, practice"
+msgstr "Objetivos, pasos, práctica"
+
+#: crates/app/src/library.rs
+msgid "Grades"
+msgstr "Notas"
+
+#: crates/app/src/word/dialogs.rs
+msgid "Grammar and style"
+msgstr "Gramática y estilo"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Green"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Grid lines"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Group"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Header and footer…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Heading 1 to 4"
+msgstr "Título 1 a 4"
+
+#: crates/app/src/word/panel.rs
+msgid "Headings"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Hide"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Hide columns"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Hide in the show"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Hide rows"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Highlight"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Highlight cells…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Home"
+msgstr "Inicio"
+
+#: crates/app/src/settings.rs
+msgid "Inches"
+msgstr "Pulgadas"
+
+#: crates/app/src/word/tools.rs
+msgid "Insert column left"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Insert column right"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Insert columns left"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Insert row above"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Insert row below"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Insert rows above"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Insert table"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Invoice"
+msgstr "Factura"
+
+#: crates/app/src/settings.rs
+msgid "Italic"
+msgstr "Cursiva"
+
+#: crates/app/src/word/tools.rs
+msgid "Justify"
+msgstr ""
+
+#: crates/app/src/library.rs
+#: crates/app/src/window.rs
+msgid "Keyboard shortcuts"
+msgstr "Atajos de teclado"
+
+#: crates/app/src/word/tools.rs
+msgid "Large first letter"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Larger text"
+msgstr "Texto más grande"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Largest"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Largest 10"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Layout…"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Left"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Left, centre, right, justify"
+msgstr "Izquierda, centro, derecha, justificado"
+
+#: crates/app/src/settings.rs
+msgid "Less indent"
+msgstr "Reducir sangría"
+
+#: crates/app/src/library.rs
+msgid "Lesson"
+msgstr "Lección"
+
+#: crates/app/src/library.rs
+msgid "Letter"
+msgstr "Carta"
+
+#: crates/app/src/settings.rs
+msgid "Library"
+msgstr "Biblioteca"
+
+#: crates/app/src/settings.rs
+msgid "Light"
+msgstr "Claro"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Line"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Line chart"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Line over"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Line under"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Lines on or off"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Lines, tax and total"
+msgstr "Líneas, impuestos y total"
+
+#: crates/app/src/settings.rs
+msgid "Link"
+msgstr "Enlace"
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/word/mod.rs
+#: crates/app/src/word/tools.rs
+msgid "Link…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Look"
+msgstr "Aspecto"
+
+#: crates/app/src/word/tools.rs
+msgid "lower case"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Made for paper people"
+msgstr "Hecho para gente de papel"
+
+#: crates/app/src/library.rs
+#: crates/app/src/window.rs
+msgid "Main menu"
+msgstr "Menú principal"
+
+#: crates/app/src/library.rs
+msgid "Main menu (F10)"
+msgstr "Menú principal (F10)"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Make the file smaller"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Markdown"
+msgstr "Markdown"
+
+#: crates/app/src/library.rs
+msgid "Marks and averages"
+msgstr "Notas y promedios"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Medium"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Meeting notes"
+msgstr "Notas de la reunión"
+
+#: crates/app/src/word/tools.rs
+msgid "Merge cells"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Middle"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Millimetres"
+msgstr "Milímetros"
+
+#: crates/app/src/settings.rs
+msgid "Minutes between automatic saves"
+msgstr "Minutos entre guardados automáticos"
+
+#: crates/app/src/deck/tools.rs
+msgid "Mirror left to right"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Mirror top to bottom"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Money in and money out"
+msgstr "Dinero que entra y sale"
+
+#: crates/app/src/settings.rs
+msgid "More indent"
+msgstr "Aumentar sangría"
+
+#: crates/app/src/settings.rs
+msgid "Move an object"
+msgstr "Mover un objeto"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Move left"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Move right"
+msgstr ""
+
+#: crates/app/src/sheet/typing.rs
+msgid "Name of the cell"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "New"
+msgstr "Nuevo"
+
+#: crates/app/src/settings.rs
+msgid "New document"
+msgstr "Documento nuevo"
+
+#: crates/app/src/settings.rs
+msgid "New documents save as"
+msgstr "Los documentos nuevos se guardan como"
+
+#: crates/app/src/sheet/tools.rs
+msgid "New sheet"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "New sheets save as"
+msgstr "Las hojas nuevas se guardan como"
+
+#: crates/app/src/deck/thumbs.rs
+#: crates/app/src/settings.rs
+msgid "New slide"
+msgstr "Diapositiva nueva"
+
+#: crates/app/src/settings.rs
+msgid "New slides save as"
+msgstr "Las presentaciones nuevas se guardan como"
+
+#: crates/app/src/settings.rs
+msgid "Next match"
+msgstr "Coincidencia siguiente"
+
+#: crates/app/src/settings.rs
+msgid "Next sheet"
+msgstr "Hoja siguiente"
+
+#: crates/app/src/sheet/tools.rs
+msgid "No lines"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Notes for the speaker"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Note…"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Nothing"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Nothing found."
+msgstr "No se encontró nada."
+
+#: crates/app/src/library.rs
+msgid "Nothing matches"
+msgstr "Nada coincide con"
+
+#: crates/app/src/library.rs
+msgid "Nothing starred yet."
+msgstr "Aún no hay favoritos."
+
+#: crates/app/src/settings.rs
+msgid "Numbered list"
+msgstr "Lista numerada"
+
+#: crates/app/src/library.rs
+msgid "One title slide"
+msgstr "Una diapositiva de título"
+
+#: crates/app/src/settings.rs
+msgid "Only files that already have a name. A save that would leave something out still asks first."
+msgstr "Solo archivos que ya tienen nombre. Un guardado que omita algo sigue preguntando primero."
+
+#: crates/app/src/settings.rs
+msgid "Open"
+msgstr "Abrir"
+
+#: crates/app/src/library.rs
+msgid "Open a file (Ctrl+O)"
+msgstr "Abrir un archivo (Ctrl+O)"
+
+#: crates/app/src/library.rs
+msgid "Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are."
+msgstr "Abre un archivo, suelta uno aquí o empieza algo nuevo. Voffice funciona sin conexión y tus archivos se quedan donde están."
+
+#: crates/app/src/settings.rs
+msgid "OpenDocument presentation"
+msgstr "Presentación OpenDocument"
+
+#: crates/app/src/settings.rs
+msgid "OpenDocument spreadsheet"
+msgstr "Hoja de cálculo OpenDocument"
+
+#: crates/app/src/settings.rs
+msgid "OpenDocument text"
+msgstr "Texto OpenDocument"
+
+#: crates/app/src/library.rs
+msgid "Open…"
+msgstr "Abrir…"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Orange"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Other words for"
+msgstr "Otras palabras para"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Over the average"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Own format…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Page break"
+msgstr "Salto de página"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Page numbers…"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Page setup…"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Page width"
+msgstr "Ancho de página"
+
+#: crates/app/src/pdf/panel.rs
+#: crates/app/src/word/dialogs.rs
+msgid "Pages"
+msgstr "Páginas"
+
+#: crates/app/src/word/dialogs.rs
+msgid "Paragraph"
+msgstr "Párrafo"
+
+#: crates/app/src/word/tools.rs
+msgid "Paragraph style"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
 msgid "Paragraphs"
 msgstr "Párrafos"
 
+#: crates/app/src/word/tools.rs
+msgid "Paragraph…"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Password"
+msgstr "Contraseña"
+
+#: crates/app/src/window.rs
+msgid "Password…"
+msgstr "Contraseña…"
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Paste"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Paste formats"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Paste turned"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Paste values"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/mod.rs
+msgid "Paste without formats"
+msgstr "Pegar sin formatos"
+
+#: crates/app/src/pdf/mod.rs
+msgid "PDF pages"
+msgstr "Páginas PDF"
+
+#: crates/app/src/picture.rs
+msgid "Picture"
+msgstr "Imagen"
+
+#: crates/app/src/sheet/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Picture…"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Pie chart"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Pink"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Pitch"
+msgstr "Presentación breve"
+
+#: crates/app/src/window.rs
+msgid "Place in the document. Go to another one."
+msgstr "Lugar en el documento. Ir a otro."
+
+#: crates/app/src/deck/tools.rs
+msgid "Plain"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Plain text"
+msgstr "Texto sin formato"
+
+#: crates/app/src/settings.rs
+msgid "PowerPoint presentation"
+msgstr "Presentación de PowerPoint"
+
+#: crates/app/src/window.rs
+msgid "Present"
+msgstr "Presentar"
+
+#: crates/app/src/settings.rs
+msgid "Previous match"
+msgstr "Coincidencia anterior"
+
+#: crates/app/src/settings.rs
+msgid "Previous sheet"
+msgstr "Hoja anterior"
+
+#: crates/app/src/settings.rs
+msgid "Print"
+msgstr "Imprimir"
+
+#: crates/app/src/window.rs
+msgid "Print…"
+msgstr "Imprimir…"
+
+#: crates/app/src/library.rs
+msgid "Proposal"
+msgstr "Propuesta"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Protect the sheet"
+msgstr ""
+
+#: crates/app/src/library.rs
+#: crates/app/src/settings.rs
+msgid "Quit"
+msgstr "Salir"
+
+#: crates/app/src/picture.rs
+#: crates/app/src/settings.rs
+msgid "Real size"
+msgstr "Tamaño real"
+
+#: crates/app/src/library.rs
+msgid "Receipts for a trip"
+msgstr "Recibos de un viaje"
+
+#: crates/app/src/library.rs
+msgid "Recent"
+msgstr "Recientes"
+
+#: crates/app/src/settings.rs
+msgid "Recent files"
+msgstr "Archivos recientes"
+
+#: crates/app/src/settings.rs
+msgid "Record changes"
+msgstr "Registrar cambios"
+
+#: crates/app/src/settings.rs
+msgid "Redo"
+msgstr "Rehacer"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Remove duplicate rows"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Remove from the selected cells"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Remove the rule for entries"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Rename…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/window.rs
+msgid "Replace"
+msgstr "Reemplazar"
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Replace picture…"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Replace with"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Replace…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Report"
+msgstr "Informe"
+
+#: crates/app/src/settings.rs
+msgid "Rich text"
+msgstr "Texto enriquecido"
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Right"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Row height…"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Rows above"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Rows and columns before the cell"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Rule for entries…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Résumé"
+msgstr "Currículum"
+
+#: crates/app/src/deck/tools.rs
+msgid "Same space across"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Same space down"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/window.rs
+msgid "Save"
+msgstr "Guardar"
+
+#: crates/app/src/settings.rs
+msgid "Save as"
+msgstr "Guardar como"
+
+#: crates/app/src/word/tools.rs
+msgid "Save as a file…"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Save as…"
+msgstr "Guardar como…"
+
+#: crates/app/src/settings.rs
+msgid "Save automatically"
+msgstr "Guardar automáticamente"
+
+#: crates/app/src/deck/mod.rs
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Save picture…"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Save the pages as a file…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Saving"
+msgstr "Guardado"
+
+#: crates/app/src/library.rs
+msgid "Search"
+msgstr "Buscar"
+
+#: crates/app/src/word/tools.rs
+msgid "Section break"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Sections"
+msgstr "Secciones"
+
+#: crates/app/src/pdf/mod.rs
+#: crates/app/src/word/mod.rs
+msgid "Select all"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Select the column"
+msgstr "Seleccionar la columna"
+
+#: crates/app/src/settings.rs
+msgid "Select the row"
+msgstr "Seleccionar la fila"
+
+#: crates/app/src/word/dialogs.rs
 msgid "Selection"
 msgstr "Selección"
 
+#: crates/app/src/deck/tools.rs
+msgid "Send backward"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Send to back"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Sentence case"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
 msgid "Sentences"
 msgstr "Oraciones"
 
+#: crates/app/src/library.rs
+#: crates/app/src/window.rs
+msgid "Settings"
+msgstr "Ajustes"
+
+#: crates/app/src/deck/tools.rs
+msgid "Shadow"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Shapes and lines"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Sheet"
+msgstr "Hoja"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/sheet/tabs.rs
+msgid "Sheets"
+msgstr "Hojas"
+
+#: crates/app/src/sheet/mod.rs
+msgid "Show hidden columns"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Show hidden rows"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Show hidden sheet…"
+msgstr ""
+
+#: crates/app/src/window.rs
+msgid "Show in folder"
+msgstr "Mostrar en la carpeta"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Shrink to fit"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+#: crates/app/src/pdf/dialogs.rs
+msgid "Signature pad"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Single"
+msgstr ""
+
+#: crates/app/src/deck/mod.rs
+msgid "Slide"
+msgstr "Diapositiva"
+
+#: crates/app/src/deck/tools.rs
+msgid "Slide numbers"
+msgstr ""
+
+#: crates/app/src/deck/show.rs
+msgid "Slide show"
+msgstr "Presentación"
+
+#: crates/app/src/deck/tools.rs
+msgid "Slide size…"
+msgstr ""
+
+#: crates/app/src/deck/thumbs.rs
+#: crates/app/src/settings.rs
+msgid "Slides"
+msgstr "Diapositivas"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Slope up"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Small capitals"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Smaller text"
+msgstr "Texto más pequeño"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Smallest"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Smallest 10"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Solid"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Something new"
+msgstr "Algo nuevo"
+
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Sort A to Z"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Sort rows A to Z"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Sort rows Z to A"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Sort Z to A"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Sort…"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Spelling is not checked yet: Voffice has no dictionary of its own on Linux."
+msgstr "La ortografía aún no se revisa: Voffice no tiene diccionario propio en Linux."
+
+#: crates/app/src/word/tools.rs
+msgid "Split cell"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Split into files…"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Split text into columns…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Star a file and it waits for you here."
+msgstr "Marca un archivo y te esperará aquí."
+
+#: crates/app/src/library.rs
+msgid "Starred"
+msgstr "Favoritos"
+
+#: crates/app/src/settings.rs
+msgid "Start from this slide"
+msgstr "Empezar desde esta diapositiva"
+
+#: crates/app/src/settings.rs
+msgid "Start the slide show"
+msgstr "Iniciar la presentación"
+
+#: crates/app/src/library.rs
+msgid "Status update"
+msgstr "Informe de estado"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Straight"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+msgid "Strike out"
+msgstr ""
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Strikethrough"
+msgstr "Tachado"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Subscript"
+msgstr "Subíndice"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Sum"
+msgstr "Suma"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Summary table…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Summary, parts and a table"
+msgstr "Resumen, partes y una tabla"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Superscript"
+msgstr "Superíndice"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Tab colour…"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Table size. Use the arrow keys and Enter."
+msgstr "Tamaño de la tabla. Use las flechas y Enter."
+
+#: crates/app/src/library.rs
+msgid "Task list"
+msgstr "Lista de tareas"
+
+#: crates/app/src/word/tools.rs
+msgid "Text at the bottom"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Text at the top"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Text box…"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Text in the middle"
+msgstr ""
+
+#: crates/app/src/ui.rs
+msgid "Text size"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "The pages of your documents stay white in both."
+msgstr "Las páginas de tus documentos se quedan blancas en ambos."
+
+#: crates/app/src/word/dialogs.rs
+msgid "The thesaurus does not know this word."
+msgstr "El tesauro no conoce esta palabra."
+
+#: crates/app/src/deck/tools.rs
+msgid "Theme…"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Thick"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Thick around"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Thin"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "THIS WEEK"
+msgstr "ESTA SEMANA"
+
+#: crates/app/src/library.rs
+msgid "Throw away"
+msgstr "Descartar"
+
+#: crates/app/src/library.rs
+msgid "Throw the unsaved work away?"
+msgstr "¿Descartar el trabajo sin guardar?"
+
+#: crates/app/src/deck/tools.rs
+msgid "Tight"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Time now"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Title and author…"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Title Case"
+msgstr ""
+
+#: crates/app/src/sheet/mod.rs
+msgid "Title…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "TODAY"
+msgstr "HOY"
+
+#: crates/app/src/sheet/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Today's date"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Top"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Traffic lights"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+msgid "Transition…"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "Try fewer letters, or open the file with Ctrl+O."
+msgstr "Prueba con menos letras o abre el archivo con Ctrl+O."
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/picture.rs
+msgid "Turn left"
+msgstr ""
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/picture.rs
+#: crates/app/src/word/mod.rs
+#: crates/app/src/word/tools.rs
+msgid "Turn right"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Turn up"
+msgstr ""
+
+#: crates/app/src/sheet/tools.rs
+msgid "Under the average"
+msgstr ""
+
+#: crates/app/src/pdf/mod.rs
+#: crates/app/src/settings.rs
+msgid "Underline"
+msgstr "Subrayado"
+
+#: crates/app/src/settings.rs
+msgid "Undo"
+msgstr "Deshacer"
+
+#: crates/app/src/deck/tools.rs
+msgid "Ungroup"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Units"
+msgstr "Unidades"
+
+#: crates/app/src/word/tools.rs
+msgid "UPPER CASE"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
+msgid "Use"
+msgstr "Usar"
+
+#: crates/app/src/sheet/mod.rs
+msgid "Use the selected cells"
+msgstr ""
+
+#: crates/app/src/sheet/dialogs.rs
+msgid "Values for this cell"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Very thick"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Voffice keeps this list on this computer only."
+msgstr "Voffice guarda esta lista solo en este ordenador."
+
+#: crates/app/src/lib.rs
+msgid "Voffice opens files from this computer only."
+msgstr "Voffice solo abre archivos de este ordenador."
+
+#: crates/app/src/pdf/tools.rs
+msgid "Watermark…"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Web page"
+msgstr "Página web"
+
+#: crates/app/src/library.rs
+msgid "When, where and what"
+msgstr "Cuándo, dónde y qué"
+
+#: crates/app/src/library.rs
+msgid "Who does what, by when"
+msgstr "Quién hace qué y para cuándo"
+
+#: crates/app/src/word/dialogs.rs
 msgid "Whole document"
 msgstr "Documento completo"
 
+#: crates/app/src/window.rs
+msgid "Whole page"
+msgstr "Página entera"
+
+#: crates/app/src/picture.rs
+msgid "Whole picture"
+msgstr ""
+
+#: crates/app/src/word/dialogs.rs
 msgid "Word count"
 msgstr "Recuento de palabras"
 
+#: crates/app/src/word/tools.rs
 msgid "Word count…"
 msgstr "Recuento de palabras…"
 
+#: crates/app/src/settings.rs
+msgid "Word document"
+msgstr "Documento de Word"
+
+#: crates/app/src/word/dialogs.rs
 msgid "Words"
 msgstr "Palabras"
+
+#: crates/app/src/library.rs
+msgid "Work, school and skills"
+msgstr "Trabajo, estudios y habilidades"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Wrap lines"
+msgstr ""
+
+#: crates/app/src/pdf/tools.rs
+msgid "Yellow"
+msgstr ""
+
+#: crates/app/src/library.rs
+msgid "YESTERDAY"
+msgstr "AYER"
+
+#: crates/app/src/library.rs
+msgid "You cannot get it back after this."
+msgstr "Después no podrás recuperarlo."
+
+#: crates/app/src/settings.rs
+msgid "Your name"
+msgstr "Su nombre"
+
+#: crates/app/src/window.rs
+msgid "Zoom"
+msgstr "Zoom"
+
+#: crates/app/src/settings.rs
+msgid "Zoom in"
+msgstr "Acercar"
+
+#: crates/app/src/settings.rs
+msgid "Zoom out"
+msgstr "Alejar"
+
+#: crates/app/src/deck/tools.rs
+msgid "¾ point"
+msgstr ""

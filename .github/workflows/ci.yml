@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -15,15 +16,16 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          persist-credentials: false
       - name: GTK and tools
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common adwaita-icon-theme fontconfig fonts-liberation fonts-crosextra-carlito xvfb dbus-x11 desktop-file-utils appstream
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
@@ -32,6 +34,8 @@ jobs:
           GSK_RENDERER: cairo
           GDK_BACKEND: x11
           GTK_A11Y: none
+      - name: Interface languages
+        run: python3 po/check.py --files
       - name: Desktop files
         run: |
           desktop-file-validate data/*.desktop
@@ -39,22 +43,23 @@ jobs:
   package:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          persist-credentials: false
       - name: GTK and tools
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common dpkg-dev xvfb dbus-x11
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Build the package
         run: bash packaging/build-deb.sh
       - name: Install it and open one file of each type
         run: |
           sudo apt-get install -qy --no-install-recommends ./target/voffice_*.deb
           bash packaging/smoke.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: voffice-deb
           path: target/voffice_*.deb
