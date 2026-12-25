@@ -36,6 +36,8 @@ The release workflow takes the notes for a version from its section here.
   A table row that is too high goes on on the next page between two
   lines. A save as .docx or .odt keeps all of this.
 - Text that a file hides stays hidden.
+- "Save automatically" saves some minutes after the first change. A
+  person who never stopped typing had no automatic save before.
 - Adding, deleting, renaming and moving a sheet, and bold and the like
   for several cells, use the same steps as the other Voffice apps.
 

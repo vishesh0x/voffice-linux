@@ -333,6 +333,13 @@ impl Later {
         self.0.replace(Some(id));
     }
 
+    /// As `run`, but a timer that runs goes on: work that never stops cannot put the call off.
+    pub fn keep(&self, ms: u64, f: impl FnOnce() + 'static) {
+        if self.0.borrow().is_none() {
+            self.run(ms, f);
+        }
+    }
+
     pub fn stop(&self) {
         if let Some(id) = self.0.borrow_mut().take() {
             id.remove();

@@ -455,11 +455,12 @@ impl DocWin {
         }
     }
 
-    /// With the setting on, a named file saves itself after a quiet spell.
+    /// With the setting on, a named file saves itself some minutes after the first change that is not saved.
     /// `save` still asks about anything a save would leave out, so an
     /// automatic save never drops parts in silence.
     fn schedule_autosave(&self) {
         if !crate::settings::autosave() || !self.dirty() {
+            self.autosave.stop();
             return;
         }
         let named = { let o = self.origin.borrow(); o.path.is_some() && !o.as_copy };
@@ -467,7 +468,7 @@ impl DocWin {
             return;
         }
         let me = self.me.clone();
-        self.autosave.run(crate::settings::autosave_minutes() * 60_000, move || {
+        self.autosave.keep(crate::settings::autosave_minutes() * 60_000, move || {
             if let Some(w) = me.upgrade() {
                 if w.dirty() && crate::settings::autosave() {
                     glib::spawn_future_local(async move { w.save().await; });
