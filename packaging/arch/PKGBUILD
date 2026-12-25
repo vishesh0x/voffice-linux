@@ -1,0 +1,48 @@
+# Maintainer: Vishesh Raghuvanshi <vishesh0x@gmail.com>
+#
+# Voffice for Arch Linux, built from the source tarball of the release.
+# packaging/build-arch.sh fills in pkgver (from Cargo.toml) and the
+# checksum of the tarball, and runs makepkg. This file is the template:
+# do not run makepkg on it as it is.
+pkgname=voffice
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Documents, sheets, slides and PDF files, offline"
+arch=('x86_64')
+url="https://github.com/vishesh0x/voffice-linux"
+license=('Apache-2.0' 'OFL-1.1')
+depends=(
+  'gtk4>=4.14' 'libadwaita>=1.5' 'glib2' 'cairo' 'pango' 'fontconfig'
+  'glibc' 'libgcc' 'hicolor-icon-theme' 'adwaita-icon-theme' 'librsvg'
+)
+makedepends=('cargo' 'python')
+optdepends=(
+  'noto-fonts: more scripts, such as Devanagari'
+  'noto-fonts-cjk: Chinese, Japanese and Korean text'
+  'noto-fonts-emoji: colour emoji'
+  'xdg-desktop-portal: open web addresses and folders in other programs'
+)
+# The link step of Rust does its own optimisation; the C flags for it break some crates.
+options=('!lto' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('@SHA256@')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export CARGO_TARGET_DIR=target
+  cargo build --release --frozen -p voffice
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  # shellcheck source=packaging/stage.sh
+  . packaging/stage.sh
+  stage_tree "$pkgdir"
+  python packaging/licenses.py > "$pkgdir/usr/share/doc/voffice/third-party.txt"
+  install -Dm644 docs/licenses/*.txt -t "$pkgdir/usr/share/licenses/$pkgname"
+}

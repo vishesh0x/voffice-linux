@@ -1,0 +1,142 @@
+name: Source tarball and Arch package
+# Makes the source tarball, builds it in an empty folder without git,
+# makes the Arch Linux package from it, and installs that package in a
+# clean Arch container. It publishes nothing. The release workflow calls
+# it; it also runs when the packaging changes on main, and by hand.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to build; empty for the commit of the run"
+        required: false
+        default: ""
+        type: string
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - "data/**"
+      - "Cargo.toml"
+      - ".github/workflows/source-and-arch.yml"
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: 0
+  DEBIAN_FRONTEND: noninteractive
+jobs:
+  tarball:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          submodules: true
+      - name: Packaging from the workflow commit
+        # A tag that is built again takes the later packaging fixes from
+        # the commit that this workflow runs from.
+        if: inputs.tag != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-src
+      - if: inputs.tag != ''
+        run: |
+          cp -r .workflow-src/packaging/. packaging/
+          rm -rf .workflow-src
+      - name: Tag matches the workspace version
+        if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          . packaging/stage.sh
+          test "v$(voffice_version)" = "$TAG" || {
+            echo "tag $TAG does not match Cargo.toml version $(voffice_version)" >&2
+            exit 1
+          }
+      - name: Make the source tarball
+        run: bash packaging/build-tarball.sh
+      - name: GTK and tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common adwaita-icon-theme xvfb dbus-x11
+      - name: Unpack it in an empty folder and build it there, without git
+        run: |
+          dir=$(mktemp -d)
+          tar -xzf target/voffice-*.tar.gz -C "$dir"
+          cd "$dir"/voffice-*
+          test ! -e .git && test ! -e core/.git
+          rustup show active-toolchain || rustup toolchain install
+          cargo build --release --locked -p voffice
+          VOFFICE=$PWD/target/release/voffice bash packaging/smoke.sh
+      - name: Checksum
+        run: cd target && for f in voffice-*.tar.gz; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-tarball
+          path: |
+            target/voffice-*.tar.gz
+            target/voffice-*.tar.gz.sha256
+          if-no-files-found: error
+  arch:
+    needs: tarball
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: voffice-tarball
+          path: target
+      - name: The packages that the PKGBUILD names
+        run: |
+          . packaging/arch/PKGBUILD
+          pacman -Syu --noconfirm --needed "${depends[@]}" "${makedepends[@]}" namcap
+      - name: Build the package as a normal user
+        run: |
+          useradd -m builder
+          chown -R builder: .
+          # The version of the tarball counts: it can be of an older tag.
+          v=$(basename target/voffice-*.tar.gz .tar.gz)
+          sed -i "/^\[workspace.package\]/,/^\[/s/^version = .*/version = \"${v#voffice-}\"/" Cargo.toml
+          runuser -u builder -- bash packaging/build-arch.sh --tarball
+      - name: What the package holds and needs
+        run: |
+          pacman -Qip target/voffice-*.pkg.tar.zst
+          pacman -Qlp target/voffice-*.pkg.tar.zst
+          namcap target/voffice-*.pkg.tar.zst
+      - name: Checksum
+        run: cd target && for f in voffice-*.pkg.tar.zst; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voffice-arch-x86_64
+          path: |
+            target/voffice-*.pkg.tar.zst
+            target/voffice-*.pkg.tar.zst.sha256
+          if-no-files-found: error
+  arch-install:
+    needs: arch
+    runs-on: ubuntu-24.04
+    container: archlinux:base
+    steps:
+      - run: pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          submodules: true
+      - uses: actions/download-artifact@v7
+        with:
+          name: voffice-arch-x86_64
+          path: dist
+      - name: Install it and check that it names all it needs
+        run: |
+          (cd dist && sha256sum -c ./*.sha256)
+          pacman -U --noconfirm dist/voffice-*.pkg.tar.zst
+          if ldd /usr/bin/voffice | grep "not found"; then exit 1; fi
+          voffice --version
+      - name: Open one file of each type
+        run: |
+          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth
+          bash packaging/smoke.sh

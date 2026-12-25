@@ -27,6 +27,12 @@ version=$(voffice_version)
 }
 name=voffice-$version
 
+# Is this file in the archive? The list goes to a file first: "tar -t | grep -q" fails with pipefail, because grep stops
+# at the name and tar cannot write the rest of its list.
+holds() { # archive name
+  tar -tf "$1" > "$work/list" && grep -qxF "$2" "$work/list"
+}
+
 # A tarball without the core does not build. Refuse to make one.
 [ -f core/rust/core/Cargo.toml ] || {
   echo "core/ is empty: run git submodule update --init --recursive first" >&2
@@ -44,7 +50,7 @@ trap 'rm -rf -- "$work"' EXIT
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
   git archive --recurse-submodules --prefix="$name/" HEAD \
     >"$work/archive.tar" 2>/dev/null &&
-  tar -tf "$work/archive.tar" | grep -qx "$name/core/rust/core/Cargo.toml"; then
+  holds "$work/archive.tar" "$name/core/rust/core/Cargo.toml"; then
   gzip -n <"$work/archive.tar" >"$work/$name.tar.gz"
 else
   dest=$work/$name
@@ -75,7 +81,7 @@ else
 fi
 
 # Check the core really is inside before the tarball counts as made.
-tar -tzf "$work/$name.tar.gz" | grep -qx "$name/core/rust/core/Cargo.toml" || {
+holds "$work/$name.tar.gz" "$name/core/rust/core/Cargo.toml" || {
   echo "the tarball has no core/rust/core/Cargo.toml; not keeping it" >&2
   exit 1
 }

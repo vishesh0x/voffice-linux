@@ -18,7 +18,8 @@ Get the package for your machine from the
 [releases](https://github.com/vishesh0x/voffice-linux/releases).
 Each package has a `.sha256` file next to it; check a download with
 `sha256sum -c FILE.sha256`. The `.deb` and `.rpm` need GTK 4.14 and
-libadwaita 1.5 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+).
+libadwaita 1.5 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+),
+and so does the Arch Linux package.
 The AppImage and the Flatpak carry their own libraries.
 
 Debian and Ubuntu (amd64, or arm64 on ARM):
@@ -31,6 +32,12 @@ Fedora and other RPM systems (x86_64, or aarch64 on ARM):
 
 ```
 sudo dnf install ./voffice-VERSION-1.x86_64.rpm
+```
+
+Arch Linux (x86_64):
+
+```
+sudo pacman -U ./voffice-VERSION-1-x86_64.pkg.tar.zst
 ```
 
 Any distribution, no install:
@@ -56,8 +63,8 @@ cargo build --release
 ```
 
 Then start Voffice from the list of programs, or type `voffice FILE`.
-Remove it with `sudo apt remove voffice`, `sudo dnf remove voffice`
-or `flatpak uninstall in.visheshraghuvanshi.Voffice`. A Snap package
+Remove it with `sudo apt remove voffice`, `sudo dnf remove voffice`,
+`sudo pacman -R voffice` or `flatpak uninstall in.visheshraghuvanshi.Voffice`. A Snap package
 (`snap/snapcraft.yaml`) exists but is experimental and is not in the
 releases yet. You can also build any package yourself, see below.
 
@@ -105,6 +112,9 @@ Every script reads the version from `Cargo.toml` and takes
 - AppImage: run `packaging/build-appimage.sh`; it downloads
   linuxdeploy and its GTK plugin into `target/tools` once.
 - Flatpak: see `packaging/flatpak/`.
+- Arch Linux: run `packaging/build-arch.sh` as a normal user. It makes
+  the source tarball and gives it to `makepkg` with
+  `packaging/arch/PKGBUILD`.
 - Source tarball: run `packaging/build-tarball.sh`; the
   voffice-core submodule is inside the tarball.
 - Snap (experimental): run `snapcraft` in a git clone.

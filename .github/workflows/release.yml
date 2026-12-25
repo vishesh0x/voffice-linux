@@ -1,8 +1,9 @@
 name: Release
 # Push a tag like v0.5.0 to publish a GitHub release with packages for
 # every format: .deb (amd64, arm64), .rpm (x86_64, aarch64), AppImage
-# (x86_64, aarch64), a Flatpak bundle and a source tarball with the
-# voffice-core submodule inside it, each with a SHA-256 checksum.
+# (x86_64, aarch64), a Flatpak bundle, an Arch Linux package (x86_64)
+# and a source tarball with the voffice-core submodule
+# inside it, each with a SHA-256 checksum.
 # The tag must match the workspace version in Cargo.toml; every job
 # fails if it does not. Snap is not built here: it needs a registered
 # store name and a build service (see snap/snapcraft.yaml).
@@ -247,52 +248,13 @@ jobs:
             voffice-*.flatpak
             voffice-*.flatpak.sha256
           if-no-files-found: error
-  tarball:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
-          submodules: true
-      - name: Packaging from the workflow commit
-        # A dispatched re-run builds the tag, but packaging fixes land
-        # on main after tagging (build-tarball.sh, Flatpak manifest).
-        # Overlay packaging/ from the commit this workflow runs from;
-        # on a tag push that is the tag itself, so this is a no-op.
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          path: .workflow-src
-      - run: |
-          cp -r .workflow-src/packaging/. packaging/
-          cp .workflow-src/CHANGELOG.md CHANGELOG.md
-          rm -rf .workflow-src
-      - name: Tag matches the workspace version
-        run: |
-          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-          test "v$version" = "$RELEASE_TAG" || {
-            echo "tag $RELEASE_TAG does not match Cargo.toml version $version" >&2
-            exit 1
-          }
-      - name: Build the source tarball
-        run: bash packaging/build-tarball.sh
-      - name: The tarball holds the core and builds as a workspace
-        run: |
-          mkdir -p /tmp/tarball-check
-          tar -xzf target/voffice-*.tar.gz -C /tmp/tarball-check
-          test -f /tmp/tarball-check/voffice-*/core/rust/core/Cargo.toml
-          ls /tmp/tarball-check/voffice-*/Cargo.toml
-      - name: Checksum
-        run: cd target && sha256sum voffice-*.tar.gz > "voffice-${RELEASE_TAG#v}.tar.gz.sha256"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: voffice-tarball
-          path: |
-            target/voffice-*.tar.gz
-            target/*.sha256
-          if-no-files-found: error
+  # The source tarball and the Arch Linux package (x86_64) that is built from it.
+  source-and-arch:
+    uses: ./.github/workflows/source-and-arch.yml
+    with:
+      tag: ${{ github.event.inputs.tag || github.ref_name }}
   release:
-    needs: [deb, rpm, appimage, flatpak]
+    needs: [deb, rpm, appimage, flatpak, source-and-arch]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -342,6 +304,10 @@ jobs:
 
               sudo dnf install ./voffice-${version}-1.x86_64.rpm
 
+          Arch Linux (x86_64):
+
+              sudo pacman -U ./voffice-${version}-1-x86_64.pkg.tar.zst
+
           Any distribution, no install:
 
               chmod +x Voffice-${version}-x86_64.AppImage
@@ -350,6 +316,10 @@ jobs:
           Flatpak:
 
               flatpak install ./voffice-v${version}.flatpak
+
+          Source, with voffice-core inside (cargo build --release):
+
+              tar xzf voffice-${version}.tar.gz
 
           Use the arm64 / aarch64 package on ARM machines. Verify a
           download with its .sha256 file, for example:
@@ -362,6 +332,7 @@ jobs:
           assets=(
             dist/voffice_*.deb dist/voffice-*.rpm
             dist/Voffice-*.AppImage dist/voffice-*.flatpak
+            dist/voffice-*.pkg.tar.zst dist/voffice-*.tar.gz
             dist/*.sha256
           )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then

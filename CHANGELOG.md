@@ -12,7 +12,23 @@ The release workflow takes the notes for a version from its section here.
 - Source tarball in releases: `voffice-VERSION.tar.gz`, made by
   `packaging/build-tarball.sh`, with the voffice-core submodule
   inside it and a SHA-256 checksum next to it. It builds without
-  git: unpack, then `cargo build --release`.
+  git: unpack, then `cargo build --release`. The check at the end of
+  the script no longer stops a good tarball.
+- Arch Linux package (x86_64): `packaging/arch/PKGBUILD` and
+  `packaging/build-arch.sh`. The release workflow builds it from the
+  source tarball, installs it in a clean Arch container and opens one
+  file of each type.
+- Fonts that a file carries: presentations (.pptx, .odp), OpenDocument
+  text and sheets now show their own fonts, as Word files did, on the
+  screen, on paper and in a PDF. An .odt file keeps them in a save.
+- Carlito, Caladea and the Liberation fonts come with the program, so
+  that files made with Calibri, Cambria, Arial, Times New Roman or
+  Courier New keep their line breaks on a computer without these fonts.
+
+### Fixed
+
+- No numbers beside the lines of a document that does not ask for
+  them. Files that LibreOffice wrote showed them on every line.
 
 ## [0.5.0] - 2026-12-25
 
