@@ -45,7 +45,7 @@ fn every_fixture_makes_a_pdf_with_its_pages() {
 fn a_caret_goes_to_each_letter_and_back() {
     for name in ["complex/complex.docx", "corpus/report.docx", "corpus/hf-notes.odt", "text/rtl-emoji.txt"] {
         let (Content::Word(d), _) = open(&fixtures().join(name), None).unwrap() else { panic!() };
-        let l = Layouter::default().run(&d, View { show_changes: true }, None);
+        let l = Layouter::default().run(&d, View { show_changes: true, ..Default::default() }, None);
         let mut checked = 0;
         for (i, p) in d.paras.iter().enumerate().filter(|(_, p)| !p.is_block()) {
             let t = p.text();
@@ -69,7 +69,7 @@ fn a_caret_goes_to_each_letter_and_back() {
 #[test]
 fn down_from_the_start_visits_every_page_and_up_comes_back() {
     let (Content::Word(d), _) = open(&fixtures().join("complex/complex.docx"), None).unwrap() else { panic!() };
-    let l = Layouter::default().run(&d, View { show_changes: true }, None);
+    let l = Layouter::default().run(&d, View { show_changes: true, ..Default::default() }, None);
     let mut pos = Pos::default();
     let mut pages = std::collections::BTreeSet::new();
     let mut steps = 0;
@@ -98,7 +98,7 @@ fn a_budget_stops_the_layout_and_the_next_run_goes_on() {
     let ps = (0..20_000).map(|i| Para::text_para(PStyle::Body, &format!("Paragraph {i} with some words in it."))).collect();
     let d = Doc::new(ps, Looks::default_looks());
     let mut l = Layouter::default();
-    let v = View { show_changes: true };
+    let v = View { show_changes: true, ..Default::default() };
     let mut runs = 0;
     loop {
         let r = l.run(&d, v, Some(std::time::Duration::from_millis(60)));
@@ -130,4 +130,20 @@ fn a_font_inside_a_file_is_used() {
     assert!(!fonts::add_embedded(&list, &cache), "a font is added once");
     assert_eq!(shown(), "Voffice Test Face");
     std::fs::remove_dir_all(&cache).unwrap();
+}
+
+#[test]
+fn hidden_text_takes_no_place_until_it_is_shown() {
+    use documents_core::doc::{Doc, Looks, PStyle, Para, Run};
+    let hid = |s: &str| Run { hidden: true, ..Run::plain(s) };
+    let line = |runs: Vec<Run>, hidden: bool| Para { hidden, ..Para::new(PStyle::Body, runs) };
+    let with = Doc::new(vec![line(vec![Run::plain("Price: "), hid("cost 40 "), Run::plain("100")], false), line(vec![hid("secret")], true), line(vec![Run::plain("end")], false)], Looks::default_looks());
+    let without = Doc::new(vec![line(vec![Run::plain("Price: 100")], false), line(vec![Run::plain("end")], false)], Looks::default_looks());
+    let place = |d: &Doc, v: View, para: usize, off: usize| Layouter::default().run(d, v, None).caret(Pos::new(Addr::body(para), off)).map(|c| (c.x.round(), c.y.round()));
+    let v = View::default();
+    assert_eq!(place(&with, v, 0, "Price: cost 40 100".len()), place(&without, v, 0, "Price: 100".len()));
+    assert_eq!(place(&with, v, 2, 3), place(&without, v, 1, 3));
+    assert_eq!(place(&with, v, 1, 2), None);
+    let all = View { show_hidden: true, ..v };
+    assert!(place(&with, all, 1, 2).is_some() && place(&with, all, 2, 3) != place(&with, v, 2, 3));
 }

@@ -956,7 +956,7 @@ impl DocWin {
                     o.stamp = Some(stamp);
                     o.as_copy = false;
                     o.damaged = false;
-                    if !matches!(ext.as_str(), "docx" | "xlsx" | "pptx" | "pdf") {
+                    if voffice_files::drops_password(&origin, &name) {
                         o.password = None;
                     }
                     o.original = made.plain.map(Arc::new).unwrap_or(bytes);
@@ -1014,7 +1014,7 @@ impl DocWin {
             _ => return,
         };
         let ext = self.origin.borrow().format.clone();
-        let holds = matches!(ext.as_str(), "docx" | "xlsx" | "pptx" | "pdf");
+        let holds = matches!(ext.as_str(), "docx" | "docm" | "xlsx" | "xlsm" | "pptx" | "pptm" | "odt" | "ods" | "odp" | "pdf");
         self.say(match (&new, holds) {
             (None, _) => "The password is gone after the next save.",
             (_, true) => "Save the file to put the password on it.",

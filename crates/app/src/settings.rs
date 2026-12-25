@@ -140,7 +140,7 @@ pub fn show(app: &adw::Application) {
         (Family::Sheet, "default-format-sheet", t("New sheets save as")),
         (Family::Slides, "default-format-slides", t("New slides save as")),
     ] {
-        let formats: Vec<&(&str, &str)> = voffice_files::writable(family).iter().filter(|(e, _)| *e != "epub").collect();
+        let formats: Vec<&(&str, &str)> = voffice_files::writable(family).iter().filter(|(e, _)| *e != "epub" && !documents_core::save_loss::holds_macros(&format!(".{e}"))).collect();
         let labels: Vec<String> = formats
             .iter()
             .map(|(e, _)| {

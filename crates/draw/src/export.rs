@@ -26,7 +26,7 @@ impl DocPages {
     /// Printed pages show the text with its tracked changes accepted.
     pub fn new(doc: &Doc) -> DocPages {
         let doc = doc.accepted().into_owned();
-        let layout = Layouter::default().run(&doc, View { show_changes: false }, None);
+        let layout = Layouter::default().run(&doc, View::default(), None);
         DocPages { doc, layout }
     }
 }

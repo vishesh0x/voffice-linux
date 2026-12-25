@@ -271,7 +271,7 @@ fn floats(cr: &Context, list: &[Float], setup: &PageSetup, behind: bool, y: f64)
 fn full_header(cr: &Context, doc: &Doc, l: &DocLayout, footer: bool, page: usize, section: usize) -> bool {
     let Some(b) = hf::shown(doc, footer, page + 1, section).body else { return false };
     let pg = l.setup(page);
-    let env = Env { doc, show_changes: false };
+    let env = Env { doc, show_changes: false, show_hidden: false };
     let (list, ps, h) = hf::lay_out(b, f64::from(pg.text_width()), env, page + 1, l.pages.len());
     let y = if footer { f64::from(pg.h - pg.foot_at) - h } else { f64::from(pg.head_at) };
     let x = f64::from(pg.left);

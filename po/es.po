@@ -680,6 +680,10 @@ msgstr "Título 1 a 4"
 msgid "Headings"
 msgstr ""
 
+#: crates/app/src/word/tools.rs
+msgid "Hidden text"
+msgstr ""
+
 #: crates/app/src/sheet/tools.rs
 msgid "Hide"
 msgstr ""
@@ -1409,6 +1413,10 @@ msgstr ""
 
 #: crates/app/src/sheet/tools.rs
 msgid "Show hidden sheet…"
+msgstr ""
+
+#: crates/app/src/word/tools.rs
+msgid "Show hidden text"
 msgstr ""
 
 #: crates/app/src/window.rs

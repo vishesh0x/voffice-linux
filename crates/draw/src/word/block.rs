@@ -185,6 +185,8 @@ pub struct Env<'a> {
     pub doc: &'a Doc,
     /// Tracked changes are shown with colours; without this the text looks as if all changes were accepted.
     pub show_changes: bool,
+    /// Hidden text of the file shows, with a dotted line under it. Without this it takes no place.
+    pub show_hidden: bool,
 }
 
 fn argb(c: i32) -> u32 {
@@ -224,7 +226,7 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
             a.set_end_index(to as u32);
             list.insert(a);
         };
-        if r.hidden && to > from {
+        if r.hidden && !env.show_hidden && to > from {
             // Each letter has no width and no ink, and keeps its place in the text.
             let none = pango::Rectangle::new(0, 0, 0, 0);
             add(pango::AttrShape::new(&none, &none).into());
@@ -249,6 +251,8 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
             match r.u_style { 1 => pango::Underline::DoubleLine, 3 => pango::Underline::ErrorLine, _ => pango::Underline::SingleLine }
         } else if env.show_changes && r.rev == 1 {
             pango::Underline::SingleLine
+        } else if r.hidden {
+            pango::Underline::ErrorLine
         } else {
             pango::Underline::None
         };
@@ -751,7 +755,7 @@ pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: En
     let labels = labels_of(ps, env.doc);
     let mut y = 0.0;
     let mut out = Vec::new();
-    for (i, p) in ps.iter().enumerate().filter(|(_, p)| !p.is_hidden()) {
+    for (i, p) in ps.iter().enumerate().filter(|(_, p)| env.show_hidden || !p.is_hidden()) {
         let look = match plain {
             Some(l) if p.style == PStyle::Body && p.style_id.is_none() => l.clone(),
             Some(l) => {

@@ -79,9 +79,11 @@ pub struct Hit {
     pub inside: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct View {
     pub show_changes: bool,
+    /// Hidden text shows. It never prints.
+    pub show_hidden: bool,
 }
 
 pub struct DocLayout {
@@ -241,7 +243,7 @@ impl Layouter {
         self.run = self.run.wrapping_add(1);
         let color = doc.looks.page.color;
         let mut setups = doc.section_pages().into_iter().map(|p| Rc::new(PageSetup { color, ..page_sane(&p) }));
-        let env = Env { doc, show_changes: view.show_changes };
+        let env = Env { doc, show_changes: view.show_changes, show_hidden: view.show_hidden };
         let mut f = Frames::new(setups.next().unwrap_or_default(), PageHf::new(env));
         let (mut col_w, mut page_h, mut text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
         let ps = &doc.paras;
@@ -268,7 +270,7 @@ impl Layouter {
                 block::hash_para(&mut h, p);
                 block::hash_look(&mut h, &look);
                 let join = if block::may_have_box(p, &look) { block::joined(ps, i, &doc.looks) } else { block::Joined::default() };
-                (units(col_w), doc.looks.tab.to_bits(), &labels[i], view.show_changes, doc.footnotes.len(), join.before, join.after.map(f64::to_bits)).hash(&mut h);
+                (units(col_w), doc.looks.tab.to_bits(), &labels[i], view, doc.footnotes.len(), join.before, join.after.map(f64::to_bits)).hash(&mut h);
                 if p.image.is_some() {
                     units(page_h).hash(&mut h);
                 }
@@ -301,7 +303,8 @@ impl Layouter {
                 done = false;
                 break;
             }
-            if p.page_break && i > 0 && !(f.at_top() && f.col == 0) {
+            let unseen = !view.show_hidden && p.is_hidden();
+            if p.page_break && !unseen && i > 0 && !(f.at_top() && f.col == 0) {
                 f.new_page();
             }
             // The first page, a page after a page break and the first page of a section.
@@ -392,7 +395,7 @@ impl Layouter {
                     f.y += below;
                 }
                 // A paragraph of hidden text takes no place.
-                BlockKind::Text(_) if p.is_hidden() => {}
+                BlockKind::Text(_) if unseen => {}
                 BlockKind::Text(lay) => {
                     let (keep_next, keep_lines, widow) = p.keeps(&look);
                     if keep_next && !f.at_top() {

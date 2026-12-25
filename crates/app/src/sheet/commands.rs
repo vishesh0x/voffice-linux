@@ -310,6 +310,7 @@ pub fn add(v: &Rc<SheetView>) {
         v.force(|e| {
             e.book(0, |e| {
                 e.wb.book.sheets[i].hidden = true;
+                e.wb.book.sheets[i].very_hidden = false;
                 e.wb.current = e.wb.book.sheets.iter().position(|s| !s.hidden).unwrap_or(0);
                 e.select((0, 0), (0, 0));
             })

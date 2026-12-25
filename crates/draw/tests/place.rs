@@ -10,7 +10,7 @@ fn doc(ps: Vec<Para>) -> Doc {
 }
 
 fn lay(d: &Doc) -> DocLayout {
-    Layouter::default().run(d, View { show_changes: true }, None)
+    Layouter::default().run(d, View { show_changes: true, show_hidden: false }, None)
 }
 
 fn text(t: &str) -> Para {

@@ -24,6 +24,14 @@ The release workflow takes the notes for a version from its section here.
 - Carlito, Caladea and the Liberation fonts come with the program, so
   that files made with Calibri, Cambria, Arial, Times New Roman or
   Courier New keep their line breaks on a computer without these fonts.
+- Hidden text of Word, OpenDocument and RTF files stays hidden. "Hidden
+  text" and "Show hidden text" are in the menu for more text formats.
+- Macros stay in a file: .docm, .xlsm and .pptm files can be saved in
+  their own format with their macros. Voffice does not run macros.
+- Recorded changes over whole paragraphs and in table cells, and in
+  .odt files. An .odt file keeps its recorded changes in a save.
+- Content controls of Word files show their cells and rows, and a save
+  keeps them.
 
 - `--password-file FILE` for `--convert-to`: other users of the computer
   cannot see the password. With `-` it comes from the standard input.
@@ -45,6 +53,10 @@ The release workflow takes the notes for a version from its section here.
 - An empty .txt, .md or .csv file opens as an empty document.
 - The word count does not take the point in 3.14 for the end of a
   sentence.
+- Password: a file saved in a format that holds a password keeps it.
+- OpenDocument text: fields, indexes, ruby text and text in shapes
+  show, and fields stay fields in a save.
+- Many formulas give the same results as in LibreOffice.
 - No numbers beside the lines of a document that does not ask for
   them. Files that LibreOffice wrote showed them on every line.
 - Word and OpenDocument text looks as in LibreOffice: headers and

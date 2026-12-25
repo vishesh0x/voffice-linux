@@ -27,10 +27,10 @@ fn main() {
         Content::Word(d) => {
             let mut l = Layouter::default();
             let t = std::time::Instant::now();
-            let p = l.run(&d, View { show_changes: true }, None);
+            let p = l.run(&d, View { show_changes: true, ..Default::default() }, None);
             println!("{} pages in {:?}", p.pages.len(), t.elapsed());
             let t = std::time::Instant::now();
-            l.run(&d, View { show_changes: true }, None);
+            l.run(&d, View { show_changes: true, ..Default::default() }, None);
             println!("again in {:?}", t.elapsed());
             for i in 0..p.pages.len().min(12) {
                 let (w, h) = p.size(i);

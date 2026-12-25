@@ -102,6 +102,8 @@ impl Tools {
                 ("Superscript", "ed.superscript"),
                 ("Subscript", "ed.subscript"),
                 ("Small capitals", "ed.small-caps"),
+                ("Hidden text", "ed.hidden"),
+                ("Show hidden text", "ed.show-hidden"),
                 ("Change case", ""),
                 ("Sentence case", "ed.case::0"),
                 ("lower case", "ed.case::1"),
@@ -247,6 +249,8 @@ impl Tools {
         ui::set_on(g, "superscript", all(|r| r.va == 1));
         ui::set_on(g, "subscript", all(|r| r.va == 2));
         ui::set_on(g, "small-caps", all(|r| r.small_caps));
+        ui::set_on(g, "hidden", all(|r| r.hidden));
+        ui::set_on(g, "show-hidden", v.show_hidden.get());
         ui::set_on(g, "track", e.track);
         ui::set_on(g, "show-changes", v.show_changes.get());
         let p = e.para(&e.range().0.at).unwrap_or_default();

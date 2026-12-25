@@ -45,6 +45,7 @@ pub struct WordView {
     im: gtk::IMMulticontext,
     preedit: RefCell<String>,
     pub show_changes: Cell<bool>,
+    pub show_hidden: Cell<bool>,
     hits: RefCell<Vec<(Pos, Pos)>>,
     hits_for: RefCell<Option<(Query, u64)>>,
     more: Later,
@@ -71,7 +72,7 @@ impl WordView {
         let scroller = canvas.scroller();
         let mut ed = WordEdit::new(doc);
         ed.author = author();
-        let view = View { show_changes: true };
+        let view = View { show_changes: true, show_hidden: false };
         let mut layouter = Layouter::default();
         let layout = layouter.run(&ed.doc, view, Some(Duration::from_millis(120)));
         let v = Rc::new_cyclic(|me| WordView {
@@ -93,6 +94,7 @@ impl WordView {
             im: gtk::IMMulticontext::new(),
             preedit: Default::default(),
             show_changes: Cell::new(true),
+            show_hidden: Cell::new(false),
             hits: Default::default(),
             hits_for: Default::default(),
             more: Later::default(),
@@ -121,7 +123,7 @@ impl WordView {
     // ---------------------------------------------------------------- layout
 
     fn view(&self) -> View {
-        View { show_changes: self.show_changes.get() }
+        View { show_changes: self.show_changes.get(), show_hidden: self.show_hidden.get() }
     }
 
     fn lay_out(&self, ms: u64) {

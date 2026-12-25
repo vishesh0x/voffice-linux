@@ -128,7 +128,7 @@ pub fn add(v: &Rc<WordView>) {
     });
     type Get = fn(&Run) -> bool;
     type Set = fn(&mut Run, bool);
-    let flags: [(&str, Get, Set); 7] = [
+    let flags: [(&str, Get, Set); 8] = [
         ("bold", |r| r.b, |r, on| r.b = on),
         ("italic", |r| r.i, |r, on| r.i = on),
         ("underline", |r| r.u, |r, on| {
@@ -139,6 +139,7 @@ pub fn add(v: &Rc<WordView>) {
         ("superscript", |r| r.va == 1, |r, on| r.va = i32::from(on)),
         ("subscript", |r| r.va == 2, |r, on| r.va = if on { 2 } else { 0 }),
         ("small-caps", |r| r.small_caps, |r, on| r.small_caps = on),
+        ("hidden", |r| r.hidden, |r, on| r.hidden = on),
     ];
     for (name, get, set) in flags {
         switch(v, name, move |v| v.edit(|e| e.toggle(get, set)));
@@ -335,6 +336,17 @@ pub fn add(v: &Rc<WordView>) {
             v.show_changes.set(!v.show_changes.get());
             v.lay_out(100);
             v.sync();
+        }
+    });
+    let me = Rc::downgrade(v);
+    ui::switch(&v.actions, "show-hidden", false, move || {
+        if let Some(v) = me.upgrade() {
+            let on = !v.show_hidden.get();
+            v.show_hidden.set(on);
+            v.ed.borrow_mut().show_hidden = on;
+            v.lay_out(100);
+            v.sync();
+            v.host.say(if on { "Hidden text shows, with a wavy line under it. It does not print." } else { "Hidden text does not show." });
         }
     });
     on(v, "change-next", |v| {
