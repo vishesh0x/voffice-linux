@@ -476,7 +476,9 @@ pub fn check(v: &Rc<WordView>) {
     let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
     let close = gtk::Button::with_label(&t("Close"));
     let d2 = d.clone();
-    close.connect_clicked(move |_| d2.close());
+    close.connect_clicked(move |_| {
+        d2.close();
+    });
     bar.pack_end(&close);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&bar);

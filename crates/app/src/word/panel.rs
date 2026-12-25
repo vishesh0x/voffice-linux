@@ -4,7 +4,6 @@ use super::{dialogs, WordView};
 use crate::ui;
 use documents_core::doc::threads;
 use gtk::prelude::*;
-use gtk::glib;
 use std::cell::RefCell;
 use std::rc::Rc;
 use documents_core::edit::word::Kind;

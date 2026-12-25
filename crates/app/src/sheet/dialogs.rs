@@ -34,7 +34,6 @@ pub fn choices(v: &Rc<SheetView>) {
         v.host.say("The list of this cell is empty.");
         return;
     }
-    ui::name(&find, "Find a function");
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     ui::name(&list, "Values for this cell");
     list.add_css_class("navigation-sidebar");
@@ -61,6 +60,7 @@ pub fn functions(v: &Rc<SheetView>) {
     let v = v.clone();
     let d = adw::Dialog::builder().title("Functions").content_width(520).content_height(560).build();
     let find = gtk::SearchEntry::builder().placeholder_text("Name or what it does").hexpand(true).margin_start(12).margin_end(12).margin_bottom(6).build();
+    ui::name(&find, "Find a function");
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     ui::name(&list, "Functions");
     list.add_css_class("navigation-sidebar");
