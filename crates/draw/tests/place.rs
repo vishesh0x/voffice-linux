@@ -87,7 +87,7 @@ fn space_over_the_first_paragraph_of_a_page_goes_away() {
 }
 
 fn body(footer: bool, ps: Vec<Para>, t: &str) -> HfBody {
-    HfBody { footer, kind: 0, section: 0, text: t.into(), paras: ps }
+    HfBody { footer, kind: 0, section: 0, text: t.into(), paras: ps, ..Default::default() }
 }
 
 #[test]

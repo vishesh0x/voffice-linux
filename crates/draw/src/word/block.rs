@@ -5,6 +5,7 @@ use crate::pics;
 use pango::prelude::FontExt;
 use documents_core::edit::place::{cell_paras, note_marks, spaces};
 use documents_core::doc::geo::{self, LineRule, Place, Rule, StopKind, BOTTOM, LEFT, RIGHT, TOP};
+use documents_core::doc::object::Object;
 use documents_core::doc::{lists, Doc, Edge, Look, Looks, PStyle, Para, Run, Table, TextBox};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -67,6 +68,8 @@ pub struct ParaLay {
     pub leads: Vec<(usize, f64, f64, char)>,
     /// Pictures in the text: line, from the left of the line, number in `Geo::pics`, width, height.
     pub pics: Vec<(usize, f64, usize, f64, f64)>,
+    /// Charts and other objects in the text: line, from the left of the line, the object, width, height.
+    pub objects: Vec<(usize, f64, std::sync::Arc<Object>, f64, f64)>,
 }
 
 /// The box around a paragraph, with distances from the left edge of the column.
@@ -233,8 +236,8 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
             continue;
         }
         let size = f64::from(if r.size > 0.0 { r.size } else { look.size_pt });
-        if r.font.is_some() || r.size > 0.0 || r.b || r.i {
-            let d = fonts::desc(r.font.as_deref().or(Some(&look.font)), size, r.b || look.bold, r.i || look.italic);
+        if r.font.is_some() || r.size > 0.0 || r.b || r.i || r.off != 0 {
+            let d = fonts::desc(r.font.as_deref().or(Some(&look.font)), size, r.bold(look), r.italic(look));
             add(pango::AttrFontDesc::new(&d).into());
         }
         let color = if r.color != 0 { argb(r.color) } else if r.link.is_some() { LINK } else { 0 };
@@ -383,16 +386,32 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let end_size = own.map_or(0.0, |g| g.end_size);
     let size = if text.is_empty() && end_size > 0.0 { end_size } else { look.size_pt };
     let base = fonts::desc(Some(&look.font), f64::from(size), look.bold, look.italic);
+    // Room for the charts and other objects in the text.
+    let mut objects = Vec::new();
+    let place = |at: usize, w: f64, h: f64| {
+        let r = pango::Rectangle::new(0, -units(h), units(w), units(h));
+        let mut a = pango::AttrShape::new(&r, &r);
+        a.set_start_index(at as u32);
+        a.set_end_index((at + geo::PIC.len_utf8()) as u32);
+        attrs.insert(a);
+    };
+    let mut at = 0;
+    for r in p.runs.iter().filter(|r| env.show_changes || r.rev != 2) {
+        if let Some(o) = r.object.as_ref().filter(|_| !r.hidden || env.show_hidden) {
+            let least = f64::from(look.size_pt);
+            let (w, h) = (f64::from(o.w).max(least), f64::from(o.h).max(least));
+            let k = (width / w).min(1.0);
+            place(at, w * k, h * k);
+            objects.push((at, o.clone(), w * k, h * k));
+        }
+        at += r.text.len();
+    }
     // Room for the pictures in the text of a header.
     let mut inline = Vec::new();
     if let Some(g) = own.filter(|g| !g.pics.is_empty()) {
         for ((at, _), pic) in text.match_indices(geo::PIC).zip(&g.pics) {
             let (w, h) = (f64::from(pic.w).min(width), f64::from(pic.h));
-            let r = pango::Rectangle::new(0, -units(h), units(w), units(h));
-            let mut a = pango::AttrShape::new(&r, &r);
-            a.set_start_index(at as u32);
-            a.set_end_index((at + geo::PIC.len_utf8()) as u32);
-            attrs.insert(a);
+            place(at, w, h);
             inline.push((at, w, h));
         }
     }
@@ -482,7 +501,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let mut lines = Vec::new();
     let mut top = 0.0;
     let mut leads = Vec::new();
-    let mut shown = Vec::new();
+    let (mut shown, mut drawn) = (Vec::new(), Vec::new());
     let mut take = |layout: &pango::Layout, dx: f64, from: usize, to: usize| {
         let mut it = layout.iter();
         loop {
@@ -496,6 +515,10 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
                 for (k, (i, w, h)) in inline.iter().enumerate().filter(|(_, q)| (start..start + len).contains(&q.0)) {
                     pic = pic.max(*h);
                     shown.push((lines.len(), at(*i), k, *w, *h));
+                }
+                for (i, o, w, h) in objects.iter().filter(|q| (start..start + len).contains(&q.0)) {
+                    pic = pic.max(*h);
+                    drawn.push((lines.len(), at(*i), o.clone(), *w, *h));
                 }
                 // A picture in the line counts as a letter of its font: the line is at least as high as one of the paragraph's own text.
                 let least = if pic > 0.0 || (start == 0 && mark.is_some()) { font_height(&base) } else { 0.0 };
@@ -570,6 +593,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         frame,
         leads,
         pics: shown,
+        objects: drawn,
     }
 }
 
@@ -820,7 +844,8 @@ fn hash_runs(h: &mut impl Hasher, runs: &[Run]) {
     for r in runs {
         r.text.hash(h);
         (r.b, r.i, r.u, r.color, r.strike, r.hl, r.va, r.rev, r.u_style, r.small_caps, r.double_strike, r.caps).hash(h);
-        r.hidden.hash(h);
+        (r.hidden, r.off).hash(h);
+        r.object.as_ref().map(std::sync::Arc::as_ptr).hash(h);
         (&r.font, r.link.is_some()).hash(h);
         hash_f(h, r.size);
         hash_f(h, r.spacing);

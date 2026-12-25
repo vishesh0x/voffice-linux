@@ -141,8 +141,12 @@ impl Frames {
         self.take(setup);
         self.start_page();
     }
+    /// Whether the section begins on this page.
+    fn opens(&self) -> bool {
+        self.pages.len().checked_sub(2).is_none_or(|k| self.pages[k].section != self.section)
+    }
     fn top_of(&self) -> f64 {
-        let (head, _) = self.heads.room(self.pages.len().max(1), self.section);
+        let (head, _) = self.heads.room(self.pages.len().max(1), self.section, self.opens());
         f64::from(self.setup.top).max(if head > 0.0 { f64::from(self.setup.head_at + self.setup.head_gap) + head } else { 0.0 }).min(f64::from(self.setup.h) * 0.6)
     }
     fn page_h(&self) -> f64 {
@@ -152,7 +156,7 @@ impl Frames {
         f64::from(self.setup.left) + self.col as f64 * (self.col_w + f64::from(self.setup.col_gap))
     }
     fn floor(&self) -> f64 {
-        let (_, foot) = self.heads.room(self.pages.len().max(1), self.section);
+        let (_, foot) = self.heads.room(self.pages.len().max(1), self.section, self.opens());
         let h = f64::from(self.setup.h);
         (h - f64::from(self.setup.bottom).max(if foot > 0.0 { f64::from(self.setup.foot_at + self.setup.foot_gap) + foot } else { 0.0 })).max(h * 0.4)
     }

@@ -8,6 +8,7 @@ use crate::pics;
 use cairo::Context;
 use super::hf;
 use documents_core::doc::geo::{Float, Geo, Rule, Spot, BOTTOM, LEFT, RIGHT, TOP};
+use documents_core::doc::object::Object;
 use documents_core::doc::{hf as kinds, notes, Doc, Edge, HfArt, PageSetup};
 
 fn rule_line(cr: &Context, (x0, y0, x1, y1): (f64, f64, f64, f64), r: &Rule, ink: u32) {
@@ -80,6 +81,9 @@ fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64
         }
         cr.move_to(x + p.x + l.x, ly + l.base);
         pangocairo::functions::show_layout_line(cr, &l.line);
+        for (_, a, o, w, h) in p.objects.iter().filter(|q| q.0 == k) {
+            object(cr, o, x + p.x + l.x + a, ly + l.base - h, *w, *h);
+        }
         for (s, e, size, c) in &p.double_strikes {
             let (s, e) = ((*s).max(l.start), (*e).min(l.start + l.len));
             if s < e {
@@ -106,6 +110,33 @@ fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64
         let ry = y + p.height - top + 3.0;
         cr.segment(x, ry, x + p.x + fonts::pt(p.layout.width()), ry, 0.75, p.rule);
     }
+}
+
+/// A chart or another object of the file: the chart itself, else the picture that the file has of it, else a box with its name.
+fn object(cr: &Context, o: &Object, x: f64, y: f64, w: f64, h: f64) {
+    if let Some(c) = o.chart() {
+        cr.saved(|cr| {
+            cr.translate(x, y);
+            crate::slide::chart_in(cr, &c, w, h, (w / f64::from(o.w.max(1.0))).clamp(0.1, 4.0), 0xFF40_4040);
+        });
+        return;
+    }
+    if let Some((im, s)) = o.picture.as_ref().and_then(|im| Some((im, pics::get(&im.bytes)?))) {
+        let c = |v: f32| f64::from(v.clamp(0.0, 0.95));
+        return pics::draw(cr, &s, x, y, w, h, pics::Crop { l: c(im.crop_l), t: c(im.crop_t), r: c(im.crop_r), b: c(im.crop_b) }, 1.0);
+    }
+    cr.fill_rect(x, y, w, h, 0xFFF4_F2EE);
+    cr.frame_rect(x + 0.5, y + 0.5, (w - 1.0).max(0.5), (h - 1.0).max(0.5), 0.75, 0xFFB5_AFA3);
+    if h < 14.0 || w < 30.0 {
+        return;
+    }
+    let l = fonts::layout(&o.name, &fonts::desc(Some("Arial"), 9.0, false, false));
+    l.set_width(fonts::units(w - 8.0));
+    l.set_height(fonts::units(h - 4.0));
+    l.set_ellipsize(pango::EllipsizeMode::End);
+    l.set_alignment(pango::Alignment::Center);
+    cr.color(0xFF60_5C54);
+    cr.text(x + 4.0, y + ((h - fonts::size(&l).1) / 2.0).max(2.0), &l);
 }
 
 fn picture(cr: &Context, p: &PicLay, x: f64, y: f64) {
@@ -267,9 +298,16 @@ fn floats(cr: &Context, list: &[Float], setup: &PageSetup, behind: bool, y: f64)
     }
 }
 
+/// The kind of header that page `n` (from 0) shows.
+fn kind_of(doc: &Doc, l: &DocLayout, n: usize) -> i32 {
+    let section = |n: usize| l.pages.get(n).map(|p| p.section);
+    let here = section(n).unwrap_or(0);
+    kinds::kind_at(doc, n as u32 + 1, here, n.checked_sub(1).is_none_or(|k| section(k) != Some(here)))
+}
+
 /// A header or footer as the file has it. False when there is only its text.
 fn full_header(cr: &Context, doc: &Doc, l: &DocLayout, footer: bool, page: usize, section: usize) -> bool {
-    let Some(b) = hf::shown(doc, footer, page + 1, section).body else { return false };
+    let Some(b) = hf::shown(doc, footer, kind_of(doc, l, page), section).body else { return false };
     let pg = l.setup(page);
     let env = Env { doc, show_changes: false, show_hidden: false };
     let (list, ps, h) = hf::lay_out(b, f64::from(pg.text_width()), env, page + 1, l.pages.len());
@@ -379,11 +417,11 @@ pub fn page(cr: &Context, doc: &Doc, l: &DocLayout, n: usize) {
     let (setup, (w, h)) = (&page.setup, l.size(n));
     cr.fill_rect(0.0, 0.0, w, h, if setup.color != 0 { setup.color as u32 | 0xFF00_0000 } else { 0xFFFF_FFFF });
     watermark(cr, &doc.watermark, w, h);
-    let no = n as u32 + 1;
-    let own = kinds::kind_on_page(no, doc.first_page, doc.even_odd) == kinds::DEFAULT;
+    let kind = kind_of(doc, l, n);
+    let own = kind == kinds::DEFAULT;
     for footer in [false, true] {
         if !full_header(cr, doc, l, footer, n, page.section) {
-            let text = hf::shown(doc, footer, n + 1, page.section).text;
+            let text = hf::shown(doc, footer, kind, page.section).text;
             let art = if footer { &doc.footer_art } else { &doc.header_art };
             header_footer(cr, doc, l, &text, own.then_some(art), !footer, n);
         }

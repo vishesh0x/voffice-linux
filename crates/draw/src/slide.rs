@@ -294,7 +294,7 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
     });
 }
 
-fn chart_in(cr: &Context, c: &SChart, w: f64, h: f64, k: f64, ink: u32) {
+pub(crate) fn chart_in(cr: &Context, c: &SChart, w: f64, h: f64, k: f64, ink: u32) {
     cr.saved(|cr| {
         // The chart is laid out in points of the slide, so its text grows with the zoom.
         cr.scale(k, k);

@@ -1,7 +1,7 @@
 //! The headers and footers of the pages: which one a page shows, how much room it takes, and its paragraphs.
 
 use super::block::{self, Block, Env};
-use documents_core::doc::geo::{hf_body, HfBody};
+use documents_core::doc::geo::HfBody;
 use documents_core::doc::{hf, notes, Doc, Para};
 
 /// What a page shows over or under its text.
@@ -11,15 +11,9 @@ pub struct Shown<'a> {
     pub body: Option<&'a HfBody>,
 }
 
-/// The header or the footer of page `no` (from 1) in section `section` (from 0).
-pub fn shown(doc: &Doc, footer: bool, no: usize, section: usize) -> Shown<'_> {
-    let page = no as u32;
-    let sec = section.checked_sub(1).and_then(|k| doc.sections.get(k));
-    let (own, whole) = if footer { (sec.map(|s| &s.footer), hf::footer_on(doc, page)) } else { (sec.map(|s| &s.header), hf::header_on(doc, page)) };
-    // A later section can have its own header and footer; an empty one goes on with the header of the document.
-    let text = own.filter(|t| !t.is_empty()).map_or(whole, String::as_str);
-    let kind = hf::kind_on_page(page, doc.first_page, doc.even_odd);
-    Shown { body: hf_body(&doc.hf_bodies, footer, kind as u8, section, text), text: text.to_string() }
+/// The header or the footer of a kind of page (`hf::kind_at`) in section `section` (from 0).
+pub fn shown(doc: &Doc, footer: bool, kind: i32, section: usize) -> Shown<'_> {
+    Shown { body: hf::body_of(doc, footer, kind, section), text: hf::text_of(doc, footer, kind, section).to_string() }
 }
 
 fn with_numbers(ps: &[Para], page: usize, pages: usize) -> Vec<Para> {
@@ -49,6 +43,8 @@ pub fn lay_out(b: &HfBody, width: f64, env: Env, page: usize, pages: usize) -> (
 pub struct PageHf {
     first: bool,
     even: bool,
+    /// Of each later section: whether its first page has a header of its own (None: the file does not say).
+    titled: Vec<Option<bool>>,
     rooms: Vec<[(f64, f64); 3]>,
 }
 
@@ -61,20 +57,25 @@ impl PageHf {
         if !doc.hf_bodies.is_empty() {
             for (s, page) in doc.section_pages().iter().enumerate() {
                 let width = f64::from(page.text_width());
-                let mut room = |footer: bool, no: usize| {
-                    let Some(b) = shown(doc, footer, no, s).body else { return 0.0 };
+                let mut room = |footer: bool, kind: i32| {
+                    let Some(b) = shown(doc, footer, kind, s).body else { return 0.0 };
                     *known.entry((std::ptr::from_ref(b) as usize, width.to_bits())).or_insert_with(|| lay_out(b, width, env, 1, 1).2)
                 };
-                // Page 1 stands for the first page, page 2 for the even ones and page 3 for the others.
-                rooms.push([3, 1, 2].map(|no| (room(false, no), room(true, no))));
+                rooms.push([hf::DEFAULT, hf::FIRST, hf::EVEN].map(|k| (room(false, k), room(true, k))));
             }
         }
-        PageHf { first: doc.first_page, even: doc.even_odd, rooms }
+        let titled = doc.sections.iter().map(|s| s.heads.as_ref().map(|h| h.first_page)).collect();
+        PageHf { first: doc.first_page, even: doc.even_odd, titled, rooms }
     }
 
-    /// The height of the header and of the footer on page `no` (from 1).
-    pub fn room(&self, no: usize, section: usize) -> (f64, f64) {
+    /// The height of the header and of the footer on page `no` (from 1). `opens`: the section begins on this page.
+    pub fn room(&self, no: usize, section: usize, opens: bool) -> (f64, f64) {
         let Some(r) = self.rooms.get(section).or(self.rooms.last()) else { return (0.0, 0.0) };
-        r[hf::kind_on_page(no as u32, self.first, self.even).clamp(0, 2) as usize]
+        let kind = match section.checked_sub(1).and_then(|k| *self.titled.get(k)?) {
+            Some(true) if opens => hf::FIRST,
+            Some(_) => hf::kind_on_page(no as u32, false, self.even),
+            None => hf::kind_on_page(no as u32, self.first, self.even),
+        };
+        r[kind.clamp(0, 2) as usize]
     }
 }
