@@ -9,10 +9,18 @@ The release workflow takes the notes for a version from its section here.
 
 ### Added
 
-- GitHub releases: pushing a `v*` tag builds `.deb` packages for amd64
-  and arm64, with SHA-256 checksums, and publishes them as a release.
+- GitHub releases: pushing a `v*` tag builds every package with
+  SHA-256 checksums and publishes them as a release: `.deb` for amd64
+  and arm64, `.rpm` for x86_64 and aarch64, AppImage for x86_64 and
+  aarch64, and a Flatpak bundle.
 - Flatpak manifest (`packaging/flatpak/`) on the GNOME 47 runtime, with
   an offline cargo build.
+- RPM spec and build script (`packaging/voffice.spec`,
+  `packaging/build-rpm.sh`) for Fedora and other RPM systems, an
+  AppImage build script (`packaging/build-appimage.sh`, linuxdeploy
+  with the GTK plugin), and an experimental Snap package
+  (`snap/snapcraft.yaml`, not in releases yet). All package scripts
+  read the version from `Cargo.toml`.
 - Interface languages: Hindi, German, Spanish, French, Brazilian
   Portuguese and Indonesian, from the catalogues in `po/`. The language
   follows the system locale; `VOFFICE_LANG` overrides it. Translations

@@ -1,0 +1,81 @@
+# Snap package for Voffice. Build with: snapcraft (needs the core
+# submodule checked out; run from a git clone, not a tarball).
+#
+# Status: experimental. It is not built in the release workflow yet:
+# snapcraft in CI needs a registered store name and a build service,
+# and the gnome extension's GTK version must be checked against the
+# 4.14 floor on each base bump. The deb, rpm, AppImage and Flatpak
+# are the supported downloads.
+name: voffice
+base: core24
+adopt-info: voffice
+summary: Documents, sheets, slides and PDF files, offline
+description: |
+  Voffice opens, edits and saves Word, Excel and PowerPoint files,
+  their OpenDocument versions, and PDF files. It is a native GNOME
+  program (Rust, GTK 4, libadwaita). It works offline and needs no
+  account.
+license: Apache-2.0
+confinement: strict
+grade: stable
+architectures:
+  - build-on: amd64
+  - build-on: arm64
+
+apps:
+  voffice:
+    command: usr/bin/voffice
+    extensions: [gnome]
+    plugs:
+      - home
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - gsettings
+    desktop: usr/share/applications/in.visheshraghuvanshi.Voffice.desktop
+
+parts:
+  voffice:
+    plugin: rust
+    source: .
+    # The version comes from Cargo.toml, like every other package.
+    override-pull: |
+      craftctl default
+      version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+      craftctl set version="$version"
+    rust-features: []
+    build-packages:
+      - libgtk-4-dev
+      - libadwaita-1-dev
+      - librsvg2-dev
+      - pkg-config
+    stage-packages:
+      - librsvg2-common
+      - adwaita-icon-theme
+      - fontconfig
+      - fonts-crosextra-carlito
+      - fonts-crosextra-caladea
+      - fonts-liberation
+    override-build: |
+      cargo build --release --locked -p voffice
+      install -Dm755 target/release/voffice "$CRAFT_PART_INSTALL/usr/bin/voffice"
+      id=in.visheshraghuvanshi.Voffice
+      install -Dm644 "data/$id.desktop" \
+        "$CRAFT_PART_INSTALL/usr/share/applications/$id.desktop"
+      install -Dm644 "data/$id.metainfo.xml" \
+        "$CRAFT_PART_INSTALL/usr/share/metainfo/$id.metainfo.xml"
+      install -Dm644 "data/icons/hicolor/scalable/apps/$id.svg" \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/scalable/apps/$id.svg"
+      install -Dm644 "data/icons/hicolor/symbolic/apps/$id-symbolic.svg" \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/symbolic/apps/$id-symbolic.svg"
+      install -Dm644 packaging/voffice.1 \
+        "$CRAFT_PART_INSTALL/usr/share/man/man1/voffice.1"
+      install -Dm644 LICENSE \
+        "$CRAFT_PART_INSTALL/usr/share/licenses/voffice/LICENSE"
+      # The desktop file's Icon= names the theme icon; the gnome
+      # extension provides the icon theme plumbing.
+      mkdir -p "$CRAFT_PART_INSTALL/meta/gui"
+      cp "data/icons/hicolor/scalable/apps/$id.svg" \
+        "$CRAFT_PART_INSTALL/meta/gui/icon.svg"

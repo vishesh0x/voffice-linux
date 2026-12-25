@@ -14,22 +14,43 @@ A file of the third column, and an epub, opens as a copy. You save it under a ne
 
 ## Install
 
-You need Ubuntu 24.04 or newer, Debian 13 or newer, or another system with GTK 4.14 and libadwaita 1.5.
+Get the package for your machine from the
+[releases](https://github.com/vishesh0x/voffice-linux/releases).
+Each package has a `.sha256` file next to it; check a download with
+`sha256sum -c FILE.sha256`. The `.deb` and `.rpm` need GTK 4.14 and
+libadwaita 1.5 or newer (Ubuntu 24.04+, Debian 13+, Fedora 40+).
+The AppImage and the Flatpak carry their own libraries.
 
-1. Get the package for your machine from the
-   [releases](https://github.com/vishesh0x/voffice-linux/releases):
-   `voffice_VERSION_amd64.deb`, or `voffice_VERSION_arm64.deb` on ARM.
-   Each package has a `.sha256` file next to it. You can also build
-   it, see below, or build the Flatpak in `packaging/flatpak/`.
-2. Install it:
+Debian and Ubuntu (amd64, or arm64 on ARM):
 
 ```
-sudo apt install ./voffice_0.1.0_amd64.deb
+sudo apt install ./voffice_VERSION_amd64.deb
 ```
 
-3. Start Voffice from the list of programs, or type `voffice FILE`.
+Fedora and other RPM systems (x86_64, or aarch64 on ARM):
 
-To remove it, type `sudo apt remove voffice`.
+```
+sudo dnf install ./voffice-VERSION-1.x86_64.rpm
+```
+
+Any distribution, no install:
+
+```
+chmod +x Voffice-VERSION-x86_64.AppImage
+./Voffice-VERSION-x86_64.AppImage
+```
+
+Flatpak:
+
+```
+flatpak install ./voffice-vVERSION.flatpak
+```
+
+Then start Voffice from the list of programs, or type `voffice FILE`.
+Remove it with `sudo apt remove voffice`, `sudo dnf remove voffice`
+or `flatpak uninstall in.visheshraghuvanshi.Voffice`. A Snap package
+(`snap/snapcraft.yaml`) exists but is experimental and is not in the
+releases yet. You can also build any package yourself, see below.
 
 The interface speaks English, Hindi, German, Spanish, French,
 Brazilian Portuguese and Indonesian. It follows the system language;
@@ -65,7 +86,17 @@ cd voffice-linux
 cargo run --release
 ```
 
-To make the package, install `dpkg-dev` and run `packaging/build-deb.sh`. The package goes in `target/`.
+To make a package, run its script; the package goes in `target/`.
+Every script reads the version from `Cargo.toml` and takes
+`--no-build` to reuse the program in `target/release`.
+
+- Debian: install `dpkg-dev`, run `packaging/build-deb.sh`.
+- RPM: install `rpm-build gtk4-devel libadwaita-devel` on Fedora,
+  run `packaging/build-rpm.sh` (spec: `packaging/voffice.spec`).
+- AppImage: run `packaging/build-appimage.sh`; it downloads
+  linuxdeploy and its GTK plugin into `target/tools` once.
+- Flatpak: see `packaging/flatpak/`.
+- Snap (experimental): run `snapcraft` in a git clone.
 
 ## Test
 
