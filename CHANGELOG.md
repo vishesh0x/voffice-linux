@@ -30,7 +30,7 @@ The release workflow takes the notes for a version from its section here.
   SHA-256 checksums and publishes them as a release: `.deb` for amd64
   and arm64, `.rpm` for x86_64 and aarch64, AppImage for x86_64 and
   aarch64, and a Flatpak bundle.
-- Flatpak manifest (`packaging/flatpak/`) on the GNOME 47 runtime, with
+- Flatpak manifest (`packaging/flatpak/`) on the GNOME 49 runtime, with
   an offline cargo build.
 - RPM spec and build script (`packaging/voffice.spec`,
   `packaging/build-rpm.sh`) for Fedora and other RPM systems, an

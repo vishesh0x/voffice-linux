@@ -1,8 +1,8 @@
 # Flatpak manifest for Voffice.
 #
 # Build (needs flatpak-builder and the GNOME runtime):
-#   flatpak install flathub org.gnome.Platform//47 org.gnome.Sdk//47 \
-#       org.freedesktop.Sdk.Extension.rust-stable//24.08
+#   flatpak install flathub org.gnome.Platform//49 org.gnome.Sdk//49 \
+#       org.freedesktop.Sdk.Extension.rust-stable//25.08
 #   packaging/flatpak/generate-cargo-sources.sh   # once per Cargo.lock change
 #   flatpak-builder --user --install --force-clean build-dir \
 #       packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
@@ -20,7 +20,7 @@
 # submodule as a second git source at dest core.
 app-id: in.visheshraghuvanshi.Voffice
 runtime: org.gnome.Platform
-runtime-version: "47"
+runtime-version: "49"
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable

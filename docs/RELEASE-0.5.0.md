@@ -36,7 +36,7 @@ Change by hand at bump time:
 No version to change:
 
 - Desktop file: no version field.
-- Flatpak manifest: no app version (runtime 47 is the GNOME
+- Flatpak manifest: no app version (runtime 49 is the GNOME
   platform, not the app). Regenerate
   `packaging/flatpak/cargo-sources.json` if `Cargo.lock` changed.
 - Snap: version is read from `Cargo.toml` at build time.
