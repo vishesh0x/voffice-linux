@@ -1,0 +1,717 @@
+# Voffice interface strings, French.
+# Machine translation, 2026-12-25. Needs review by a native speaker.
+# Copyright (C) 2026 Vishesh Raghuvanshi
+# This file is distributed under the same licence as Voffice.
+msgid ""
+msgstr ""
+"Project-Id-Version: voffice 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
+"POT-Creation-Date: 2026-12-25 00:00+0000\n"
+"PO-Revision-Date: 2026-12-25 00:00+0000\n"
+"Last-Translator: machine translation, unreviewed\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A clean desk."
+msgstr "Un bureau propre."
+
+msgid "About Voffice"
+msgstr "À propos de Voffice"
+
+msgid "Address, date and closing"
+msgstr "Adresse, date et formule de politesse"
+
+msgid "Agenda, notes, next steps"
+msgstr "Ordre du jour, notes, prochaines étapes"
+
+msgid "An empty page"
+msgstr "Une page vide"
+
+msgid "An idea in a few slides"
+msgstr "Une idée en quelques diapositives"
+
+msgid "As the system"
+msgstr "Comme le système"
+
+msgid "Blank document"
+msgstr "Document vierge"
+
+msgid "Blank sheet"
+msgstr "Feuille vierge"
+
+msgid "Blank slides"
+msgstr "Diapositives vierges"
+
+msgid "Body text"
+msgstr "Corps de texte"
+
+msgid "Bold"
+msgstr "Gras"
+
+msgid "Budget"
+msgstr "Budget"
+
+msgid "Bulleted list"
+msgstr "Liste à puces"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Change case"
+msgstr "Changer la casse"
+
+msgid "Clear formats"
+msgstr "Effacer les formats"
+
+msgid "Clear the list"
+msgstr "Vider la liste"
+
+msgid "Close the window"
+msgstr "Fermer la fenêtre"
+
+msgid "Colours"
+msgstr "Couleurs"
+
+msgid "Comment"
+msgstr "Commentaire"
+
+msgid "Dark"
+msgstr "Sombre"
+
+msgid "Date of today"
+msgstr "Date du jour"
+
+msgid "Documents"
+msgstr "Documents"
+
+msgid "Done, doing, next"
+msgstr "Fait, en cours, ensuite"
+
+msgid "Duplicate"
+msgstr "Dupliquer"
+
+msgid "Earlier"
+msgstr "Plus tôt"
+
+msgid "EARLIER"
+msgstr "PLUS TÔT"
+
+msgid "Edit the cell"
+msgstr "Modifier la cellule"
+
+msgid "Edit the text of an object"
+msgstr "Modifier le texte d'un objet"
+
+msgid "Empty cells"
+msgstr "Cellules vides"
+
+msgid "End of the data"
+msgstr "Fin des données"
+
+msgid "Event"
+msgstr "Événement"
+
+msgid "Every document"
+msgstr "Tous les documents"
+
+msgid "Expenses"
+msgstr "Dépenses"
+
+msgid "Export as PDF…"
+msgstr "Exporter en PDF…"
+
+msgid "Files"
+msgstr "Fichiers"
+
+msgid "Fill down"
+msgstr "Remplir vers le bas"
+
+msgid "Fill right"
+msgstr "Remplir vers la droite"
+
+msgid "Find"
+msgstr "Rechercher"
+
+msgid "Find a file by name"
+msgstr "Rechercher un fichier par nom"
+
+msgid "Footnote"
+msgstr "Note de bas de page"
+
+msgid "Full screen"
+msgstr "Plein écran"
+
+msgid "Get it back"
+msgstr "Le récupérer"
+
+msgid "Goal, plan and price"
+msgstr "Objectif, plan et prix"
+
+msgid "Goals, steps, practice"
+msgstr "Objectifs, étapes, pratique"
+
+msgid "Grades"
+msgstr "Notes"
+
+msgid "Heading 1 to 4"
+msgstr "Titre 1 à 4"
+
+msgid "Home"
+msgstr "Accueil"
+
+msgid "Invoice"
+msgstr "Facture"
+
+msgid "Italic"
+msgstr "Italique"
+
+msgid "Keyboard shortcuts"
+msgstr "Raccourcis clavier"
+
+msgid "Larger text"
+msgstr "Texte plus grand"
+
+msgid "Left, centre, right, justify"
+msgstr "Gauche, centre, droite, justifié"
+
+msgid "Less indent"
+msgstr "Réduire le retrait"
+
+msgid "Lesson"
+msgstr "Leçon"
+
+msgid "Letter"
+msgstr "Lettre"
+
+msgid "Library"
+msgstr "Bibliothèque"
+
+msgid "Light"
+msgstr "Clair"
+
+msgid "Lines, tax and total"
+msgstr "Lignes, taxe et total"
+
+msgid "Link"
+msgstr "Lien"
+
+msgid "Look"
+msgstr "Apparence"
+
+msgid "Made for paper people"
+msgstr "Fait pour les gens du papier"
+
+msgid "Main menu"
+msgstr "Menu principal"
+
+msgid "Main menu (F10)"
+msgstr "Menu principal (F10)"
+
+msgid "Marks and averages"
+msgstr "Notes et moyennes"
+
+msgid "Meeting notes"
+msgstr "Notes de réunion"
+
+msgid "Money in and money out"
+msgstr "Argent entrant et sortant"
+
+msgid "More indent"
+msgstr "Augmenter le retrait"
+
+msgid "Move an object"
+msgstr "Déplacer un objet"
+
+msgid "New"
+msgstr "Nouveau"
+
+msgid "New document"
+msgstr "Nouveau document"
+
+msgid "New slide"
+msgstr "Nouvelle diapositive"
+
+msgid "Next match"
+msgstr "Occurrence suivante"
+
+msgid "Next sheet"
+msgstr "Feuille suivante"
+
+msgid "Nothing matches"
+msgstr "Aucun résultat pour"
+
+msgid "Nothing starred yet."
+msgstr "Rien en favori pour l'instant."
+
+msgid "Numbered list"
+msgstr "Liste numérotée"
+
+msgid "One title slide"
+msgstr "Une diapositive de titre"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Open a file (Ctrl+O)"
+msgstr "Ouvrir un fichier (Ctrl+O)"
+
+msgid "Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are."
+msgstr "Ouvrez un fichier, déposez-en un ici ou commencez quelque chose de nouveau. Voffice fonctionne hors ligne et vos fichiers restent où ils sont."
+
+msgid "Open…"
+msgstr "Ouvrir…"
+
+msgid "Page break"
+msgstr "Saut de page"
+
+msgid "Page width"
+msgstr "Largeur de page"
+
+msgid "Password…"
+msgstr "Mot de passe…"
+
+msgid "Paste without formats"
+msgstr "Coller sans les formats"
+
+msgid "Pitch"
+msgstr "Pitch"
+
+msgid "Previous match"
+msgstr "Occurrence précédente"
+
+msgid "Previous sheet"
+msgstr "Feuille précédente"
+
+msgid "Print"
+msgstr "Imprimer"
+
+msgid "Print…"
+msgstr "Imprimer…"
+
+msgid "Proposal"
+msgstr "Proposition"
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Real size"
+msgstr "Taille réelle"
+
+msgid "Receipts for a trip"
+msgstr "Reçus d'un voyage"
+
+msgid "Recent"
+msgstr "Récents"
+
+msgid "Recent files"
+msgstr "Fichiers récents"
+
+msgid "Record changes"
+msgstr "Enregistrer les modifications"
+
+msgid "Redo"
+msgstr "Refaire"
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "Report"
+msgstr "Rapport"
+
+msgid "Résumé"
+msgstr "CV"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Save as"
+msgstr "Enregistrer sous"
+
+msgid "Save as…"
+msgstr "Enregistrer sous…"
+
+msgid "Search"
+msgstr "Recherche"
+
+msgid "Sections"
+msgstr "Sections"
+
+msgid "Select the column"
+msgstr "Sélectionner la colonne"
+
+msgid "Select the row"
+msgstr "Sélectionner la ligne"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "Sheets"
+msgstr "Feuilles"
+
+msgid "Show in folder"
+msgstr "Afficher dans le dossier"
+
+msgid "Sidebar"
+msgstr "Barre latérale"
+
+msgid "Slides"
+msgstr "Diapositives"
+
+msgid "Smaller text"
+msgstr "Texte plus petit"
+
+msgid "Something new"
+msgstr "Quelque chose de nouveau"
+
+msgid "Star a file and it waits for you here."
+msgstr "Marquez un fichier et il vous attendra ici."
+
+msgid "Starred"
+msgstr "Favoris"
+
+msgid "Start from this slide"
+msgstr "Commencer à cette diapositive"
+
+msgid "Start the slide show"
+msgstr "Lancer le diaporama"
+
+msgid "Status update"
+msgstr "Point d'avancement"
+
+msgid "Strikethrough"
+msgstr "Barré"
+
+msgid "Subscript"
+msgstr "Indice"
+
+msgid "Sum"
+msgstr "Somme"
+
+msgid "Summary, parts and a table"
+msgstr "Résumé, parties et un tableau"
+
+msgid "Superscript"
+msgstr "Exposant"
+
+msgid "Task list"
+msgstr "Liste de tâches"
+
+msgid "The pages of your documents stay white in both."
+msgstr "Les pages de vos documents restent blanches dans les deux."
+
+msgid "THIS WEEK"
+msgstr "CETTE SEMAINE"
+
+msgid "Throw away"
+msgstr "Jeter"
+
+msgid "Throw the unsaved work away?"
+msgstr "Jeter le travail non enregistré ?"
+
+msgid "TODAY"
+msgstr "AUJOURD'HUI"
+
+msgid "Try fewer letters, or open the file with Ctrl+O."
+msgstr "Essayez moins de lettres ou ouvrez le fichier avec Ctrl+O."
+
+msgid "Underline"
+msgstr "Souligné"
+
+msgid "Undo"
+msgstr "Annuler"
+
+msgid "Voffice keeps this list on this computer only."
+msgstr "Voffice garde cette liste sur cet ordinateur seulement."
+
+msgid "Voffice opens files from this computer only."
+msgstr "Voffice n'ouvre que les fichiers de cet ordinateur."
+
+msgid "When, where and what"
+msgstr "Quand, où et quoi"
+
+msgid "Who does what, by when"
+msgstr "Qui fait quoi, pour quand"
+
+msgid "Whole page"
+msgstr "Page entière"
+
+msgid "Work, school and skills"
+msgstr "Travail, études et compétences"
+
+msgid "YESTERDAY"
+msgstr "HIER"
+
+msgid "You cannot get it back after this."
+msgstr "Vous ne pourrez pas le récupérer ensuite."
+
+msgid "Zoom in"
+msgstr "Zoomer"
+
+msgid "Zoom out"
+msgstr "Dézoomer"
+
+msgid "1.15 lines"
+msgstr ""
+
+msgid "1.5 lines"
+msgstr ""
+
+msgid "25 % of the text"
+msgstr ""
+
+msgid "50 % of the text"
+msgstr ""
+
+msgid "75 % of the text"
+msgstr ""
+
+msgid "About you"
+msgstr "À propos de vous"
+
+msgid "Align left"
+msgstr ""
+
+msgid "Align right"
+msgstr ""
+
+msgid "As in the style"
+msgstr ""
+
+msgid "Bookmark…"
+msgstr ""
+
+msgid "Centimetres"
+msgstr "Centimètres"
+
+msgid "Centre"
+msgstr ""
+
+msgid "Check"
+msgstr "Vérifier"
+
+msgid "Check grammar and words…"
+msgstr "Vérifier la grammaire et les mots…"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Columns of equal width"
+msgstr ""
+
+msgid "Comment…"
+msgstr ""
+
+msgid "CSV, the current sheet only"
+msgstr "CSV, la feuille actuelle seulement"
+
+msgid "Delete column"
+msgstr ""
+
+msgid "Delete row"
+msgstr ""
+
+msgid "Delete table"
+msgstr ""
+
+msgid "Double"
+msgstr ""
+
+msgid "Endnote…"
+msgstr ""
+
+msgid "Excel workbook"
+msgstr "Classeur Excel"
+
+msgid "File"
+msgstr "Fichier"
+
+msgid "First row on every page"
+msgstr ""
+
+msgid "Fit columns to text"
+msgstr ""
+
+msgid "Fixed. Run the check again for the rest."
+msgstr "Corrigé. Vérifiez à nouveau pour le reste."
+
+msgid "Footnote…"
+msgstr ""
+
+msgid "Full width"
+msgstr ""
+
+msgid "Grammar and style"
+msgstr "Grammaire et style"
+
+msgid "Header and footer…"
+msgstr ""
+
+msgid "Inches"
+msgstr "Pouces"
+
+msgid "Insert column left"
+msgstr ""
+
+msgid "Insert column right"
+msgstr ""
+
+msgid "Insert row above"
+msgstr ""
+
+msgid "Insert row below"
+msgstr ""
+
+msgid "Justify"
+msgstr ""
+
+msgid "Large first letter"
+msgstr ""
+
+msgid "Lines on or off"
+msgstr ""
+
+msgid "Link…"
+msgstr ""
+
+msgid "lower case"
+msgstr ""
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Merge cells"
+msgstr ""
+
+msgid "Millimetres"
+msgstr "Millimètres"
+
+msgid "Minutes between automatic saves"
+msgstr "Minutes entre les enregistrements automatiques"
+
+msgid "New documents save as"
+msgstr "Les nouveaux documents s'enregistrent en"
+
+msgid "New sheets save as"
+msgstr "Les nouvelles feuilles s'enregistrent en"
+
+msgid "New slides save as"
+msgstr "Les nouvelles présentations s'enregistrent en"
+
+msgid "Nothing found."
+msgstr "Rien trouvé."
+
+msgid "Only files that already have a name. A save that would leave something out still asks first."
+msgstr "Seulement les fichiers qui ont déjà un nom. Un enregistrement qui laisserait quelque chose de côté demande d'abord."
+
+msgid "OpenDocument presentation"
+msgstr "Présentation OpenDocument"
+
+msgid "OpenDocument spreadsheet"
+msgstr "Tableur OpenDocument"
+
+msgid "OpenDocument text"
+msgstr "Texte OpenDocument"
+
+msgid "Other words for"
+msgstr "Autres mots pour"
+
+msgid "Page setup…"
+msgstr ""
+
+msgid "Paragraph"
+msgstr "Paragraphe"
+
+msgid "Paragraph…"
+msgstr ""
+
+msgid "Picture…"
+msgstr ""
+
+msgid "Plain text"
+msgstr "Texte brut"
+
+msgid "PowerPoint presentation"
+msgstr "Présentation PowerPoint"
+
+msgid "Replace…"
+msgstr ""
+
+msgid "Rich text"
+msgstr "Texte enrichi"
+
+msgid "Save as a file…"
+msgstr ""
+
+msgid "Save automatically"
+msgstr "Enregistrer automatiquement"
+
+msgid "Saving"
+msgstr "Enregistrement"
+
+msgid "Section break"
+msgstr ""
+
+msgid "Sentence case"
+msgstr ""
+
+msgid "Single"
+msgstr ""
+
+msgid "Small capitals"
+msgstr ""
+
+msgid "Sort rows A to Z"
+msgstr ""
+
+msgid "Sort rows Z to A"
+msgstr ""
+
+msgid "Spelling is not checked yet: Voffice has no dictionary of its own on Linux."
+msgstr "L'orthographe n'est pas encore vérifiée : Voffice n'a pas de dictionnaire propre sous Linux."
+
+msgid "Split cell"
+msgstr ""
+
+msgid "Text at the bottom"
+msgstr ""
+
+msgid "Text at the top"
+msgstr ""
+
+msgid "Text box…"
+msgstr ""
+
+msgid "Text in the middle"
+msgstr ""
+
+msgid "The thesaurus does not know this word."
+msgstr "Le thésaurus ne connaît pas ce mot."
+
+msgid "Title Case"
+msgstr ""
+
+msgid "Today's date"
+msgstr ""
+
+msgid "Turn right"
+msgstr ""
+
+msgid "Units"
+msgstr "Unités"
+
+msgid "UPPER CASE"
+msgstr ""
+
+msgid "Use"
+msgstr "Utiliser"
+
+msgid "Web page"
+msgstr "Page web"
+
+msgid "Word document"
+msgstr "Document Word"
+
+msgid "Your name"
+msgstr "Votre nom"

@@ -1,0 +1,108 @@
+.TH VOFFICE 1 "December 2026" "Voffice 0.1.0" "User Commands"
+.SH NAME
+voffice \- documents, sheets, slides and PDF files
+.SH SYNOPSIS
+.B voffice
+[\fIFILE\fR...]
+.br
+.B voffice --convert-to
+\fIFORMAT\fR [\fIOPTION\fR...] \fIFILE\fR...
+.SH DESCRIPTION
+.B Voffice
+opens, edits and saves office files on your computer. It is a native
+GNOME program: Rust, GTK 4 and libadwaita. It works offline, and it
+needs no account.
+.PP
+With no file, Voffice opens the library: recent and starred files, and
+templates for new ones. With one or more files, it opens a window for
+each file.
+.PP
+Before each save, Voffice compares the new file with the file that you
+opened. If the new file would lose something, Voffice tells you before
+it writes. It writes a new file next to the old one and then puts it in
+place in one step, so a power cut does not damage your file. If another
+program changed the file in the meantime, Voffice asks first.
+.PP
+Unsaved work is kept in
+.IR ~/.local/state/voffice/unsaved .
+After a crash, the start window offers it again.
+.SH OPTIONS
+.TP
+.B --convert-to FORMAT
+Convert each file to FORMAT (docx, odt, rtf, md, txt, html, epub, xlsx,
+ods, csv, pptx, odp or pdf, as fits the file) and exit, with no window.
+The new file keeps the name of the old one, with the new ending. Parts
+the new format cannot keep are named on the error output; the conversion
+still happens.
+.TP
+.B --out-dir DIR
+Write the converted files in DIR instead of next to each file.
+.TP
+.B --password PASSWORD
+The password of the files to open. A save in docx, xlsx, pptx or pdf
+keeps it.
+.TP
+.B --overwrite
+Write over a converted file that is already there. Without it, Voffice
+refuses. A file is never written over itself.
+.TP
+.B -h, --help
+Show the command line help and exit.
+.TP
+.B -V, --version
+Show the version and exit.
+.PP
+Exit codes: 0 all files converted, 1 a file failed, 2 wrong command
+line.
+.SH FILE TYPES
+.TP
+Documents
+Opens and saves docx, odt, rtf, md, txt, html and epub. Opens doc,
+docm, dotx and fodt as a copy.
+.TP
+Sheets
+Opens and saves xlsx, ods and csv. Opens xls, xlsm, xltx, fods and tsv
+as a copy.
+.TP
+Slides
+Opens and saves pptx and odp. Opens ppt, pptm, potx, ppsx and fodp as
+a copy.
+.TP
+PDF
+Opens and saves pdf: mark, sign, fill in forms, and change the order
+of the pages.
+.TP
+Pictures
+Opens png, jpg, gif, bmp, webp and tiff for viewing.
+.PP
+A file that opens as a copy is saved under a new name, in a format
+that Voffice writes.
+.SH ENVIRONMENT
+.TP
+.B VOFFICE_LANG
+The interface language, for example
+.BR de ,
+.BR hi ,
+.BR pt_BR .
+Without it, Voffice follows
+.BR LANGUAGE ,
+.BR LC_ALL ,
+.BR LC_MESSAGES
+and
+.BR LANG ,
+in that order. Shipped languages: Hindi, German, Spanish, French,
+Brazilian Portuguese and Indonesian, beside English.
+.SH FILES
+.TP
+.I ~/.config/voffice/settings.ini
+Settings: colour scheme, units, your name, default save formats and automatic saving.
+.TP
+.I ~/.local/state/voffice/unsaved
+Unsaved work, kept for crash recovery.
+.SH SEE ALSO
+The project page and the list of changes:
+.UR https://github.com/vishesh0x/voffice-linux
+.UE
+.SH AUTHOR
+Vishesh Raghuvanshi. Voffice is free software under the Apache
+License 2.0.

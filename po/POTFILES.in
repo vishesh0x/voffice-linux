@@ -1,0 +1,8 @@
+# Sources with translatable strings. See po/update-pot.py.
+crates/app/src/lib.rs
+crates/app/src/library.rs
+crates/app/src/settings.rs
+crates/app/src/ui.rs
+crates/app/src/window.rs
+crates/app/src/word/dialogs.rs
+crates/app/src/word/tools.rs

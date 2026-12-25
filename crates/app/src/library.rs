@@ -1,6 +1,7 @@
 //! The start window: recent and starred files, and templates for new ones.
 
 use crate::brand::{self, Kind};
+use crate::i18n::t;
 use crate::ui::{self, Later};
 use crate::{editor, recover, window};
 use adw::prelude::*;
@@ -120,26 +121,26 @@ pub fn refresh() {
 /// "/home/me/Documents/Work" as "~/Documents/Work".
 pub fn short_folder(p: &Path) -> String {
     match p.strip_prefix(glib::home_dir()) {
-        Ok(r) if r.as_os_str().is_empty() => "Home".into(),
+        Ok(r) if r.as_os_str().is_empty() => t("Home").into_owned(),
         Ok(r) => format!("~/{}", r.display()),
         Err(_) => p.display().to_string(),
     }
 }
 
 fn day(t: i64) -> (String, String) {
-    let (Ok(d), Ok(n)) = (glib::DateTime::from_unix_local(t), glib::DateTime::now_local()) else { return ("Earlier".into(), String::new()) };
+    let (Ok(d), Ok(n)) = (glib::DateTime::from_unix_local(t), glib::DateTime::now_local()) else { return (t("Earlier").into_owned(), String::new()) };
     let f = |s: &str| d.format(s).map(|s| s.trim().to_string()).unwrap_or_default();
     let (a, b) = (d.year() * 400 + d.day_of_year(), n.year() * 400 + n.day_of_year());
     let short = if d.year() == n.year() { f("%-d %b") } else { f("%-d %b %Y") };
     let one = n.add_days(-1).is_ok_and(|y| y.year() == d.year() && y.day_of_year() == d.day_of_year());
     if a == b {
-        (format!("TODAY · {}", short.to_uppercase()), f("%H:%M"))
+        (format!("{} · {}", t("TODAY"), short.to_uppercase()), f("%H:%M"))
     } else if one {
-        (format!("YESTERDAY · {}", short.to_uppercase()), f("%H:%M"))
+        (format!("{} · {}", t("YESTERDAY"), short.to_uppercase()), f("%H:%M"))
     } else if b - a < 7 {
-        ("THIS WEEK".into(), short)
+        (t("THIS WEEK").into_owned(), short)
     } else {
-        ("EARLIER".into(), short)
+        (t("EARLIER").into_owned(), short)
     }
 }
 
@@ -148,17 +149,17 @@ impl Library {
         let win = adw::ApplicationWindow::builder().application(app).title("Voffice").default_width(980).default_height(700).width_request(360).height_request(400).build();
         let side = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::Browse).build();
         side.add_css_class("navigation-sidebar");
-        ui::name(&side, "Sections");
+        ui::name(&side, &t("Sections"));
         for (icon, label) in [("document-open-recent-symbolic", "Recent"), ("starred-symbolic", "Starred"), ("document-new-symbolic", "New")] {
             let b = gtk::Box::builder().spacing(12).margin_top(8).margin_bottom(8).margin_start(4).build();
             b.append(&gtk::Image::from_icon_name(icon));
-            b.append(&gtk::Label::new(Some(label)));
+            b.append(&gtk::Label::new(Some(&t(label))));
             side.append(&b);
         }
         let sbar = adw::HeaderBar::builder().title_widget(&adw::WindowTitle::new("Voffice", "")).show_end_title_buttons(false).build();
         let foot = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_top(12).margin_bottom(20).valign(gtk::Align::End).vexpand(true).build();
         foot.append(&brand::mark(64));
-        let line = gtk::Label::builder().label("Made for paper people").justify(gtk::Justification::Center).build();
+        let line = gtk::Label::builder().label(&*t("Made for paper people")).justify(gtk::Justification::Center).build();
         line.add_css_class("words");
         foot.append(&line);
         let sbox = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -167,18 +168,18 @@ impl Library {
         let stv = adw::ToolbarView::builder().content(&sbox).build();
         stv.add_top_bar(&sbar);
 
-        let search = gtk::SearchEntry::builder().placeholder_text("Find a file by name").hexpand(true).max_width_chars(36).build();
-        ui::name(&search, "Find a file by name");
+        let search = gtk::SearchEntry::builder().placeholder_text(&*t("Find a file by name")).hexpand(true).max_width_chars(36).build();
+        ui::name(&search, &t("Find a file by name"));
         let bar = adw::HeaderBar::builder().title_widget(&adw::Clamp::builder().maximum_size(360).child(&search).build()).build();
-        let open = gtk::Button::builder().label("Open…").action_name("app.open").tooltip_text("Open a file (Ctrl+O)").build();
+        let open = gtk::Button::builder().label(&*t("Open…")).action_name("app.open").tooltip_text(&*t("Open a file (Ctrl+O)")).build();
         bar.pack_start(&open);
         let menu = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
             .primary(true)
-            .tooltip_text("Main menu (F10)")
+            .tooltip_text(&*t("Main menu (F10)"))
             .menu_model(&ui::menu(&[("Settings", "app.settings"), ("Keyboard shortcuts", "app.shortcuts"), ("About Voffice", "app.about"), ("", ""), ("Quit", "app.quit")]))
             .build();
-        ui::name(&menu, "Main menu");
+        ui::name(&menu, &t("Main menu"));
         bar.pack_end(&menu);
         let title = gtk::Box::builder().orientation(gtk::Orientation::Vertical).margin_top(24).margin_start(24).margin_end(24).build();
         let list = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).margin_start(14).margin_end(14).margin_top(12).margin_bottom(24).vexpand(true).build();
@@ -200,7 +201,7 @@ impl Library {
         tv.add_bottom_bar(&busy);
         let split = adw::NavigationSplitView::builder().min_sidebar_width(180.0).max_sidebar_width(220.0).build();
         split.set_sidebar(Some(&adw::NavigationPage::new(&stv, "Voffice")));
-        split.set_content(Some(&adw::NavigationPage::new(&tv, "Files")));
+        split.set_content(Some(&adw::NavigationPage::new(&tv, &t("Files"))));
         win.set_content(Some(&split));
         let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 560.0, adw::LengthUnit::Sp));
         bp.add_setter(&split, "collapsed", Some(&true.to_value()));
@@ -245,7 +246,7 @@ impl Library {
         let text = if left.len() == 1 { format!("Voffice closed before “{}” was saved.", left[0].1) } else { format!("Voffice closed before {} files were saved.", left.len()) };
         let row = gtk::Box::builder().spacing(8).margin_top(6).margin_bottom(6).margin_start(12).margin_end(12).build();
         row.append(&gtk::Label::builder().label(text).hexpand(true).xalign(0.0).wrap(true).build());
-        let (no, yes) = (gtk::Button::with_label("Throw away"), gtk::Button::with_label("Get it back"));
+        let (no, yes) = (gtk::Button::with_label(&t("Throw away")), gtk::Button::with_label(&t("Get it back")));
         yes.add_css_class("suggested-action");
         row.append(&no);
         row.append(&yes);
@@ -254,8 +255,9 @@ impl Library {
         no.connect_clicked(move |_| {
             let (win, bar, files) = (win.clone(), bar.clone(), files.clone());
             glib::spawn_future_local(async move {
-                let a = [("cancel", "Cancel", adw::ResponseAppearance::Default), ("ok", "Throw away", adw::ResponseAppearance::Destructive)];
-                if ui::choose(&win, "Throw the unsaved work away?", "You cannot get it back after this.", &a).await == "ok" {
+                let (cancel, throw) = (t("Cancel"), t("Throw away"));
+                let a = [("cancel", &*cancel, adw::ResponseAppearance::Default), ("ok", &*throw, adw::ResponseAppearance::Destructive)];
+                if ui::choose(&win, &t("Throw the unsaved work away?"), &t("You cannot get it back after this."), &a).await == "ok" {
                     files.iter().for_each(|f| recover::remove(&f.0));
                     bar.set_visible(false);
                 }
@@ -273,6 +275,8 @@ impl Library {
     }
 
     fn head(&self, text: &str) {
+        let text = t(text);
+        let text = &*text;
         let now = self.title.first_child().and_downcast::<gtk::Label>().map(|l| l.label());
         if now.as_deref() == Some(text) {
             return;
@@ -315,16 +319,16 @@ impl Library {
         }
         if all.is_empty() {
             let (t, w) = match (q.is_empty(), section) {
-                (false, _) => (format!("Nothing matches “{q}”."), "Try fewer letters, or open the file with Ctrl+O."),
-                (_, 1) => ("Nothing starred yet.".into(), "Star a file and it waits for you here."),
-                _ => ("A clean desk.".into(), "Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are."),
+                (false, _) => (format!("{} “{q}”.", t("Nothing matches")), t("Try fewer letters, or open the file with Ctrl+O.").into_owned()),
+                (_, 1) => (t("Nothing starred yet.").into_owned(), t("Star a file and it waits for you here.").into_owned()),
+                _ => (t("A clean desk.").into_owned(), t("Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are.").into_owned()),
             };
             let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).valign(gtk::Align::Center).halign(gtk::Align::Center).vexpand(true).margin_top(30).build();
             b.append(&brand::mark(110));
             let l = gtk::Label::new(Some(&t));
             l.add_css_class("heading2");
             b.append(&l);
-            let l = gtk::Label::builder().label(w).wrap(true).max_width_chars(46).justify(gtk::Justification::Center).build();
+            let l = gtk::Label::builder().label(&w).wrap(true).max_width_chars(46).justify(gtk::Justification::Center).build();
             l.add_css_class("words");
             b.append(&l);
             self.list.append(&b);
@@ -467,9 +471,9 @@ impl Library {
                 desk.append(&pic);
                 col.append(&desk);
             }
-            let n = gtk::Label::builder().label(*name).xalign(0.0).margin_top(4).build();
+            let n = gtk::Label::builder().label(&*t(name)).xalign(0.0).margin_top(4).build();
             n.add_css_class("name");
-            let w = gtk::Label::builder().label(*words).xalign(0.0).ellipsize(pango::EllipsizeMode::End).build();
+            let w = gtk::Label::builder().label(&*t(words)).xalign(0.0).ellipsize(pango::EllipsizeMode::End).build();
             w.add_css_class("words");
             w.add_css_class("caption");
             col.append(&n);
@@ -480,7 +484,7 @@ impl Library {
             if i % 2 == 1 {
                 b.add_css_class("even");
             }
-            ui::name(&b, &format!("New: {name}. {words}"));
+            ui::name(&b, &format!("{}: {}. {}", t("New"), t(name), t(words)));
             let c = gtk::FlowBoxChild::builder().child(&b).focusable(false).build();
             f.append(&c);
         }

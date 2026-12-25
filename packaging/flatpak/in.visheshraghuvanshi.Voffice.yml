@@ -1,0 +1,65 @@
+# Flatpak manifest for Voffice.
+#
+# Build (needs flatpak-builder and the GNOME runtime):
+#   flatpak install flathub org.gnome.Platform//47 org.gnome.Sdk//47 \
+#       org.freedesktop.Sdk.Extension.rust-stable//24.08
+#   packaging/flatpak/generate-cargo-sources.sh   # once per Cargo.lock change
+#   flatpak-builder --user --install --force-clean build-dir \
+#       packaging/flatpak/in.visheshraghuvanshi.Voffice.yml
+#
+# Offline build: Flathub builds have no network. Every crate in Cargo.lock
+# (workspace and the core submodule) must be listed in cargo-sources.json,
+# which generate-cargo-sources.sh produces with flatpak-cargo-generator.
+# The build then runs cargo with --offline against the vendored sources.
+# Regenerate cargo-sources.json whenever either Cargo.lock changes and
+# commit it next to this manifest.
+#
+# The core submodule must be checked out before building from a local
+# tree. For a Flathub submission, replace the `path: ../..` source with a
+# git source pinned to a release tag and commit, and add the core
+# submodule as a second git source at dest core.
+app-id: in.visheshraghuvanshi.Voffice
+runtime: org.gnome.Platform
+runtime-version: "47"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: voffice
+finish-args:
+  # Wayland first, X11 fallback, GPU for the canvas.
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # An office app must open the user's documents. Portal file choosers
+  # cover single files, but recents, templates and save-in-place need the
+  # home directory. No network: Voffice works offline by design.
+  - --filesystem=home
+  - --talk-name=org.freedesktop.portal.Desktop
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/voffice/cargo
+    CARGO_NET_OFFLINE: "true"
+modules:
+  - name: voffice
+    buildsystem: simple
+    build-commands:
+      - cargo --offline build --release --locked -p voffice
+      - install -Dm755 target/release/voffice /app/bin/voffice
+      - install -Dm644 data/in.visheshraghuvanshi.Voffice.desktop
+          /app/share/applications/in.visheshraghuvanshi.Voffice.desktop
+      - install -Dm644 data/in.visheshraghuvanshi.Voffice.metainfo.xml
+          /app/share/metainfo/in.visheshraghuvanshi.Voffice.metainfo.xml
+      - install -Dm644 data/icons/hicolor/scalable/apps/in.visheshraghuvanshi.Voffice.svg
+          /app/share/icons/hicolor/scalable/apps/in.visheshraghuvanshi.Voffice.svg
+      - install -Dm644 data/icons/hicolor/symbolic/apps/in.visheshraghuvanshi.Voffice-symbolic.svg
+          /app/share/icons/hicolor/symbolic/apps/in.visheshraghuvanshi.Voffice-symbolic.svg
+      - install -Dm644 packaging/voffice.1 /app/share/man/man1/voffice.1
+      - install -Dm644 LICENSE /app/share/licenses/in.visheshraghuvanshi.Voffice/LICENSE
+    sources:
+      - type: dir
+        path: ../..
+      # Vendored crates for the offline build. Generate before building:
+      # packaging/flatpak/generate-cargo-sources.sh
+      - cargo-sources.json

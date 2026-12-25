@@ -1,0 +1,717 @@
+# Voffice interface strings, Hindi.
+# Machine translation, 2026-12-25. Needs review by a native speaker.
+# Copyright (C) 2026 Vishesh Raghuvanshi
+# This file is distributed under the same licence as Voffice.
+msgid ""
+msgstr ""
+"Project-Id-Version: voffice 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
+"POT-Creation-Date: 2026-12-25 00:00+0000\n"
+"PO-Revision-Date: 2026-12-25 00:00+0000\n"
+"Last-Translator: machine translation, unreviewed\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A clean desk."
+msgstr "साफ़ मेज़।"
+
+msgid "About Voffice"
+msgstr "Voffice के बारे में"
+
+msgid "Address, date and closing"
+msgstr "पता, तारीख़ और समापन"
+
+msgid "Agenda, notes, next steps"
+msgstr "कार्यसूची, नोट्स, अगले कदम"
+
+msgid "An empty page"
+msgstr "खाली पृष्ठ"
+
+msgid "An idea in a few slides"
+msgstr "कुछ स्लाइडों में एक विचार"
+
+msgid "As the system"
+msgstr "सिस्टम जैसा"
+
+msgid "Blank document"
+msgstr "खाली दस्तावेज़"
+
+msgid "Blank sheet"
+msgstr "खाली शीट"
+
+msgid "Blank slides"
+msgstr "खाली स्लाइड"
+
+msgid "Body text"
+msgstr "मुख्य पाठ"
+
+msgid "Bold"
+msgstr "बोल्ड"
+
+msgid "Budget"
+msgstr "बजट"
+
+msgid "Bulleted list"
+msgstr "बुलेट सूची"
+
+msgid "Cancel"
+msgstr "रद्द करें"
+
+msgid "Change case"
+msgstr "केस बदलें"
+
+msgid "Clear formats"
+msgstr "फ़ॉर्मैट साफ़ करें"
+
+msgid "Clear the list"
+msgstr "सूची साफ़ करें"
+
+msgid "Close the window"
+msgstr "विंडो बंद करें"
+
+msgid "Colours"
+msgstr "रंग"
+
+msgid "Comment"
+msgstr "टिप्पणी"
+
+msgid "Dark"
+msgstr "गहरा"
+
+msgid "Date of today"
+msgstr "आज की तारीख़"
+
+msgid "Documents"
+msgstr "दस्तावेज़"
+
+msgid "Done, doing, next"
+msgstr "हो गया, चल रहा है, अगला"
+
+msgid "Duplicate"
+msgstr "प्रतिलिपि बनाएँ"
+
+msgid "Earlier"
+msgstr "पहले"
+
+msgid "EARLIER"
+msgstr "पहले"
+
+msgid "Edit the cell"
+msgstr "सेल संपादित करें"
+
+msgid "Edit the text of an object"
+msgstr "वस्तु का पाठ संपादित करें"
+
+msgid "Empty cells"
+msgstr "खाली सेल"
+
+msgid "End of the data"
+msgstr "डेटा का अंत"
+
+msgid "Event"
+msgstr "कार्यक्रम"
+
+msgid "Every document"
+msgstr "हर दस्तावेज़"
+
+msgid "Expenses"
+msgstr "खर्च"
+
+msgid "Export as PDF…"
+msgstr "PDF के रूप में निर्यात करें…"
+
+msgid "Files"
+msgstr "फ़ाइलें"
+
+msgid "Fill down"
+msgstr "नीचे भरें"
+
+msgid "Fill right"
+msgstr "दाईं ओर भरें"
+
+msgid "Find"
+msgstr "खोजें"
+
+msgid "Find a file by name"
+msgstr "नाम से फ़ाइल खोजें"
+
+msgid "Footnote"
+msgstr "पादटिप्पणी"
+
+msgid "Full screen"
+msgstr "पूर्ण स्क्रीन"
+
+msgid "Get it back"
+msgstr "वापस लें"
+
+msgid "Goal, plan and price"
+msgstr "लक्ष्य, योजना और मूल्य"
+
+msgid "Goals, steps, practice"
+msgstr "लक्ष्य, कदम, अभ्यास"
+
+msgid "Grades"
+msgstr "अंक"
+
+msgid "Heading 1 to 4"
+msgstr "शीर्षक 1 से 4"
+
+msgid "Home"
+msgstr "होम"
+
+msgid "Invoice"
+msgstr "चालान"
+
+msgid "Italic"
+msgstr "इटैलिक"
+
+msgid "Keyboard shortcuts"
+msgstr "कीबोर्ड शॉर्टकट"
+
+msgid "Larger text"
+msgstr "बड़ा पाठ"
+
+msgid "Left, centre, right, justify"
+msgstr "बाएँ, बीच, दाएँ, न्यायोचित"
+
+msgid "Less indent"
+msgstr "इंडेंट घटाएँ"
+
+msgid "Lesson"
+msgstr "पाठ"
+
+msgid "Letter"
+msgstr "पत्र"
+
+msgid "Library"
+msgstr "पुस्तकालय"
+
+msgid "Light"
+msgstr "हल्का"
+
+msgid "Lines, tax and total"
+msgstr "पंक्तियाँ, कर और कुल"
+
+msgid "Link"
+msgstr "लिंक"
+
+msgid "Look"
+msgstr "रूप"
+
+msgid "Made for paper people"
+msgstr "कागज़ के लोगों के लिए बनाया गया"
+
+msgid "Main menu"
+msgstr "मुख्य मेनू"
+
+msgid "Main menu (F10)"
+msgstr "मुख्य मेनू (F10)"
+
+msgid "Marks and averages"
+msgstr "अंक और औसत"
+
+msgid "Meeting notes"
+msgstr "बैठक नोट्स"
+
+msgid "Money in and money out"
+msgstr "पैसा आया और गया"
+
+msgid "More indent"
+msgstr "इंडेंट बढ़ाएँ"
+
+msgid "Move an object"
+msgstr "वस्तु हटाएँ"
+
+msgid "New"
+msgstr "नया"
+
+msgid "New document"
+msgstr "नया दस्तावेज़"
+
+msgid "New slide"
+msgstr "नई स्लाइड"
+
+msgid "Next match"
+msgstr "अगला मिलान"
+
+msgid "Next sheet"
+msgstr "अगली शीट"
+
+msgid "Nothing matches"
+msgstr "कुछ नहीं मिला"
+
+msgid "Nothing starred yet."
+msgstr "अभी कुछ तारांकित नहीं है।"
+
+msgid "Numbered list"
+msgstr "क्रमांकित सूची"
+
+msgid "One title slide"
+msgstr "एक शीर्षक स्लाइड"
+
+msgid "Open"
+msgstr "खोलें"
+
+msgid "Open a file (Ctrl+O)"
+msgstr "फ़ाइल खोलें (Ctrl+O)"
+
+msgid "Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are."
+msgstr "फ़ाइल खोलें, यहाँ छोड़ें, या कुछ नया शुरू करें। Voffice ऑफ़लाइन काम करता है, और आपकी फ़ाइलें वहीं रहती हैं जहाँ हैं।"
+
+msgid "Open…"
+msgstr "खोलें…"
+
+msgid "Page break"
+msgstr "पृष्ठ विराम"
+
+msgid "Page width"
+msgstr "पृष्ठ चौड़ाई"
+
+msgid "Password…"
+msgstr "पासवर्ड…"
+
+msgid "Paste without formats"
+msgstr "फ़ॉर्मैट के बिना चिपकाएँ"
+
+msgid "Pitch"
+msgstr "पिच"
+
+msgid "Previous match"
+msgstr "पिछला मिलान"
+
+msgid "Previous sheet"
+msgstr "पिछली शीट"
+
+msgid "Print"
+msgstr "छापें"
+
+msgid "Print…"
+msgstr "छापें…"
+
+msgid "Proposal"
+msgstr "प्रस्ताव"
+
+msgid "Quit"
+msgstr "बंद करें"
+
+msgid "Real size"
+msgstr "वास्तविक आकार"
+
+msgid "Receipts for a trip"
+msgstr "यात्रा की रसीदें"
+
+msgid "Recent"
+msgstr "हाल के"
+
+msgid "Recent files"
+msgstr "हाल की फ़ाइलें"
+
+msgid "Record changes"
+msgstr "परिवर्तन दर्ज करें"
+
+msgid "Redo"
+msgstr "फिर से करें"
+
+msgid "Replace"
+msgstr "बदलें"
+
+msgid "Report"
+msgstr "रिपोर्ट"
+
+msgid "Résumé"
+msgstr "रिज़्यूमे"
+
+msgid "Save"
+msgstr "सहेजें"
+
+msgid "Save as"
+msgstr "इस रूप में सहेजें"
+
+msgid "Save as…"
+msgstr "इस रूप में सहेजें…"
+
+msgid "Search"
+msgstr "खोज"
+
+msgid "Sections"
+msgstr "खंड"
+
+msgid "Select the column"
+msgstr "स्तंभ चुनें"
+
+msgid "Select the row"
+msgstr "पंक्ति चुनें"
+
+msgid "Settings"
+msgstr "सेटिंग"
+
+msgid "Sheets"
+msgstr "शीट"
+
+msgid "Show in folder"
+msgstr "फ़ोल्डर में दिखाएँ"
+
+msgid "Sidebar"
+msgstr "साइडबार"
+
+msgid "Slides"
+msgstr "स्लाइड"
+
+msgid "Smaller text"
+msgstr "छोटा पाठ"
+
+msgid "Something new"
+msgstr "कुछ नया"
+
+msgid "Star a file and it waits for you here."
+msgstr "फ़ाइल को तारा लगाएँ और वह यहाँ आपका इंतज़ार करेगी।"
+
+msgid "Starred"
+msgstr "तारांकित"
+
+msgid "Start from this slide"
+msgstr "इस स्लाइड से शुरू करें"
+
+msgid "Start the slide show"
+msgstr "स्लाइड शो शुरू करें"
+
+msgid "Status update"
+msgstr "स्थिति अद्यतन"
+
+msgid "Strikethrough"
+msgstr "स्ट्राइकथ्रू"
+
+msgid "Subscript"
+msgstr "सबस्क्रिप्ट"
+
+msgid "Sum"
+msgstr "योग"
+
+msgid "Summary, parts and a table"
+msgstr "सारांश, भाग और एक तालिका"
+
+msgid "Superscript"
+msgstr "सुपरस्क्रिप्ट"
+
+msgid "Task list"
+msgstr "कार्य सूची"
+
+msgid "The pages of your documents stay white in both."
+msgstr "आपके दस्तावेज़ों के पृष्ठ दोनों में सफ़ेद रहते हैं।"
+
+msgid "THIS WEEK"
+msgstr "इस सप्ताह"
+
+msgid "Throw away"
+msgstr "फेंक दें"
+
+msgid "Throw the unsaved work away?"
+msgstr "बिना सहेजा काम फेंक दें?"
+
+msgid "TODAY"
+msgstr "आज"
+
+msgid "Try fewer letters, or open the file with Ctrl+O."
+msgstr "कम अक्षर आज़माएँ, या Ctrl+O से फ़ाइल खोलें।"
+
+msgid "Underline"
+msgstr "रेखांकित"
+
+msgid "Undo"
+msgstr "पूर्ववत करें"
+
+msgid "Voffice keeps this list on this computer only."
+msgstr "Voffice यह सूची केवल इस कंप्यूटर पर रखता है।"
+
+msgid "Voffice opens files from this computer only."
+msgstr "Voffice केवल इस कंप्यूटर की फ़ाइलें खोलता है।"
+
+msgid "When, where and what"
+msgstr "कब, कहाँ और क्या"
+
+msgid "Who does what, by when"
+msgstr "कौन क्या करेगा, कब तक"
+
+msgid "Whole page"
+msgstr "पूरा पृष्ठ"
+
+msgid "Work, school and skills"
+msgstr "काम, स्कूल और कौशल"
+
+msgid "YESTERDAY"
+msgstr "कल"
+
+msgid "You cannot get it back after this."
+msgstr "इसके बाद आप इसे वापस नहीं पा सकते।"
+
+msgid "Zoom in"
+msgstr "बड़ा करें"
+
+msgid "Zoom out"
+msgstr "छोटा करें"
+
+msgid "1.15 lines"
+msgstr ""
+
+msgid "1.5 lines"
+msgstr ""
+
+msgid "25 % of the text"
+msgstr ""
+
+msgid "50 % of the text"
+msgstr ""
+
+msgid "75 % of the text"
+msgstr ""
+
+msgid "About you"
+msgstr "आपके बारे में"
+
+msgid "Align left"
+msgstr ""
+
+msgid "Align right"
+msgstr ""
+
+msgid "As in the style"
+msgstr ""
+
+msgid "Bookmark…"
+msgstr ""
+
+msgid "Centimetres"
+msgstr "सेंटीमीटर"
+
+msgid "Centre"
+msgstr ""
+
+msgid "Check"
+msgstr "जाँच"
+
+msgid "Check grammar and words…"
+msgstr "व्याकरण और शब्द जाँचें…"
+
+msgid "Close"
+msgstr "बंद करें"
+
+msgid "Columns of equal width"
+msgstr ""
+
+msgid "Comment…"
+msgstr ""
+
+msgid "CSV, the current sheet only"
+msgstr "CSV, केवल वर्तमान शीट"
+
+msgid "Delete column"
+msgstr ""
+
+msgid "Delete row"
+msgstr ""
+
+msgid "Delete table"
+msgstr ""
+
+msgid "Double"
+msgstr ""
+
+msgid "Endnote…"
+msgstr ""
+
+msgid "Excel workbook"
+msgstr "Excel वर्कबुक"
+
+msgid "File"
+msgstr "फ़ाइल"
+
+msgid "First row on every page"
+msgstr ""
+
+msgid "Fit columns to text"
+msgstr ""
+
+msgid "Fixed. Run the check again for the rest."
+msgstr "ठीक किया गया। बाकी के लिए फिर जाँचें।"
+
+msgid "Footnote…"
+msgstr ""
+
+msgid "Full width"
+msgstr ""
+
+msgid "Grammar and style"
+msgstr "व्याकरण और शैली"
+
+msgid "Header and footer…"
+msgstr ""
+
+msgid "Inches"
+msgstr "इंच"
+
+msgid "Insert column left"
+msgstr ""
+
+msgid "Insert column right"
+msgstr ""
+
+msgid "Insert row above"
+msgstr ""
+
+msgid "Insert row below"
+msgstr ""
+
+msgid "Justify"
+msgstr ""
+
+msgid "Large first letter"
+msgstr ""
+
+msgid "Lines on or off"
+msgstr ""
+
+msgid "Link…"
+msgstr ""
+
+msgid "lower case"
+msgstr ""
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Merge cells"
+msgstr ""
+
+msgid "Millimetres"
+msgstr "मिलीमीटर"
+
+msgid "Minutes between automatic saves"
+msgstr "स्वचालित सहेजने के बीच मिनट"
+
+msgid "New documents save as"
+msgstr "नए दस्तावेज़ इस रूप में सहेजें"
+
+msgid "New sheets save as"
+msgstr "नई शीट इस रूप में सहेजें"
+
+msgid "New slides save as"
+msgstr "नई स्लाइड इस रूप में सहेजें"
+
+msgid "Nothing found."
+msgstr "कुछ नहीं मिला।"
+
+msgid "Only files that already have a name. A save that would leave something out still asks first."
+msgstr "केवल वे फ़ाइलें जिनका नाम पहले से है। जो सहेजना कुछ छोड़ दे, वह पहले पूछेगा।"
+
+msgid "OpenDocument presentation"
+msgstr "OpenDocument प्रस्तुति"
+
+msgid "OpenDocument spreadsheet"
+msgstr "OpenDocument स्प्रेडशीट"
+
+msgid "OpenDocument text"
+msgstr "OpenDocument पाठ"
+
+msgid "Other words for"
+msgstr "इसके लिए अन्य शब्द"
+
+msgid "Page setup…"
+msgstr ""
+
+msgid "Paragraph"
+msgstr "अनुच्छेद"
+
+msgid "Paragraph…"
+msgstr ""
+
+msgid "Picture…"
+msgstr ""
+
+msgid "Plain text"
+msgstr "सादा पाठ"
+
+msgid "PowerPoint presentation"
+msgstr "PowerPoint प्रस्तुति"
+
+msgid "Replace…"
+msgstr ""
+
+msgid "Rich text"
+msgstr "रिच टेक्स्ट"
+
+msgid "Save as a file…"
+msgstr ""
+
+msgid "Save automatically"
+msgstr "स्वचालित रूप से सहेजें"
+
+msgid "Saving"
+msgstr "सहेजना"
+
+msgid "Section break"
+msgstr ""
+
+msgid "Sentence case"
+msgstr ""
+
+msgid "Single"
+msgstr ""
+
+msgid "Small capitals"
+msgstr ""
+
+msgid "Sort rows A to Z"
+msgstr ""
+
+msgid "Sort rows Z to A"
+msgstr ""
+
+msgid "Spelling is not checked yet: Voffice has no dictionary of its own on Linux."
+msgstr "वर्तनी अभी जाँची नहीं जाती: Linux पर Voffice का अपना शब्दकोश नहीं है।"
+
+msgid "Split cell"
+msgstr ""
+
+msgid "Text at the bottom"
+msgstr ""
+
+msgid "Text at the top"
+msgstr ""
+
+msgid "Text box…"
+msgstr ""
+
+msgid "Text in the middle"
+msgstr ""
+
+msgid "The thesaurus does not know this word."
+msgstr "पर्यायकोश इस शब्द को नहीं जानता।"
+
+msgid "Title Case"
+msgstr ""
+
+msgid "Today's date"
+msgstr ""
+
+msgid "Turn right"
+msgstr ""
+
+msgid "Units"
+msgstr "इकाइयाँ"
+
+msgid "UPPER CASE"
+msgstr ""
+
+msgid "Use"
+msgstr "उपयोग करें"
+
+msgid "Web page"
+msgstr "वेब पृष्ठ"
+
+msgid "Word document"
+msgstr "Word दस्तावेज़"
+
+msgid "Your name"
+msgstr "आपका नाम"

@@ -5,6 +5,12 @@
   <project_license>Apache-2.0</project_license>
   <name>Voffice</name>
   <summary>Documents, sheets, slides and PDF files</summary>
+  <summary xml:lang="hi">दस्तावेज़, शीट, स्लाइड और PDF फ़ाइलें</summary>
+  <summary xml:lang="de">Dokumente, Tabellen, Folien und PDF-Dateien</summary>
+  <summary xml:lang="es">Documentos, hojas, diapositivas y archivos PDF</summary>
+  <summary xml:lang="fr">Documents, feuilles, diapositives et fichiers PDF</summary>
+  <summary xml:lang="pt-BR">Documentos, planilhas, slides e arquivos PDF</summary>
+  <summary xml:lang="id">Dokumen, lembar, slide, dan berkas PDF</summary>
   <description>
     <p>Voffice opens, edits and saves office files on your computer. It needs no account and no internet.</p>
     <ul>
@@ -17,6 +23,39 @@
   </description>
   <launchable type="desktop-id">in.visheshraghuvanshi.Voffice.desktop</launchable>
   <url type="homepage">https://github.com/vishesh0x/voffice-linux</url>
+  <url type="bugtracker">https://github.com/vishesh0x/voffice-linux/issues</url>
+  <url type="help">https://github.com/vishesh0x/voffice-linux#readme</url>
+  <url type="translate">https://github.com/vishesh0x/voffice-linux/tree/main/po</url>
+  <url type="vcs-browser">https://github.com/vishesh0x/voffice-linux</url>
+  <!-- Screenshots: placeholder entries. Put real PNG captures (at least
+       1280x720) in docs/screenshots/ with these names before submitting
+       to Flathub or a distro; software centres hide apps without them. -->
+  <screenshots>
+    <screenshot type="default">
+      <caption>The library: recent files and templates</caption>
+      <image>https://raw.githubusercontent.com/vishesh0x/voffice-linux/main/docs/screenshots/library.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A document with styles, tables and comments</caption>
+      <image>https://raw.githubusercontent.com/vishesh0x/voffice-linux/main/docs/screenshots/document.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A sheet with formulas and charts</caption>
+      <image>https://raw.githubusercontent.com/vishesh0x/voffice-linux/main/docs/screenshots/sheet.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Slides with shapes and themes</caption>
+      <image>https://raw.githubusercontent.com/vishesh0x/voffice-linux/main/docs/screenshots/slides.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>PDF tools: mark, sign and fill in forms</caption>
+      <image>https://raw.githubusercontent.com/vishesh0x/voffice-linux/main/docs/screenshots/pdf.png</image>
+    </screenshot>
+  </screenshots>
+  <kudos>
+    <kudo>ModernToolkit</kudo>
+    <kudo>HiDpiIcon</kudo>
+  </kudos>
   <developer id="in.visheshraghuvanshi"><name>Vishesh Raghuvanshi</name></developer>
   <provides><binary>voffice</binary></provides>
   <branding>

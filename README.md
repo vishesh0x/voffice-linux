@@ -16,7 +16,11 @@ A file of the third column, and an epub, opens as a copy. You save it under a ne
 
 You need Ubuntu 24.04 or newer, Debian 13 or newer, or another system with GTK 4.14 and libadwaita 1.5.
 
-1. Get `voffice_VERSION_amd64.deb`. The CI run of each commit has it as the artifact `voffice-deb`. You can also build it, see below.
+1. Get the package for your machine from the
+   [releases](https://github.com/vishesh0x/voffice-linux/releases):
+   `voffice_VERSION_amd64.deb`, or `voffice_VERSION_arm64.deb` on ARM.
+   Each package has a `.sha256` file next to it. You can also build
+   it, see below, or build the Flatpak in `packaging/flatpak/`.
 2. Install it:
 
 ```
@@ -26,6 +30,23 @@ sudo apt install ./voffice_0.1.0_amd64.deb
 3. Start Voffice from the list of programs, or type `voffice FILE`.
 
 To remove it, type `sudo apt remove voffice`.
+
+The interface speaks English, Hindi, German, Spanish, French,
+Brazilian Portuguese and Indonesian. It follows the system language;
+`VOFFICE_LANG=de voffice` forces one. See `docs/i18n.md`. Changes are
+listed in `CHANGELOG.md`.
+
+## Convert without a window
+
+```
+voffice --convert-to odt report.docx
+voffice --convert-to pdf --out-dir ~/pdfs *.xlsx
+voffice --help
+```
+
+The new file keeps the name of the old one. Parts the new format cannot
+keep are named on the error output. Exit codes: 0 done, 1 a file failed,
+2 wrong command line.
 
 ## Build and run
 

@@ -18,7 +18,9 @@ install -Dm644 "data/$id.desktop" "$root/usr/share/applications/$id.desktop"
 install -Dm644 "data/$id.metainfo.xml" "$root/usr/share/metainfo/$id.metainfo.xml"
 install -Dm644 "data/icons/hicolor/scalable/apps/$id.svg" "$root/usr/share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "data/icons/hicolor/symbolic/apps/$id-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/$id-symbolic.svg"
+install -Dm644 packaging/voffice.1 "$root/usr/share/man/man1/voffice.1"
 doc=$root/usr/share/doc/voffice
+install -Dm644 CHANGELOG.md "$doc/changelog.md"
 install -Dm644 docs/licenses/*.txt -t "$doc"
 python3 packaging/licenses.py > "$doc/third-party.txt"
 {

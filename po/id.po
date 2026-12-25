@@ -1,0 +1,717 @@
+# Voffice interface strings, Indonesian.
+# Machine translation, 2026-12-25. Needs review by a native speaker.
+# Copyright (C) 2026 Vishesh Raghuvanshi
+# This file is distributed under the same licence as Voffice.
+msgid ""
+msgstr ""
+"Project-Id-Version: voffice 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
+"POT-Creation-Date: 2026-12-25 00:00+0000\n"
+"PO-Revision-Date: 2026-12-25 00:00+0000\n"
+"Last-Translator: machine translation, unreviewed\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A clean desk."
+msgstr "Meja yang bersih."
+
+msgid "About Voffice"
+msgstr "Tentang Voffice"
+
+msgid "Address, date and closing"
+msgstr "Alamat, tanggal, dan penutup"
+
+msgid "Agenda, notes, next steps"
+msgstr "Agenda, catatan, langkah berikutnya"
+
+msgid "An empty page"
+msgstr "Halaman kosong"
+
+msgid "An idea in a few slides"
+msgstr "Sebuah ide dalam beberapa slide"
+
+msgid "As the system"
+msgstr "Sesuai sistem"
+
+msgid "Blank document"
+msgstr "Dokumen kosong"
+
+msgid "Blank sheet"
+msgstr "Lembar kosong"
+
+msgid "Blank slides"
+msgstr "Slide kosong"
+
+msgid "Body text"
+msgstr "Teks isi"
+
+msgid "Bold"
+msgstr "Tebal"
+
+msgid "Budget"
+msgstr "Anggaran"
+
+msgid "Bulleted list"
+msgstr "Daftar berbutir"
+
+msgid "Cancel"
+msgstr "Batal"
+
+msgid "Change case"
+msgstr "Ubah huruf besar/kecil"
+
+msgid "Clear formats"
+msgstr "Hapus format"
+
+msgid "Clear the list"
+msgstr "Kosongkan daftar"
+
+msgid "Close the window"
+msgstr "Tutup jendela"
+
+msgid "Colours"
+msgstr "Warna"
+
+msgid "Comment"
+msgstr "Komentar"
+
+msgid "Dark"
+msgstr "Gelap"
+
+msgid "Date of today"
+msgstr "Tanggal hari ini"
+
+msgid "Documents"
+msgstr "Dokumen"
+
+msgid "Done, doing, next"
+msgstr "Selesai, berjalan, berikutnya"
+
+msgid "Duplicate"
+msgstr "Duplikat"
+
+msgid "Earlier"
+msgstr "Sebelumnya"
+
+msgid "EARLIER"
+msgstr "SEBELUMNYA"
+
+msgid "Edit the cell"
+msgstr "Edit sel"
+
+msgid "Edit the text of an object"
+msgstr "Edit teks objek"
+
+msgid "Empty cells"
+msgstr "Sel kosong"
+
+msgid "End of the data"
+msgstr "Akhir data"
+
+msgid "Event"
+msgstr "Acara"
+
+msgid "Every document"
+msgstr "Semua dokumen"
+
+msgid "Expenses"
+msgstr "Pengeluaran"
+
+msgid "Export as PDF…"
+msgstr "Ekspor sebagai PDF…"
+
+msgid "Files"
+msgstr "Berkas"
+
+msgid "Fill down"
+msgstr "Isi ke bawah"
+
+msgid "Fill right"
+msgstr "Isi ke kanan"
+
+msgid "Find"
+msgstr "Cari"
+
+msgid "Find a file by name"
+msgstr "Cari berkas berdasarkan nama"
+
+msgid "Footnote"
+msgstr "Catatan kaki"
+
+msgid "Full screen"
+msgstr "Layar penuh"
+
+msgid "Get it back"
+msgstr "Ambil kembali"
+
+msgid "Goal, plan and price"
+msgstr "Tujuan, rencana, dan harga"
+
+msgid "Goals, steps, practice"
+msgstr "Tujuan, langkah, latihan"
+
+msgid "Grades"
+msgstr "Nilai"
+
+msgid "Heading 1 to 4"
+msgstr "Judul 1 sampai 4"
+
+msgid "Home"
+msgstr "Beranda"
+
+msgid "Invoice"
+msgstr "Faktur"
+
+msgid "Italic"
+msgstr "Miring"
+
+msgid "Keyboard shortcuts"
+msgstr "Pintasan papan ketik"
+
+msgid "Larger text"
+msgstr "Teks lebih besar"
+
+msgid "Left, centre, right, justify"
+msgstr "Kiri, tengah, kanan, rata"
+
+msgid "Less indent"
+msgstr "Kurangi indentasi"
+
+msgid "Lesson"
+msgstr "Pelajaran"
+
+msgid "Letter"
+msgstr "Surat"
+
+msgid "Library"
+msgstr "Pustaka"
+
+msgid "Light"
+msgstr "Terang"
+
+msgid "Lines, tax and total"
+msgstr "Baris, pajak, dan total"
+
+msgid "Link"
+msgstr "Tautan"
+
+msgid "Look"
+msgstr "Tampilan"
+
+msgid "Made for paper people"
+msgstr "Dibuat untuk orang kertas"
+
+msgid "Main menu"
+msgstr "Menu utama"
+
+msgid "Main menu (F10)"
+msgstr "Menu utama (F10)"
+
+msgid "Marks and averages"
+msgstr "Nilai dan rata-rata"
+
+msgid "Meeting notes"
+msgstr "Catatan rapat"
+
+msgid "Money in and money out"
+msgstr "Uang masuk dan keluar"
+
+msgid "More indent"
+msgstr "Tambah indentasi"
+
+msgid "Move an object"
+msgstr "Pindahkan objek"
+
+msgid "New"
+msgstr "Baru"
+
+msgid "New document"
+msgstr "Dokumen baru"
+
+msgid "New slide"
+msgstr "Slide baru"
+
+msgid "Next match"
+msgstr "Hasil berikutnya"
+
+msgid "Next sheet"
+msgstr "Lembar berikutnya"
+
+msgid "Nothing matches"
+msgstr "Tidak ada yang cocok dengan"
+
+msgid "Nothing starred yet."
+msgstr "Belum ada yang berbintang."
+
+msgid "Numbered list"
+msgstr "Daftar bernomor"
+
+msgid "One title slide"
+msgstr "Satu slide judul"
+
+msgid "Open"
+msgstr "Buka"
+
+msgid "Open a file (Ctrl+O)"
+msgstr "Buka berkas (Ctrl+O)"
+
+msgid "Open a file, drop one here, or start something new. Voffice works offline, and your files stay where they are."
+msgstr "Buka berkas, jatuhkan di sini, atau mulai sesuatu yang baru. Voffice bekerja luring, dan berkas Anda tetap di tempatnya."
+
+msgid "Open…"
+msgstr "Buka…"
+
+msgid "Page break"
+msgstr "Pemisah halaman"
+
+msgid "Page width"
+msgstr "Lebar halaman"
+
+msgid "Password…"
+msgstr "Kata sandi…"
+
+msgid "Paste without formats"
+msgstr "Tempel tanpa format"
+
+msgid "Pitch"
+msgstr "Pitch"
+
+msgid "Previous match"
+msgstr "Hasil sebelumnya"
+
+msgid "Previous sheet"
+msgstr "Lembar sebelumnya"
+
+msgid "Print"
+msgstr "Cetak"
+
+msgid "Print…"
+msgstr "Cetak…"
+
+msgid "Proposal"
+msgstr "Proposal"
+
+msgid "Quit"
+msgstr "Keluar"
+
+msgid "Real size"
+msgstr "Ukuran sebenarnya"
+
+msgid "Receipts for a trip"
+msgstr "Kuitansi perjalanan"
+
+msgid "Recent"
+msgstr "Terakhir"
+
+msgid "Recent files"
+msgstr "Berkas terakhir"
+
+msgid "Record changes"
+msgstr "Catat perubahan"
+
+msgid "Redo"
+msgstr "Ulangi"
+
+msgid "Replace"
+msgstr "Ganti"
+
+msgid "Report"
+msgstr "Laporan"
+
+msgid "Résumé"
+msgstr "Resume"
+
+msgid "Save"
+msgstr "Simpan"
+
+msgid "Save as"
+msgstr "Simpan sebagai"
+
+msgid "Save as…"
+msgstr "Simpan sebagai…"
+
+msgid "Search"
+msgstr "Cari"
+
+msgid "Sections"
+msgstr "Bagian"
+
+msgid "Select the column"
+msgstr "Pilih kolom"
+
+msgid "Select the row"
+msgstr "Pilih baris"
+
+msgid "Settings"
+msgstr "Pengaturan"
+
+msgid "Sheets"
+msgstr "Lembar"
+
+msgid "Show in folder"
+msgstr "Tampilkan di folder"
+
+msgid "Sidebar"
+msgstr "Bilah sisi"
+
+msgid "Slides"
+msgstr "Slide"
+
+msgid "Smaller text"
+msgstr "Teks lebih kecil"
+
+msgid "Something new"
+msgstr "Sesuatu yang baru"
+
+msgid "Star a file and it waits for you here."
+msgstr "Beri bintang pada berkas dan berkas itu menunggu Anda di sini."
+
+msgid "Starred"
+msgstr "Berbintang"
+
+msgid "Start from this slide"
+msgstr "Mulai dari slide ini"
+
+msgid "Start the slide show"
+msgstr "Mulai presentasi"
+
+msgid "Status update"
+msgstr "Pembaruan status"
+
+msgid "Strikethrough"
+msgstr "Coret"
+
+msgid "Subscript"
+msgstr "Subskrip"
+
+msgid "Sum"
+msgstr "Jumlah"
+
+msgid "Summary, parts and a table"
+msgstr "Ringkasan, bagian, dan tabel"
+
+msgid "Superscript"
+msgstr "Superskrip"
+
+msgid "Task list"
+msgstr "Daftar tugas"
+
+msgid "The pages of your documents stay white in both."
+msgstr "Halaman dokumen Anda tetap putih di keduanya."
+
+msgid "THIS WEEK"
+msgstr "MINGGU INI"
+
+msgid "Throw away"
+msgstr "Buang"
+
+msgid "Throw the unsaved work away?"
+msgstr "Buang pekerjaan yang belum disimpan?"
+
+msgid "TODAY"
+msgstr "HARI INI"
+
+msgid "Try fewer letters, or open the file with Ctrl+O."
+msgstr "Coba huruf yang lebih sedikit, atau buka berkas dengan Ctrl+O."
+
+msgid "Underline"
+msgstr "Garis bawah"
+
+msgid "Undo"
+msgstr "Urungkan"
+
+msgid "Voffice keeps this list on this computer only."
+msgstr "Voffice menyimpan daftar ini hanya di komputer ini."
+
+msgid "Voffice opens files from this computer only."
+msgstr "Voffice hanya membuka berkas dari komputer ini."
+
+msgid "When, where and what"
+msgstr "Kapan, di mana, dan apa"
+
+msgid "Who does what, by when"
+msgstr "Siapa mengerjakan apa, kapan"
+
+msgid "Whole page"
+msgstr "Seluruh halaman"
+
+msgid "Work, school and skills"
+msgstr "Pekerjaan, sekolah, dan keahlian"
+
+msgid "YESTERDAY"
+msgstr "KEMARIN"
+
+msgid "You cannot get it back after this."
+msgstr "Setelah ini Anda tidak bisa mengambilnya kembali."
+
+msgid "Zoom in"
+msgstr "Perbesar"
+
+msgid "Zoom out"
+msgstr "Perkecil"
+
+msgid "1.15 lines"
+msgstr ""
+
+msgid "1.5 lines"
+msgstr ""
+
+msgid "25 % of the text"
+msgstr ""
+
+msgid "50 % of the text"
+msgstr ""
+
+msgid "75 % of the text"
+msgstr ""
+
+msgid "About you"
+msgstr "Tentang Anda"
+
+msgid "Align left"
+msgstr ""
+
+msgid "Align right"
+msgstr ""
+
+msgid "As in the style"
+msgstr ""
+
+msgid "Bookmark…"
+msgstr ""
+
+msgid "Centimetres"
+msgstr "Sentimeter"
+
+msgid "Centre"
+msgstr ""
+
+msgid "Check"
+msgstr "Periksa"
+
+msgid "Check grammar and words…"
+msgstr "Periksa tata bahasa dan kata…"
+
+msgid "Close"
+msgstr "Tutup"
+
+msgid "Columns of equal width"
+msgstr ""
+
+msgid "Comment…"
+msgstr ""
+
+msgid "CSV, the current sheet only"
+msgstr "CSV, hanya lembar saat ini"
+
+msgid "Delete column"
+msgstr ""
+
+msgid "Delete row"
+msgstr ""
+
+msgid "Delete table"
+msgstr ""
+
+msgid "Double"
+msgstr ""
+
+msgid "Endnote…"
+msgstr ""
+
+msgid "Excel workbook"
+msgstr "Buku kerja Excel"
+
+msgid "File"
+msgstr "Berkas"
+
+msgid "First row on every page"
+msgstr ""
+
+msgid "Fit columns to text"
+msgstr ""
+
+msgid "Fixed. Run the check again for the rest."
+msgstr "Diperbaiki. Periksa lagi untuk sisanya."
+
+msgid "Footnote…"
+msgstr ""
+
+msgid "Full width"
+msgstr ""
+
+msgid "Grammar and style"
+msgstr "Tata bahasa dan gaya"
+
+msgid "Header and footer…"
+msgstr ""
+
+msgid "Inches"
+msgstr "Inci"
+
+msgid "Insert column left"
+msgstr ""
+
+msgid "Insert column right"
+msgstr ""
+
+msgid "Insert row above"
+msgstr ""
+
+msgid "Insert row below"
+msgstr ""
+
+msgid "Justify"
+msgstr ""
+
+msgid "Large first letter"
+msgstr ""
+
+msgid "Lines on or off"
+msgstr ""
+
+msgid "Link…"
+msgstr ""
+
+msgid "lower case"
+msgstr ""
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Merge cells"
+msgstr ""
+
+msgid "Millimetres"
+msgstr "Milimeter"
+
+msgid "Minutes between automatic saves"
+msgstr "Menit antar penyimpanan otomatis"
+
+msgid "New documents save as"
+msgstr "Dokumen baru disimpan sebagai"
+
+msgid "New sheets save as"
+msgstr "Lembar baru disimpan sebagai"
+
+msgid "New slides save as"
+msgstr "Slide baru disimpan sebagai"
+
+msgid "Nothing found."
+msgstr "Tidak ditemukan apa pun."
+
+msgid "Only files that already have a name. A save that would leave something out still asks first."
+msgstr "Hanya berkas yang sudah punya nama. Penyimpanan yang akan menghilangkan sesuatu tetap bertanya dulu."
+
+msgid "OpenDocument presentation"
+msgstr "Presentasi OpenDocument"
+
+msgid "OpenDocument spreadsheet"
+msgstr "Lembar bentang OpenDocument"
+
+msgid "OpenDocument text"
+msgstr "Teks OpenDocument"
+
+msgid "Other words for"
+msgstr "Kata lain untuk"
+
+msgid "Page setup…"
+msgstr ""
+
+msgid "Paragraph"
+msgstr "Paragraf"
+
+msgid "Paragraph…"
+msgstr ""
+
+msgid "Picture…"
+msgstr ""
+
+msgid "Plain text"
+msgstr "Teks biasa"
+
+msgid "PowerPoint presentation"
+msgstr "Presentasi PowerPoint"
+
+msgid "Replace…"
+msgstr ""
+
+msgid "Rich text"
+msgstr "Teks kaya"
+
+msgid "Save as a file…"
+msgstr ""
+
+msgid "Save automatically"
+msgstr "Simpan otomatis"
+
+msgid "Saving"
+msgstr "Penyimpanan"
+
+msgid "Section break"
+msgstr ""
+
+msgid "Sentence case"
+msgstr ""
+
+msgid "Single"
+msgstr ""
+
+msgid "Small capitals"
+msgstr ""
+
+msgid "Sort rows A to Z"
+msgstr ""
+
+msgid "Sort rows Z to A"
+msgstr ""
+
+msgid "Spelling is not checked yet: Voffice has no dictionary of its own on Linux."
+msgstr "Ejaan belum diperiksa: Voffice belum punya kamus sendiri di Linux."
+
+msgid "Split cell"
+msgstr ""
+
+msgid "Text at the bottom"
+msgstr ""
+
+msgid "Text at the top"
+msgstr ""
+
+msgid "Text box…"
+msgstr ""
+
+msgid "Text in the middle"
+msgstr ""
+
+msgid "The thesaurus does not know this word."
+msgstr "Tesaurus tidak mengenal kata ini."
+
+msgid "Title Case"
+msgstr ""
+
+msgid "Today's date"
+msgstr ""
+
+msgid "Turn right"
+msgstr ""
+
+msgid "Units"
+msgstr "Satuan"
+
+msgid "UPPER CASE"
+msgstr ""
+
+msgid "Use"
+msgstr "Gunakan"
+
+msgid "Web page"
+msgstr "Halaman web"
+
+msgid "Word document"
+msgstr "Dokumen Word"
+
+msgid "Your name"
+msgstr "Nama Anda"

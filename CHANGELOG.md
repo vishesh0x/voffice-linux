@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to Voffice for Linux. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The release workflow takes the notes for a version from its section here.
+
+## [Unreleased]
+
+### Added
+
+- GitHub releases: pushing a `v*` tag builds `.deb` packages for amd64
+  and arm64, with SHA-256 checksums, and publishes them as a release.
+- Flatpak manifest (`packaging/flatpak/`) on the GNOME 47 runtime, with
+  an offline cargo build.
+- Interface languages: Hindi, German, Spanish, French, Brazilian
+  Portuguese and Indonesian, from the catalogues in `po/`. The language
+  follows the system locale; `VOFFICE_LANG` overrides it. Translations
+  are machine-made and wait for native-speaker review.
+- A man page, `voffice(1)`, installed by both packages.
+- AppStream screenshots, bug tracker and help links in the metainfo.
+- Headless conversion: `voffice --convert-to FORMAT [--out-dir DIR]
+  [--password PW] [--overwrite] FILE...`, plus `--help` and `--version`,
+  answered before GTK starts. Losses are named on the error output;
+  exit codes are 0 (done), 1 (a file failed) and 2 (wrong command line).
+- Settings: default save format per kind of file, your name for comments,
+  automatic saving with its interval, and units (mm, cm, inches) used by
+  the page setup.
+- Check grammar and words (F7) in documents, using the core grammar
+  checker and thesaurus. Spelling is not checked yet; the dialog says so.
+
+## [0.1.0] - 2026-12-24
+
+### Added
+
+- The first version for Linux: a native GNOME program (Rust, GTK 4,
+  libadwaita) that opens, edits and saves documents, sheets, slides and
+  PDF files, offline and with no account.
+- Editors for word documents, sheets, slides (with slide show) and PDF
+  files, plus a picture viewer, a library start window with recents,
+  starred files and 17 templates.
+- Save-loss warning before writing, atomic saves, crash recovery of
+  unsaved work, external-change detection, print and export as PDF.
+- Debian package built by `packaging/build-deb.sh`.
+
+[Unreleased]: https://github.com/vishesh0x/voffice-linux/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vishesh0x/voffice-linux/releases/tag/v0.1.0

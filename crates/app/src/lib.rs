@@ -1,6 +1,7 @@
 //! Voffice for Linux: the windows. `main.rs` only starts it; the tests start it another way.
 
 pub mod brand;
+pub mod i18n;
 pub mod canvas;
 pub mod deck;
 pub mod editor;
@@ -37,7 +38,7 @@ pub fn app(flags: gio::ApplicationFlags) -> adw::Application {
         for f in files {
             match f.path() {
                 Some(p) => window::open_path(app, &p),
-                None => library::say(app, "Voffice opens files from this computer only."),
+                None => library::say(app, &i18n::t("Voffice opens files from this computer only.")),
             }
         }
     });

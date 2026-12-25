@@ -1,6 +1,7 @@
 //! Small pieces of user interface that all windows use.
 
 use crate::brand;
+use crate::i18n::t;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::cell::RefCell;
@@ -39,7 +40,7 @@ pub fn toggle(icon: &str, tip: &str, action: &str) -> gtk::ToggleButton {
 /// The name for screen readers. A tip can name a shortcut in brackets; the name leaves it out.
 pub fn name(w: &impl IsA<gtk::Accessible>, tip: &str) {
     let plain = tip.split(" (").next().unwrap_or(tip);
-    w.update_property(&[gtk::accessible::Property::Label(plain)]);
+    w.update_property(&[gtk::accessible::Property::Label(&t(plain))]);
 }
 
 /// A button that opens a menu. Lines are (label, action); an empty label starts a new part, and an empty action makes
@@ -54,20 +55,20 @@ pub fn menu_button(icon: &str, tip: &str, items: &[(&str, &str)]) -> gtk::MenuBu
 pub fn menu(items: &[(&str, &str)]) -> gio::Menu {
     let m = gio::Menu::new();
     let mut part = gio::Menu::new();
-    let mut title: Option<&str> = None;
+    let mut title: Option<String> = None;
     for (label, action) in items {
         if action.is_empty() {
             if part.n_items() > 0 {
-                m.append_section(title, &part);
+                m.append_section(title.as_deref(), &part);
                 part = gio::Menu::new();
             }
-            title = Some(*label).filter(|l| !l.is_empty());
+            title = (!label.is_empty()).then(|| t(label).into_owned());
         } else {
-            part.append(Some(label), Some(action));
+            part.append(Some(&t(label)), Some(action));
         }
     }
     if part.n_items() > 0 {
-        m.append_section(title, &part);
+        m.append_section(title.as_deref(), &part);
     }
     m
 }
