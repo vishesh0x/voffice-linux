@@ -292,7 +292,7 @@ jobs:
             target/*.sha256
           if-no-files-found: error
   release:
-    needs: [deb, rpm, appimage, flatpak, tarball]
+    needs: [deb, rpm, appimage, flatpak]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -351,12 +351,6 @@ jobs:
 
               flatpak install ./voffice-v${version}.flatpak
 
-          Source (the voffice-core submodule is inside the tarball):
-
-              tar xzf voffice-${version}.tar.gz
-              cd voffice-${version}
-              cargo build --release
-
           Use the arm64 / aarch64 package on ARM machines. Verify a
           download with its .sha256 file, for example:
           sha256sum -c voffice_${version}_amd64.deb.sha256
@@ -368,7 +362,6 @@ jobs:
           assets=(
             dist/voffice_*.deb dist/voffice-*.rpm
             dist/Voffice-*.AppImage dist/voffice-*.flatpak
-            dist/voffice-*.tar.gz
             dist/*.sha256
           )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
