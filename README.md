@@ -116,7 +116,8 @@ xvfb-run -a dbus-run-session -- cargo test --workspace
 - `crates/draw`: draws pages, cells and slides with Cairo and Pango, for the screen, the printer and PDF export.
 - `crates/app`: the windows.
 - `data`: the desktop file, the icons and the data for software centres.
-- `packaging`: the script that makes the package.
+- `packaging`: the scripts that make the deb, rpm, AppImage and
+  Flatpak packages; `snap/` holds the experimental Snap package.
 
 New editing logic goes in `core`, not here, so that all Voffice apps get it. When you change `core`, push it first, then commit the new submodule version here.
 

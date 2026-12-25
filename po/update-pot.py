@@ -5,6 +5,8 @@ There is no xgettext step in the cargo build, so this script does the
 extraction. It finds, in order of importance:
 
   t("...")                    explicit marks (crates/app/src/i18n.rs)
+  ui::name(&w, "...")         accessible names, translated inside name()
+  Canvas::new(role, "...")    canvas labels, translated inside Canvas::new
   .head("...")                library headings, translated inside head()
   ("Label", "win.x"/"app.x")  menu items, translated inside ui::menu()
   TEMPLATES names and words   translated where the tiles are drawn
@@ -24,12 +26,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 POTFILES = ROOT / "po" / "POTFILES.in"
 POT = ROOT / "po" / "voffice.pot"
 
+def project_version():
+    cargo = (ROOT / "Cargo.toml").read_text()
+    m = re.search(r'(?ms)^\[workspace\.package\].*?^version = "([^"]+)"', cargo)
+    return m.group(1) if m else "0"
+
 HEADER = '''# Voffice interface strings.
 # Copyright (C) 2026 Vishesh Raghuvanshi
 # This file is distributed under the same licence as Voffice.
 msgid ""
 msgstr ""
-"Project-Id-Version: voffice 0.1.0\\n"
+"Project-Id-Version: voffice {version}\\n"
 "Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\\n"
@@ -60,6 +67,10 @@ def collect():
         text = (ROOT / rel).read_text()
         for m in re.finditer(r'\bt\("((?:[^"\\]|\\.)*)"\)', text):
             add(m.group(1), rel)
+        for m in re.finditer(r'(?:ui::)?name\(&[^,]+,\s*"((?:[^"\\]|\\.)*)"\)', text):
+            add(m.group(1), rel)
+        for m in re.finditer(r'Canvas::new\(gtk::AccessibleRole::\w+,\s*"([^"]+)"\)', text):
+            add(m.group(1), rel)
         for m in re.finditer(r'\.head\("([^"]+)"\)', text):
             add(m.group(1), rel)
         for m in re.finditer(r'\("([^"]+)",\s*"(?:win|app|ed)\.', text):
@@ -86,7 +97,7 @@ def quote(s):
 
 def main():
     found = collect()
-    out = [HEADER]
+    out = [HEADER.format(version=project_version())]
     for msgid in sorted(found, key=str.casefold):
         for where in sorted(found[msgid]):
             out.append(f"#: {where}")

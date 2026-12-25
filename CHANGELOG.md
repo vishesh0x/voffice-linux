@@ -9,6 +9,14 @@ The release workflow takes the notes for a version from its section here.
 
 ### Added
 
+- Desktop integration: opened and saved files go to the system recent
+  list (GNOME Shell and the file chooser see them), clearing recents in
+  Settings removes only Voffice files there, and the program is
+  D-Bus activatable. A warning shows when LibreOffice or Microsoft
+  Office has the same file open (their lock files).
+- More accessible names and roles: translated canvas labels, named
+  entries and folio controls, decorative drawings hidden from screen
+  readers.
 - GitHub releases: pushing a `v*` tag builds every package with
   SHA-256 checksums and publishes them as a release: `.deb` for amd64
   and arm64, `.rpm` for x86_64 and aarch64, AppImage for x86_64 and
@@ -25,8 +33,10 @@ The release workflow takes the notes for a version from its section here.
   Portuguese and Indonesian, from the catalogues in `po/`. The language
   follows the system locale; `VOFFICE_LANG` overrides it. Translations
   are machine-made and wait for native-speaker review.
-- A man page, `voffice(1)`, installed by both packages.
-- AppStream screenshots, bug tracker and help links in the metainfo.
+- A man page, `voffice(1)`, installed by every package.
+- AppStream bug tracker and help links in the metainfo, with
+  screenshot entries ready for real captures (see
+  `docs/screenshots/README.md`; no captures are committed yet).
 - Headless conversion: `voffice --convert-to FORMAT [--out-dir DIR]
   [--password PW] [--overwrite] FILE...`, plus `--help` and `--version`,
   answered before GTK starts. Losses are named on the error output;
