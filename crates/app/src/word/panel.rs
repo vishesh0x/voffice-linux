@@ -154,6 +154,5 @@ impl Panel {
 
 /// The name of the user, for comments and recorded changes.
 pub fn author() -> String {
-    let n = glib::real_name().to_string_lossy().trim().to_string();
-    if n.is_empty() || n == "Unknown" { glib::user_name().to_string_lossy().into_owned() } else { n }
+    crate::settings::author()
 }

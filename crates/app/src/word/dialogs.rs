@@ -259,7 +259,7 @@ pub fn page_setup(v: &Rc<WordView>) {
     let mut names: Vec<String> = PAPERS.iter().map(|p| p.0.to_string()).collect();
     let mut at = PAPERS.iter().position(|p| (p.1 - pw).abs() < 3.0 && (p.2 - ph).abs() < 3.0);
     if at.is_none() {
-        names.push(format!("This file: {:.0} × {:.0} mm", pw * 25.4 / 72.0, ph * 25.4 / 72.0));
+        names.push(format!("This file: {:.1} × {:.1} {}", crate::settings::from_pt(pw), crate::settings::from_pt(ph), crate::settings::units()));
         at = Some(PAPERS.len());
     }
     let page = adw::PreferencesPage::new();
@@ -270,14 +270,17 @@ pub fn page_setup(v: &Rc<WordView>) {
     g.add(&paper);
     g.add(&turn);
     page.add(&g);
-    let mm = |pt: f32| f64::from(pt) * 25.4 / 72.0;
-    let g = adw::PreferencesGroup::builder().title("Margins in millimetres").build();
-    let m: Vec<adw::SpinRow> = [("Top", p0.top), ("Bottom", p0.bottom), ("Left", p0.left), ("Right", p0.right)].iter().map(|(t, x)| spin(t, mm(*x), 0.0, 150.0, 1.0, 1)).collect();
+    let unit = crate::settings::units();
+    let mm = crate::settings::from_pt;
+    let step = if unit == "in" { 0.05 } else if unit == "cm" { 0.1 } else { 1.0 };
+    let digits = if unit == "mm" { 1 } else { 2 };
+    let g = adw::PreferencesGroup::builder().title(format!("Margins in {unit}")).build();
+    let m: Vec<adw::SpinRow> = [("Top", p0.top), ("Bottom", p0.bottom), ("Left", p0.left), ("Right", p0.right)].iter().map(|(t, x)| spin(t, mm(*x), 0.0, crate::settings::margin_max(), step, digits)).collect();
     m.iter().for_each(|r| g.add(r));
     page.add(&g);
     let g = adw::PreferencesGroup::new();
     let cols = spin("Columns", f64::from(p0.cols.max(1)), 1.0, 4.0, 1.0, 0);
-    let gap = spin("Space between columns in millimetres", mm(p0.col_gap), 0.0, 60.0, 1.0, 1);
+    let gap = spin(&format!("Space between columns in {unit}"), mm(p0.col_gap), 0.0, crate::settings::margin_max() * 0.4, step, digits);
     let nums = adw::SwitchRow::builder().title("Line numbers").active(p0.line_numbers).build();
     g.add(&cols);
     g.add(&gap);
@@ -293,7 +296,7 @@ pub fn page_setup(v: &Rc<WordView>) {
     let (me, d2) = (v.clone(), d.clone());
     ok.connect_clicked(move |_| {
         let pt = |r: &adw::SpinRow, old: f32| {
-            let n = (r.value() * 72.0 / 25.4) as f32;
+            let n = crate::settings::to_pt(r.value());
             if (n - old).abs() < 0.2 { old } else { n }
         };
         let (w, h) = PAPERS.get(paper.selected() as usize).map_or((pw, ph), |p| (p.1, p.2));
@@ -371,5 +374,113 @@ pub fn paragraph(v: &Rc<WordView>) {
         });
         d2.close();
     });
+    d.present(Some(&v.canvas));
+}
+
+/// Spelling and grammar, as far as the core can do it offline: the core has
+/// a grammar and style checker and a small thesaurus, but no spell
+/// dictionary (Android uses the system one), so wrong spellings are not
+/// marked here. That gap is named in the dialog instead of hidden.
+pub fn check(v: &Rc<WordView>) {
+    use crate::i18n::t;
+    use documents_core::docs::{grammar, thesaurus};
+    use voffice_draw::word::{Addr, Pos};
+
+    // (paragraph, byte start, byte end, message, first suggestion)
+    let mut issues: Vec<(usize, usize, usize, String, Option<String>)> = Vec::new();
+    let (word, word_range) = {
+        let e = v.ed.borrow();
+        for (i, p) in e.doc.paras.iter().enumerate() {
+            if p.is_block() {
+                continue;
+            }
+            let text = p.text();
+            for issue in grammar::check(&text, crate::i18n::code()) {
+                let byte = |u16_at: u32| {
+                    let mut units = 0u32;
+                    for (b, ch) in text.char_indices() {
+                        if units >= u16_at {
+                            return b;
+                        }
+                        units += ch.len_utf16() as u32;
+                    }
+                    text.len()
+                };
+                issues.push((i, byte(issue.start), byte(issue.end), issue.message, issue.suggestions.into_iter().next()));
+            }
+        }
+        // The word at the caret, or the selected word, for the thesaurus.
+        let (a, b) = e.range();
+        if a.at == b.at && a.off < b.off {
+            let text = e.text_at(&a.at);
+            let w = text.get(a.off..b.off).unwrap_or("").trim().to_string();
+            (w, Some((a, b)))
+        } else {
+            let text = e.text_at(&a.at);
+            let (s, en) = documents_core::edit::text::word_at(&text, a.off.min(text.len()));
+            (text.get(s..en).unwrap_or("").to_string(), Some((Pos::new(a.at, s), Pos::new(a.at, en))))
+        }
+    };
+    let synonyms = thesaurus::synonyms(&word);
+
+    let page = adw::PreferencesPage::new();
+    let g = adw::PreferencesGroup::builder()
+        .title(&*t("Grammar and style"))
+        .description(&*t("Spelling is not checked yet: Voffice has no dictionary of its own on Linux."))
+        .build();
+    if issues.is_empty() {
+        g.add(&adw::ActionRow::builder().title(&*t("Nothing found.")).build());
+    }
+    let d = adw::Dialog::builder().title(&*t("Check")).content_width(520).content_height(560).build();
+    for (para, start, end, message, suggestion) in issues.into_iter().take(50) {
+        let row = adw::ActionRow::builder().title(&message).subtitle(&format!("{} {}", t("Paragraph"), para + 1)).build();
+        if let Some(fix) = suggestion {
+            let b = gtk::Button::builder().label(&fix).valign(gtk::Align::Center).build();
+            let (me, d2) = (v.clone(), d.clone());
+            b.connect_clicked(move |_| {
+                me.edit(|e| {
+                    e.select(Pos::new(Addr::body(para), start), Pos::new(Addr::body(para), end));
+                    e.insert(&fix, Kind::Other);
+                });
+                me.host.say(&t("Fixed. Run the check again for the rest."));
+                d2.close();
+            });
+            row.add_suffix(&b);
+        }
+        g.add(&row);
+    }
+    page.add(&g);
+    if !word.is_empty() {
+        let g = adw::PreferencesGroup::builder().title(format!("{} “{word}”", t("Other words for"))).build();
+        if synonyms.is_empty() {
+            g.add(&adw::ActionRow::builder().title(&*t("The thesaurus does not know this word.")).build());
+        }
+        for syn in synonyms {
+            let row = adw::ActionRow::builder().title(&syn).build();
+            if let Some((a, b)) = word_range {
+                let btn = gtk::Button::builder().label(&*t("Use")).valign(gtk::Align::Center).build();
+                let (me, d2) = (v.clone(), d.clone());
+                btn.connect_clicked(move |_| {
+                    me.edit(|e| {
+                        e.select(a, b);
+                        e.insert(&syn, Kind::Other);
+                    });
+                    d2.close();
+                });
+                row.add_suffix(&btn);
+            }
+            g.add(&row);
+        }
+        page.add(&g);
+    }
+    let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
+    let close = gtk::Button::with_label(&t("Close"));
+    let d2 = d.clone();
+    close.connect_clicked(move |_| d2.close());
+    bar.pack_end(&close);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&bar);
+    tv.set_content(Some(&page));
+    d.set_child(Some(&tv));
     d.present(Some(&v.canvas));
 }

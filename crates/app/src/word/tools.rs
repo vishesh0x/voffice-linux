@@ -110,6 +110,8 @@ impl Tools {
                 ("", ""),
                 ("Large first letter", "ed.drop-cap"),
                 ("Clear formats", "ed.clear"),
+                ("", ""),
+                ("Check grammar and words…", "ed.check"),
             ],
         );
         let align = ui::menu_button(

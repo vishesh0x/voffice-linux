@@ -1,7 +1,49 @@
 //! Voffice for Linux.
+//!
+//! Headless options (`--convert-to`, `--help`, `--version`) are answered
+//! before GTK starts, so they work with no display. Everything else opens
+//! windows as before.
 
 use gtk::prelude::*;
+use voffice_files::cli::{self, Action};
+use voffice_files::Content;
 
 fn main() -> gtk::glib::ExitCode {
-    voffice_app::app(Default::default()).run()
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match cli::parse(&args) {
+        Ok(Action::Help) => {
+            print!("{}", cli::HELP);
+            gtk::glib::ExitCode::SUCCESS
+        }
+        Ok(Action::Version) => {
+            println!("voffice {}", env!("CARGO_PKG_VERSION"));
+            gtk::glib::ExitCode::SUCCESS
+        }
+        Ok(Action::Convert(c)) => {
+            let code = cli::convert_all(&c, &pdf_bytes);
+            gtk::glib::ExitCode::from(code as u8)
+        }
+        Ok(Action::Gui) => voffice_app::app(Default::default()).run(),
+        Err(e) => {
+            eprint!("{e}");
+            gtk::glib::ExitCode::from(cli::EXIT_USAGE as u8)
+        }
+    }
+}
+
+/// PDF bytes for `--convert-to pdf`: the same pages the printer and the
+/// Export as PDF command use. No window and no display are needed; Cairo
+/// draws into memory.
+fn pdf_bytes(content: &mut Content, title: &str) -> Result<Vec<u8>, String> {
+    use voffice_draw::export::{DeckPages, DocPages, Pages, SheetPages};
+    let mut pages: Box<dyn Pages> = match content {
+        Content::Word(d) => Box::new(DocPages::new(d)),
+        Content::Sheet(w) => {
+            let sheets: Vec<usize> = (0..w.book.sheets.len()).collect();
+            Box::new(SheetPages::new(w.book.clone(), &sheets))
+        }
+        Content::Slides(d) => Box::new(DeckPages::new(d.deck(), false)),
+        Content::Pdf(_) | Content::Picture(_) => return Err("this file cannot become a PDF here".into()),
+    };
+    voffice_draw::export::pdf(pages.as_mut(), title)
 }

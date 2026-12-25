@@ -36,6 +36,7 @@ pub struct DocWin {
     actions: gio::SimpleActionGroup,
     quiet: Later,
     unstamp: Later,
+    autosave: Later,
     pub recovery: recover::Slot,
     shown: RefCell<Folio>,
 }
@@ -161,7 +162,7 @@ pub fn new_file(app: &adw::Application, family: Family, template: &str, name: &s
         },
         Family::Pdf | Family::Picture => return,
     };
-    let ext = voffice_files::writable(family)[0].0;
+    let ext = crate::settings::default_format(family).unwrap_or(voffice_files::writable(family)[0].0);
     if let Ok(w) = show(app, content, Origin::new_file(ext), name) {
         w.win.present();
         library::opened();
@@ -364,6 +365,7 @@ impl DocWin {
             actions: gio::SimpleActionGroup::new(),
             quiet: Later::default(),
             unstamp: Later::default(),
+            autosave: Later::default(),
             recovery: recover::Slot::new(),
             shown: Default::default(),
         });
@@ -429,6 +431,7 @@ impl DocWin {
 
     fn changed(&self) {
         self.refresh();
+        self.schedule_autosave();
         if self.dirty() {
             let me = self.me.clone();
             self.recovery.schedule(move || {
@@ -439,6 +442,27 @@ impl DocWin {
         } else {
             self.recovery.clear();
         }
+    }
+
+    /// With the setting on, a named file saves itself after a quiet spell.
+    /// `save` still asks about anything a save would leave out, so an
+    /// automatic save never drops parts in silence.
+    fn schedule_autosave(&self) {
+        if !crate::settings::autosave() || !self.dirty() {
+            return;
+        }
+        let named = { let o = self.origin.borrow(); o.path.is_some() && !o.as_copy };
+        if !named {
+            return;
+        }
+        let me = self.me.clone();
+        self.autosave.run(crate::settings::autosave_minutes() * 60_000, move || {
+            if let Some(w) = me.upgrade() {
+                if w.dirty() && crate::settings::autosave() {
+                    glib::spawn_future_local(async move { w.save().await; });
+                }
+            }
+        });
     }
 
     fn write_recovery(&self) {
@@ -786,7 +810,11 @@ impl DocWin {
         if formats.is_empty() {
             return false;
         }
-        let first = voffice_files::default_ext(self.family, &self.origin.borrow().format);
+        let first = if self.origin.borrow().path.is_none() {
+            crate::settings::default_format(self.family).unwrap_or_else(|| voffice_files::default_ext(self.family, &self.origin.borrow().format))
+        } else {
+            voffice_files::default_ext(self.family, &self.origin.borrow().format)
+        };
         let name = self.name();
         let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Untitled".into());
         let list = gio::ListStore::new::<gtk::FileFilter>();

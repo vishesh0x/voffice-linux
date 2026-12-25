@@ -24,7 +24,7 @@ pub const STYLES: [(PStyle, &str, &str); 13] = [
     (PStyle::Number, "number", "Numbered list"),
 ];
 
-pub const KEYS: [(&str, &str); 38] = [
+pub const KEYS: [(&str, &str); 39] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>x", "ed.cut"),
@@ -61,6 +61,7 @@ pub const KEYS: [(&str, &str); 38] = [
     ("<Shift>F3", "ed.case::next"),
     ("<Control>bracketright", "ed.bigger"),
     ("<Control>bracketleft", "ed.smaller"),
+    ("F7", "ed.check"),
     ("<Control>m", "ed.indent"),
     ("<Control><Shift>m", "ed.outdent"),
 ];
@@ -261,6 +262,7 @@ pub fn add(v: &Rc<WordView>) {
     on(v, "headers", dialogs::headers);
     on(v, "page-setup", dialogs::page_setup);
     on(v, "paragraph", dialogs::paragraph);
+    on(v, "check", dialogs::check);
     on(v, "date", |v| {
         if let Some(t) = glib::DateTime::now_local().ok().and_then(|d| d.format("%-d %B %Y").ok()) {
             v.edit(|e| e.insert(&t, Kind::Other));
