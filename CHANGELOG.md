@@ -7,6 +7,13 @@ The release workflow takes the notes for a version from its section here.
 
 ## [Unreleased]
 
+### Added
+
+- Source tarball in releases: `voffice-VERSION.tar.gz`, made by
+  `packaging/build-tarball.sh`, with the voffice-core submodule
+  inside it and a SHA-256 checksum next to it. It builds without
+  git: unpack, then `cargo build --release`.
+
 ## [0.5.0] - 2026-12-25
 
 ### Added

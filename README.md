@@ -46,6 +46,15 @@ Flatpak:
 flatpak install ./voffice-vVERSION.flatpak
 ```
 
+Source: `voffice-VERSION.tar.gz` holds this code with the
+voffice-core submodule inside it, so it builds without git:
+
+```
+tar xzf voffice-VERSION.tar.gz
+cd voffice-VERSION
+cargo build --release
+```
+
 Then start Voffice from the list of programs, or type `voffice FILE`.
 Remove it with `sudo apt remove voffice`, `sudo dnf remove voffice`
 or `flatpak uninstall in.visheshraghuvanshi.Voffice`. A Snap package
@@ -96,6 +105,8 @@ Every script reads the version from `Cargo.toml` and takes
 - AppImage: run `packaging/build-appimage.sh`; it downloads
   linuxdeploy and its GTK plugin into `target/tools` once.
 - Flatpak: see `packaging/flatpak/`.
+- Source tarball: run `packaging/build-tarball.sh`; the
+  voffice-core submodule is inside the tarball.
 - Snap (experimental): run `snapcraft` in a git clone.
 
 ## Test
@@ -116,8 +127,8 @@ xvfb-run -a dbus-run-session -- cargo test --workspace
 - `crates/draw`: draws pages, cells and slides with Cairo and Pango, for the screen, the printer and PDF export.
 - `crates/app`: the windows.
 - `data`: the desktop file, the icons and the data for software centres.
-- `packaging`: the scripts that make the deb, rpm, AppImage and
-  Flatpak packages; `snap/` holds the experimental Snap package.
+- `packaging`: the scripts that make the deb, rpm, AppImage,
+  Flatpak and source tarball packages; `snap/` holds the experimental Snap package.
 
 New editing logic goes in `core`, not here, so that all Voffice apps get it. When you change `core`, push it first, then commit the new submodule version here.
 
