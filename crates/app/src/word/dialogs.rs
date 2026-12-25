@@ -398,16 +398,7 @@ pub fn check(v: &Rc<WordView>) {
             }
             let text = p.text();
             for issue in grammar::check(&text, crate::i18n::code()) {
-                let byte = |u16_at: u32| {
-                    let mut units = 0u32;
-                    for (b, ch) in text.char_indices() {
-                        if units >= u16_at {
-                            return b;
-                        }
-                        units += ch.len_utf16() as u32;
-                    }
-                    text.len()
-                };
+                let byte = |at: u32| documents_core::edit::text::bytes(&text, at as usize);
                 issues.push((i, byte(issue.start), byte(issue.end), issue.message, issue.suggestions.into_iter().next()));
             }
         }
@@ -489,35 +480,6 @@ pub fn check(v: &Rc<WordView>) {
     d.present(Some(&v.canvas));
 }
 
-/// Counts for one set of paragraphs: words (core rule), characters with
-/// and without spaces, sentences and paragraphs with text.
-fn counts(texts: &[String]) -> (i32, usize, usize, usize, usize) {
-    let words = documents_core::core_more::doc_word_count(texts);
-    let (mut chars, mut no_spaces, mut sentences, mut paras) = (0usize, 0usize, 0usize, 0usize);
-    for text in texts {
-        if !text.trim().is_empty() {
-            paras += 1;
-        }
-        let mut end = false;
-        for c in text.chars() {
-            chars += 1;
-            if !c.is_whitespace() {
-                no_spaces += 1;
-            }
-            if matches!(c, '.' | '!' | '?' | '।') {
-                end = true;
-            } else if end && c.is_whitespace() {
-                sentences += 1;
-                end = false;
-            }
-        }
-        if end {
-            sentences += 1;
-        }
-    }
-    (words, chars, no_spaces, sentences, paras)
-}
-
 /// Word count for the whole document, and for the selection when there is
 /// one. The status line already shows the word total; this is the detail.
 pub fn count(v: &Rc<WordView>) {
@@ -533,14 +495,14 @@ pub fn count(v: &Rc<WordView>) {
     };
     let page = adw::PreferencesPage::new();
     let group = |title: Cow<'_, str>, texts: &[String], with_pages: bool| {
-        let (words, chars, no_spaces, sentences, paras) = counts(texts);
+        let n = documents_core::edit::text::counts(texts);
         let g = adw::PreferencesGroup::builder().title(&*title).build();
         let rows: [(Cow<'_, str>, f64); 6] = [
-            (t("Words"), f64::from(words)),
-            (t("Characters"), chars as f64),
-            (t("Characters without spaces"), no_spaces as f64),
-            (t("Sentences"), sentences as f64),
-            (t("Paragraphs"), paras as f64),
+            (t("Words"), n.words as f64),
+            (t("Characters"), n.characters as f64),
+            (t("Characters without spaces"), n.without_spaces as f64),
+            (t("Sentences"), n.sentences as f64),
+            (t("Paragraphs"), n.paragraphs as f64),
             (t("Pages"), pages as f64),
         ];
         for (i, (label, value)) in rows.into_iter().enumerate() {
@@ -570,15 +532,4 @@ pub fn count(v: &Rc<WordView>) {
     tv.set_content(Some(&page));
     d.set_child(Some(&tv));
     d.present(Some(&v.canvas));
-}
-
-#[cfg(test)]
-mod count_tests {
-    use super::counts;
-
-    #[test]
-    fn counts_words_chars_and_sentences() {
-        let texts = vec!["One two. Three!".to_string(), String::new(), "Four".to_string()];
-        assert_eq!(counts(&texts), (4, 19, 17, 2, 2));
-    }
 }

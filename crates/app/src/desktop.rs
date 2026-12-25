@@ -33,48 +33,9 @@ pub fn forget_recents<'a>(paths: impl IntoIterator<Item = &'a Path>) {
     }
 }
 
-/// Who holds a lock file beside `path`, if one exists. The text names the
-/// other program and, for LibreOffice, the user and computer from the
-/// lock file itself.
+/// Who has the file open in another program, from the file that the program put beside it.
 pub fn foreign_lock(path: &Path) -> Option<String> {
-    let dir = path.parent()?;
-    let name = path.file_name()?.to_string_lossy();
-    // LibreOffice: .~lock.NAME# with "user,host,date,time,host,user;" inside.
-    let lo = dir.join(format!(".~lock.{name}#"));
-    if let Ok(text) = std::fs::read_to_string(&lo) {
-        return Some(match lock_owner(&text) {
-            Some(who) => format!("LibreOffice ({who})"),
-            None => "LibreOffice".into(),
-        });
-    }
-    // Microsoft Office owner file: ~$NAME (the name is shortened for long
-    // file names, so also try the first characters being replaced).
-    if dir.join(format!("~${name}")).exists() {
-        return Some("Microsoft Office".into());
-    }
-    None
-}
-
-/// "user,host,..." from a LibreOffice lock file, as "user on host".
-fn lock_owner(text: &str) -> Option<String> {
-    let mut parts = text.trim().trim_end_matches(';').split(',');
-    let user = parts.next()?.trim();
-    let host = parts.next().map(str::trim).unwrap_or("");
-    if user.is_empty() {
-        return None;
-    }
-    Some(if host.is_empty() || host == user { user.into() } else { format!("{user} on {host}") })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::lock_owner;
-
-    #[test]
-    fn lock_owner_reads_user_and_host() {
-        assert_eq!(lock_owner("vishesh,desk,25.12.2026 07:00,file:///home/vishesh,;").as_deref(), Some("vishesh on desk"));
-        assert_eq!(lock_owner("vishesh,,25.12.2026,;").as_deref(), Some("vishesh"));
-        assert_eq!(lock_owner("").as_deref(), None);
-        assert_eq!(lock_owner(",desk,;").as_deref(), None);
-    }
+    use documents_core::file::lock;
+    let (dir, name) = (path.parent()?, path.file_name()?.to_string_lossy());
+    lock::names(&name).into_iter().find_map(|(n, program)| Some(lock::owner(program, &std::fs::read(dir.join(n)).ok()?)))
 }

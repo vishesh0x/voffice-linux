@@ -38,13 +38,24 @@ still happens.
 .B --out-dir DIR
 Write the converted files in DIR instead of next to each file.
 .TP
+.B --password-file FILE
+Read the password of the files from the first line of FILE. With
+.B -
+it comes from the standard input. A new docx, xlsx, pptx, odt, ods or
+odp file has the same password; other formats have none, and a warning
+says so.
+.TP
 .B --password PASSWORD
-The password of the files to open. A save in docx, xlsx, pptx or pdf
-keeps it.
+The password itself. Other users of this computer can see it in the
+list of programs while Voffice runs, and the shell can keep it in its
+history, so
+.B --password-file
+is safer.
 .TP
 .B --overwrite
 Write over a converted file that is already there. Without it, Voffice
-refuses. A file is never written over itself.
+refuses. A file is never written over itself, and two files of one run
+are never written to the same place.
 .TP
 .B -h, --help
 Show the command line help and exit.
@@ -57,15 +68,15 @@ line.
 .SH FILE TYPES
 .TP
 Documents
-Opens and saves docx, odt, rtf, md, txt, html and epub. Opens doc,
-docm, dotx and fodt as a copy.
+Opens and saves docx, docm, odt, rtf, md, txt, html and epub. Opens
+doc, dotx and fodt as a copy.
 .TP
 Sheets
-Opens and saves xlsx, ods and csv. Opens xls, xlsm, xltx, fods and tsv
+Opens and saves xlsx, xlsm, ods and csv. Opens xls, xltx, fods and tsv
 as a copy.
 .TP
 Slides
-Opens and saves pptx and odp. Opens ppt, pptm, potx, ppsx and fodp as
+Opens and saves pptx, pptm and odp. Opens ppt, potx, ppsx and fodp as
 a copy.
 .TP
 PDF

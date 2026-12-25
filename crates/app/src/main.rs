@@ -9,8 +9,9 @@ use voffice_files::cli::{self, Action};
 use voffice_files::Content;
 
 fn main() -> gtk::glib::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match cli::parse(&args) {
+    // Names of files can be any bytes on Linux, so the arguments are not always text.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    match cli::parse(args.get(1..).unwrap_or_default()) {
         Ok(Action::Help) => {
             print!("{}", cli::HELP);
             gtk::glib::ExitCode::SUCCESS
@@ -23,7 +24,11 @@ fn main() -> gtk::glib::ExitCode {
             let code = cli::convert_all(&c, &pdf_bytes);
             gtk::glib::ExitCode::from(code as u8)
         }
-        Ok(Action::Gui) => voffice_app::app(Default::default()).run(),
+        Ok(Action::Gui) => {
+            // GTK takes text only: a name that is no text goes in as the address of the file.
+            let shown: Vec<String> = args.iter().map(|a| a.to_str().map_or_else(|| gtk::gio::File::for_path(a).uri().to_string(), str::to_string)).collect();
+            voffice_app::app(Default::default()).run_with_args(&shown)
+        }
         Err(e) => {
             eprint!("{e}");
             gtk::glib::ExitCode::from(cli::EXIT_USAGE as u8)

@@ -25,8 +25,26 @@ The release workflow takes the notes for a version from its section here.
   that files made with Calibri, Cambria, Arial, Times New Roman or
   Courier New keep their line breaks on a computer without these fonts.
 
+- `--password-file FILE` for `--convert-to`: other users of the computer
+  cannot see the password. With `-` it comes from the standard input.
+
+### Changed
+
+- Every package is built, installed and started in the same way before a
+  release, and all of them from one commit. The tools for the AppImage
+  have a fixed version and a checksum.
+
 ### Fixed
 
+- A file whose name is not UTF-8 opens. It stopped the program before.
+- `--convert-to` names what the new format cannot keep, also when the
+  format changes (macros, pivot tables, comment replies and more) and
+  when only one sheet goes into a .csv file. Two files with the same
+  name no longer replace each other, and an unknown option is an error
+  in any place.
+- An empty .txt, .md or .csv file opens as an empty document.
+- The word count does not take the point in 3.14 for the end of a
+  sentence.
 - No numbers beside the lines of a document that does not ask for
   them. Files that LibreOffice wrote showed them on every line.
 - Word and OpenDocument text looks as in LibreOffice: headers and
