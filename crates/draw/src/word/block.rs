@@ -418,6 +418,31 @@ fn tab_array(pl: &Place, from: f64, hang: Option<f64>, width: f64, tab: f64) -> 
     tabs
 }
 
+/// The first tab of a layout that starts after the end of its line, where the paragraph has no stop of its own so far out.
+/// `from`: the byte of the text where the layout starts, `x`: its left edge.
+fn tab_outside(layout: &pango::Layout, from: usize, x: f64, end: f64, pl: &Place) -> Option<usize> {
+    let text = layout.text();
+    if !text.contains("\t\t") {
+        return None;
+    }
+    let mut it = layout.iter();
+    loop {
+        if let Some(line) = it.line_readonly() {
+            let (a, n) = (line.start_index().max(0) as usize, line.length().max(0) as usize);
+            let dx = x + pt(it.line_extents().1.x());
+            for (i, _) in text.get(a..a + n)?.match_indices('\t').skip(1) {
+                let at = dx + pt(line.index_to_x((a + i) as i32, false));
+                if at >= end - 0.5 && pl.stops.iter().all(|s| f64::from(s.at) <= at + 0.3) {
+                    return Some(from + a + i);
+                }
+            }
+        }
+        if !it.next_line() {
+            return None;
+        }
+    }
+}
+
 /// Lays out one text paragraph for a column of `width`. `label_text` is its number or bullet. `zones` are the objects that its
 /// text goes around, from the left of the column and the top of its first line.
 pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Joined, env: Env, zones: &[Zone], depth: usize) -> ParaLay {
@@ -508,10 +533,11 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let x = start.min(rest);
     let end = (width - right).max(x + 8.0);
     let align = p.align;
-    // A layout of the text from byte `from`, between x and `end`.
-    let make = |from: usize, x: f64, end: f64, indent: f64, tabs: pango::TabArray| {
+    // A layout of a part of the text (bytes), between x and `end`.
+    let make = |part: std::ops::Range<usize>, x: f64, end: f64, indent: f64, tabs: pango::TabArray| {
+        let from = part.start;
         let layout = fonts::layout("", &base);
-        layout.set_text(&text[from..]);
+        layout.set_text(&text[part]);
         if from == 0 {
             layout.set_attributes(Some(&attrs));
         } else {
@@ -529,7 +555,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         layout
     };
     let hang = (rest > start || label.is_some()).then_some(rest);
-    let layout = make(0, x, end, start - rest, tab_array(&pl, start, hang, end, tab));
+    let layout = make(0..text.len(), x, end, start - rest, tab_array(&pl, start, hang, end, tab));
     let spacing = f64::from(pl.spacing.clamp(0.5, 10.0));
     let marks: Vec<(usize, usize)> = if env.doc.footnotes.is_empty() { Vec::new() } else { note_marks(&text, env.doc.footnotes.len()) };
     let mut lines: Vec<Line> = Vec::new();
@@ -597,7 +623,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
                 at.1 += lead_in - start;
             }
             let left = lead_in.min(others);
-            let part = make(from, left, r, lead_in - others, tab_array(&pl, lead_in, hang.filter(|_| opens), r, tab));
+            let part = make(from..text.len(), left, r, lead_in - others, tab_array(&pl, lead_in, hang.filter(|_| opens), r, tab));
             let had = top;
             // Pango takes the lines after a line break as first lines, so a layout with another first line ends there.
             let last = if opens && (lead_in - others).abs() > 0.01 { break_at } else { usize::MAX };
@@ -616,10 +642,26 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
                 None => break,
             }
         }
+    } else if let Some(cut) = tab_outside(&layout, 0, x, end, &pl) {
+        // Pango never starts a line with a tab, so tabs that come after the end of the line would leave the page.
+        let (mut from, mut to, mut turns) = (0, cut, 0);
+        loop {
+            let opens = from == 0;
+            let (at, indent, room) = if opens { (x, start - rest, (start, hang)) } else { (rest, 0.0, (rest, None)) };
+            let part = make(from..to, at, end, indent, tab_array(&pl, room.0, room.1, end, tab));
+            take(&part, at - x, from, 0..=usize::MAX, &mut top, &mut any);
+            if to >= text.len() {
+                break;
+            }
+            from = to;
+            turns += 1;
+            let ahead = make(from..text.len(), rest, end, 0.0, tab_array(&pl, rest, None, end, tab));
+            to = tab_outside(&ahead, from, rest, end, &pl).filter(|n| *n > from && turns < 500).unwrap_or(text.len());
+        }
     } else if (start - rest).abs() > 0.01 && text.contains('\n') {
         // Pango takes the lines after a line break as first lines. Where the first line has another place, they come from a
         // second layout.
-        let second = make(break_at + 1, rest, end, 0.0, tab_array(&pl, rest, None, end, tab));
+        let second = make(break_at + 1..text.len(), rest, end, 0.0, tab_array(&pl, rest, None, end, tab));
         take(&layout, 0.0, 0, 0..=break_at, &mut top, &mut any);
         take(&second, rest - x, break_at + 1, 0..=usize::MAX, &mut top, &mut any);
     } else {
@@ -900,7 +942,7 @@ impl Framed {
             f64::from(f.w)
         } else {
             let far = |l: &ParaLay| l.lines.iter().map(|k| k.width).fold(0.0, f64::max) + l.layout.indent().max(0) as f64 / f64::from(pango::SCALE) + l.x;
-            (first..end).map(|j| far(&lay(j, width))).fold(1.0, f64::max).min(width) + 0.5
+            (first..end).map(|j| far(&lay(j, width)) + f64::from(geo::place(&ps[j], &looks.of(&ps[j])).right)).fold(1.0, f64::max).min(width) + 0.5
         };
         let (mut h, mut lays) = (0.0, Vec::new());
         for j in first..end {

@@ -233,3 +233,37 @@ fn tables_in_tables_far_down_show_their_text() {
     let Item::Row { lay, .. } = &l.pages[0].items[0] else { panic!() };
     assert_eq!(lay.cells.iter().map(|c| words(&c.blocks)).sum::<usize>(), 1);
 }
+
+#[test]
+fn a_section_that_goes_on_stays_on_the_page_and_its_columns_are_even() {
+    let end = |t: &str, cols: i32, on: bool| {
+        let mut p = text(t);
+        p.section_break = true;
+        p.section_page = Some(Arc::new(documents_core::doc::PageSetup { cols, more: on.then(|| "<w:type w:val=\"continuous\"/>".into()), ..Default::default() }));
+        p
+    };
+    let mut ps = vec![end("Title", 1, false)];
+    ps.extend((0..11).map(|k| text(&format!("Line {k}"))));
+    ps.push(end("Line 11", 2, true));
+    ps.push(text("After"));
+    let mut d = doc(ps);
+    d.looks.page.more = Some("<w:type w:val=\"continuous\"/>".into());
+    let l = lay(&d);
+    assert_eq!(l.pages.len(), 1);
+    let at = |p: usize| lines(&l, p)[0];
+    // Six lines on each side, and the next section under both.
+    assert_eq!(at(1).1, at(7).1);
+    assert!((at(6).1 - at(12).1).abs() < 0.01, "{:?} {:?}", at(6), at(12));
+    assert!(at(1).1 > at(0).1 + 5.0 && at(13).1 > at(12).1 + 5.0);
+}
+
+/// Tabs that come after the end of a line go on in a new line, and all of the text stays on the page.
+#[test]
+fn tabs_after_the_end_of_a_line_start_a_new_line() {
+    let l = lay(&doc(vec![text(&format!("Name{}Date", "\t".repeat(40)))]));
+    let k = lines(&l, 0);
+    assert!(k.len() > 1, "{k:?}");
+    let page = &l.pages[0].setup;
+    assert!(spans(&l, 0).iter().all(|s| s.0 + s.1 <= f64::from(page.w - page.right) + 40.0), "{:?}", spans(&l, 0));
+    assert_eq!(lines(&lay(&doc(vec![text("Name\t\t\tDate")])), 0).len(), 1);
+}

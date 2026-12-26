@@ -46,6 +46,18 @@ pub fn decode(bytes: &[u8]) -> Option<image::RgbaImage> {
     Some(img.into_rgba8())
 }
 
+/// Whether a JPEG has the four colours of a printer.
+fn four_inks(b: &[u8]) -> bool {
+    let mut q = 2;
+    while let Some([0xFF, kind, hi, lo]) = b.get(q..q + 4) {
+        if matches!(kind, 0xC0..=0xCF) && !matches!(kind, 0xC4 | 0xC8 | 0xCC) {
+            return b.get(q + 9) == Some(&4);
+        }
+        q += 2 + usize::from(u16::from_be_bytes([*hi, *lo]));
+    }
+    false
+}
+
 pub fn surface(img: &image::RgbaImage) -> Option<ImageSurface> {
     let (w, h) = img.dimensions();
     let mut s = ImageSurface::create(Format::ARgb32, w as i32, h as i32).ok()?;
@@ -80,11 +92,17 @@ pub fn get(bytes: &[u8]) -> Option<Rc<ImageSurface>> {
     if let Some(s) = hit {
         return s;
     }
-    let s = if documents_core::metafile::is_metafile(bytes) || bytes.starts_with(&[0x1F, 0x8B]) { crate::meta::surface(bytes) } else { decode(bytes).and_then(|i| surface(&i)) }.map(Rc::new);
+    let s = if documents_core::metafile::is_metafile(bytes) || bytes.starts_with(&[0x1F, 0x8B]) { crate::meta::surface(bytes) } else {
+        // A PNG with a wrong check sum still has its picture.
+        decode(bytes).or_else(|| decode(&documents_core::doc::picture::mended_png(bytes)?)).and_then(|i| surface(&i))
+    }
+    .map(Rc::new);
     let size = s.as_ref().map_or(0, |s| s.stride() as usize * s.height() as usize);
     if let Some(s) = &s {
         // A JPEG goes into a PDF as it is, so an exported file stays small and sharp.
-        let plain = bytes.starts_with(&[0xFF, 0xD8]) && documents_core::doc::picture::size_of(bytes) == Some((s.width(), s.height()));
+        let plain = bytes.starts_with(&[0xFF, 0xD8]) && documents_core::doc::picture::size_of(bytes) == Some((s.width(), s.height()))
+            // Cairo would write the four inks of a print picture the other way round.
+            && !four_inks(bytes);
         if plain {
             // Cairo keeps the bytes, so they must be a copy.
             #[allow(clippy::unnecessary_to_owned)]

@@ -115,6 +115,15 @@ pub struct Layouter {
     run: u32,
     /// The objects over their paragraph: text before the paragraph goes around them too.
     early: Early,
+    even: Even,
+}
+
+/// How high the columns are, over a section that goes on on the same page: the section, the page, the height.
+type Even = Vec<((usize, usize), f64)>;
+
+/// Whether a section starts on the page where the one before it ends.
+fn goes_on(s: &PageSetup) -> bool {
+    s.more.as_deref().is_some_and(|m| m.split("<w:type").nth(1).and_then(|t| t.split('>').next()).is_some_and(|t| t.contains("\"continuous\"")))
 }
 
 /// Objects that text before their paragraph has to know: the page (from 0), the paragraph, the place.
@@ -132,6 +141,10 @@ struct Frames<'a> {
     col_w: f64,
     y: f64,
     top: f64,
+    /// Where the columns of this section start on this page, and how high those are that are full.
+    band: f64,
+    full: Vec<f64>,
+    even: Even,
     notes_h: f64,
     notes: Vec<Rc<ParaLay>>,
     section: usize,
@@ -144,10 +157,11 @@ const NOTE_GAP: f64 = 10.0;
 
 impl<'a> Frames<'a> {
     /// Nothing is on the first page yet.
-    fn new(doc: &'a Doc, setup: Rc<PageSetup>, heads: PageHf, early: Early) -> Frames<'a> {
-        let mut f = Frames { doc, zones: Vec::new(), early, setup: setup.clone(), pages: vec![Page { setup: setup.clone(), heads: hf::kind_at(doc, 1, 0, true), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, notes_h: 0.0, notes: Vec::new(), section: 0, heads };
+    fn new(doc: &'a Doc, setup: Rc<PageSetup>, heads: PageHf, early: Early, even: Even) -> Frames<'a> {
+        let mut f = Frames { doc, zones: Vec::new(), early, setup: setup.clone(), pages: vec![Page { setup: setup.clone(), heads: hf::kind_at(doc, 1, 0, true), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, band: 0.0, full: Vec::new(), even, notes_h: 0.0, notes: Vec::new(), section: 0, heads };
         f.take(setup);
         f.y = f.top;
+        f.band = f.top;
         f.take_early();
         f
     }
@@ -158,12 +172,42 @@ impl<'a> Frames<'a> {
         self.setup = setup;
         self.top = self.top_of();
     }
-    /// The next section starts on a new page, which can have another size.
+    /// The next section starts on a new page, which can have another size, or it goes on here with other columns.
     fn next_section(&mut self, setup: Rc<PageSetup>) {
+        let near = |a: f32, b: f32| (a - b).abs() < 1.0;
+        if goes_on(&setup) && near(setup.w, self.setup.w) && near(setup.h, self.setup.h) {
+            self.make_even();
+            let high = self.full.iter().copied().fold(self.y - self.band, f64::max);
+            self.section += 1;
+            let top = self.top;
+            self.take(setup);
+            self.top = top;
+            self.band += high;
+            self.y = self.band;
+            self.col = 0;
+            self.full.clear();
+            return;
+        }
         self.finish_page();
         self.section += 1;
         self.take(setup);
         self.start_page();
+    }
+    /// Columns over a section that goes on have the same height: the next run knows it.
+    fn make_even(&mut self) {
+        if self.cols < 2 || self.pages.is_empty() {
+            return;
+        }
+        let n = self.cols as f64;
+        let last = self.y - self.band;
+        let total: f64 = self.full.iter().sum::<f64>() + last;
+        let key = (self.section, self.pages.len() - 1);
+        match self.even.iter_mut().find(|e| e.0 == key) {
+            // The last column has more than the others: all get a part of it.
+            Some(e) if self.col + 1 == self.cols && last > e.1 + 0.5 => e.1 += (last - e.1) / n + 1.0,
+            Some(_) => {}
+            None => self.even.push((key, total / n + 1.0)),
+        }
     }
     /// The kind of header of this page.
     fn kind(&self) -> i32 {
@@ -185,7 +229,9 @@ impl<'a> Frames<'a> {
         (h - f64::from(self.setup.bottom).max(if foot > 0.0 { f64::from(self.setup.foot_at + self.setup.foot_gap) + foot } else { 0.0 })).max(h * 0.4)
     }
     fn room(&self) -> f64 {
-        self.floor() - self.notes_h - self.y
+        let floor = self.floor() - self.notes_h;
+        let even = self.even.iter().find(|e| self.col + 1 < self.cols && e.0 == (self.section, self.pages.len().saturating_sub(1))).map(|e| self.band + e.1);
+        even.map_or(floor, |e| e.min(floor)) - self.y
     }
     fn frame(&self) -> f64 {
         self.floor() - self.top
@@ -223,6 +269,8 @@ impl<'a> Frames<'a> {
         self.col = 0;
         self.top = self.top_of();
         self.y = self.top;
+        self.band = self.top;
+        self.full.clear();
         self.take_early();
     }
     fn take_early(&mut self) {
@@ -249,7 +297,8 @@ impl<'a> Frames<'a> {
     fn next_frame(&mut self) {
         if self.col + 1 < self.cols {
             self.col += 1;
-            self.y = self.top;
+            self.full.push(self.y - self.band);
+            self.y = self.band;
         } else {
             self.new_page();
         }
@@ -295,10 +344,11 @@ impl Layouter {
         // Text before an object that stands higher on the page goes around it, so the objects of the last run come first.
         // When they moved, the text is laid out again.
         let mut out = None;
+        self.even.clear();
         for _ in 0..4 {
-            let (l, early) = self.once(doc, view, budget);
-            let same = early == self.early || !l.done;
-            self.early = early;
+            let (l, early, even) = self.once(doc, view, budget);
+            let same = early == self.early && even == self.even || !l.done;
+            (self.early, self.even) = (early, even);
             out = Some(l);
             if same {
                 break;
@@ -307,13 +357,13 @@ impl Layouter {
         out.unwrap_or_else(|| DocLayout { pages: vec![Page::default()], done: true, index: Vec::new() })
     }
 
-    fn once(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> (DocLayout, Early) {
+    fn once(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> (DocLayout, Early, Even) {
         let started = Instant::now();
         let mut early: Early = Vec::new();
         let color = doc.looks.page.color;
         let mut setups = doc.section_pages().into_iter().map(|p| Rc::new(PageSetup { color, ..page_sane(&p) }));
         let env = Env { doc, show_changes: view.show_changes, show_hidden: view.show_hidden };
-        let mut f = Frames::new(doc, setups.next().unwrap_or_default(), PageHf::new(env), self.early.clone());
+        let mut f = Frames::new(doc, setups.next().unwrap_or_default(), PageHf::new(env), self.early.clone(), self.even.clone());
         let (mut col_w, mut page_h, mut text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
         let ps = &doc.paras;
         let labels = block::labels_of(ps, doc);
@@ -714,7 +764,7 @@ impl Layouter {
             }
         }
         f.finish_page();
-        let pages = f.pages;
+        let (pages, even) = (f.pages, f.even);
         if done {
             // What was not used in the last two runs goes (two, so that Undo finds its paragraphs).
             let run = self.run;
@@ -728,7 +778,7 @@ impl Layouter {
                 }
             }
         }
-        (DocLayout { pages, done, index }, early)
+        (DocLayout { pages, done, index }, early, even)
     }
 }
 

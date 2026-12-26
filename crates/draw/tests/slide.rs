@@ -56,3 +56,21 @@ fn a_covered_cell_of_a_table_is_not_drawn() {
     s.flush();
     assert!(s.data().unwrap().iter().all(|b| *b == 0));
 }
+
+/// PowerPoint makes a line 1.2 times as high as its letters, whatever the font.
+#[test]
+fn lines_of_a_presentation_are_even() {
+    let two = |spacing: f32, font: &str| {
+        let l = SLine { spacing, font: Some(font.into()), ..line("One", |p| p.even = true) };
+        st::text_lines(&shape(vec![l.clone(), l]), 300.0, 200.0)
+    };
+    for font in ["DejaVu Sans", "Liberation Serif"] {
+        for spacing in [0.8f32, 1.0, 1.5] {
+            let l = two(spacing, font);
+            let (step, foot) = (l[1].y - l[0].y, l[0].y + f64::from(l[0].layout.baseline()) / f64::from(pango::SCALE));
+            let s = f64::from(spacing);
+            assert!((step - 21.6 * s).abs() < 0.2, "{font} {spacing}: {step}");
+            assert!((foot - 18.0 * (1.0 + 1.2 * (s - 1.0))).abs() < 0.2, "{font} {spacing}: {foot}");
+        }
+    }
+}

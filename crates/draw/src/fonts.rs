@@ -89,7 +89,7 @@ pub fn family_list(name: Option<&str>) -> String {
         "cambria" | "cambria math" => "Caladea, ",
         "consolas" | "menlo" | "monaco" | "courier" => "Liberation Mono, DejaVu Sans Mono, ",
         "georgia" => "Gelasio, Liberation Serif, ",
-        "arial narrow" => "Liberation Sans Narrow, ",
+        "arial narrow" => "Liberation Sans Narrow, Nimbus Sans Narrow, ",
         _ => "",
     };
     let last = match font_family(Some(&name)) {

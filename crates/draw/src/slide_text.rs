@@ -17,6 +17,8 @@ pub struct TextLine {
     pub x: f64,
     pub y: f64,
     pub h: f64,
+    /// How far the letters are under the place that the layout gives them, in `y` already.
+    pub dy: f64,
     pub bullet: Option<(pango::Layout, f64)>,
     /// The picture that stands in place of the mark, and its side.
     pic: Option<(Rc<cairo::ImageSurface>, f64)>,
@@ -252,6 +254,9 @@ fn tabs(p: &SPara, from: f64, width: f64) -> pango::TabArray {
     out
 }
 
+/// The height of a line of PowerPoint, as a share of the size of its letters.
+const EVEN: f64 = 1.2;
+
 /// Lays out one paragraph in a column of `width` points. Gives it with its x from the left of the column and no y.
 fn paragraph(ln: &SLine, sh: &SShape, width: f64, scale: f64) -> TextLine {
     let size = (f64::from(ln.size_pt) * scale).max(1.0);
@@ -262,7 +267,7 @@ fn paragraph(ln: &SLine, sh: &SShape, width: f64, scale: f64) -> TextLine {
     let before = if hung { 0 } else { ln.prefix.len() };
     let text = if hung { words } else { format!("{}{words}", ln.prefix) };
     let l = fonts::layout(&text, &fonts::desc(plain_font(ln.font.as_deref()), size, ln.bold, ln.italic));
-    let mut out = TextLine { layout: l, x: 0.0, y: 0.0, h: 0.0, bullet: None, pic: None, before, marks };
+    let mut out = TextLine { layout: l, x: 0.0, y: 0.0, h: 0.0, dy: 0.0, bullet: None, pic: None, before, marks };
     let l = &out.layout;
     if ln.underline || !ln.runs.is_empty() {
         l.set_attributes(Some(&looks(ln, scale, before, text.len(), &|at| out.inside(at))));
@@ -347,10 +352,38 @@ fn paragraph(ln: &SLine, sh: &SShape, width: f64, scale: f64) -> TextLine {
         let a = l.attributes().unwrap_or_else(fonts::no_hyphens);
         a.insert(pango::AttrInt::new_line_height_absolute(units(line_pt)));
         l.set_attributes(Some(&a));
+    } else if para.is_some_and(|p| p.even) {
+        // Each part of the text makes its line as high as its own letters need.
+        let a = l.attributes().unwrap_or_else(fonts::no_hyphens);
+        let high = |s: f64| pango::AttrInt::new_line_height_absolute(units(s * EVEN * spacing));
+        a.insert(high(size));
+        let (mut from, mut top) = (0, 0.0f64);
+        let end = l.line_readonly(0).map_or(0, |q| q.length().max(0) as usize);
+        for r in &ln.runs {
+            let (x, y) = (out.inside(from), out.inside(r.end).min(text.len()));
+            from = r.end;
+            let s = (f64::from(r.size_pt) * scale).max(1.0);
+            if x < y {
+                let mut h = high(s);
+                h.set_start_index(x as u32);
+                h.set_end_index(y as u32);
+                a.insert(h);
+                if x < end {
+                    top = top.max(s);
+                }
+            }
+        }
+        l.set_attributes(Some(&a));
+        let top = if top > 0.0 { top } else { size };
+        // The letters stand on a line one size under the top; more or less space goes over them.
+        out.dy = top * (1.0 + EVEN * (spacing - 1.0)) - pt(l.baseline());
+        if text.is_empty() {
+            out.dy = 0.0;
+        }
     } else if (spacing - 1.0).abs() > 0.001 {
         l.set_line_spacing(spacing as f32);
     }
-    out.h = fonts::size(l).1;
+    out.h = if text.is_empty() && para.is_some_and(|p| p.even) { size * EVEN * spacing } else { fonts::size(l).1 };
     out.bullet = mark.map(|b| {
         let r = l.index_to_pos(0);
         let x = if rtl {
@@ -404,7 +437,7 @@ pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
             let spacing = f64::from(ln.spacing.clamp(0.3, 10.0));
             let line_pt = ln.para.as_ref().map_or(0.0, |p| p.line_pt);
             // The space of a line is above it, but for the first line of the text.
-            if i > 0 && line_pt <= 0.0 && (spacing - 1.0).abs() > 0.001 && ln.para.is_some() {
+            if i > 0 && line_pt <= 0.0 && !ln.para.as_ref().is_some_and(|p| p.even) && (spacing - 1.0).abs() > 0.001 && ln.para.is_some() {
                 y += (spacing - 1.0) * t.h / (1.0 + f64::from(t.layout.line_count() - 1).max(0.0) * spacing);
             } else if ln.para.is_none() && t.layout.line_count() == 1 {
                 t.h *= spacing.clamp(0.7, 1.0);
@@ -446,7 +479,7 @@ pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
         0.0
     };
     for t in &mut out {
-        t.y += y0;
+        t.y += y0 + t.dy;
         if x0 > 0.0 && t.layout.alignment() == pango::Alignment::Left {
             t.x += x0;
             if let Some(b) = &mut t.bullet {

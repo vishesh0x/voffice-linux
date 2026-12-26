@@ -28,7 +28,7 @@ fn places(t: &STable, w: f64) -> (Vec<f64>, Vec<f64>) {
                 }
                 let cw = xs[(c + cell.span.0).min(xs.len() - 1)] - xs[c];
                 let sh = SShape { anchor: 0, ..holder(cell) };
-                let need = slide_text::text_lines(&sh, cw, 1000.0).last().map_or(0.0, |l| l.y + l.h) + f64::from(cell.insets[3]);
+                let need = slide_text::text_lines(&sh, cw, 1000.0).last().map_or(0.0, |l| l.y - l.dy + l.h) + f64::from(cell.insets[3]);
                 let last = (r + cell.span.1).min(high.len()) - 1;
                 let have: f64 = high[r..=last].iter().sum();
                 if need > have {
