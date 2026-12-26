@@ -1,6 +1,8 @@
 //! What a document window needs from the view of each kind of file.
 
 use crate::strip::Zoom;
+use documents_core::macros::cells::Functions;
+use documents_core::macros::remote::Work;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use std::cell::RefCell;
@@ -139,6 +141,14 @@ pub trait Editor {
     fn own_pdf(&self) -> Option<Vec<u8>> {
         None
     }
+    /// A copy for a macro to work on. None: no macro works on this kind of document.
+    fn macro_work(&self) -> Option<Work> {
+        None
+    }
+    /// Takes over what a macro did, as one step for undo.
+    fn macro_done(&self, _w: Work) {}
+    /// The functions of the macros in the file that formulas can use.
+    fn own_functions(&self, _f: Option<Functions>) {}
     fn focus(&self);
     /// The light and dark setting changed.
     fn restyle(&self) {}

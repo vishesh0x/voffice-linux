@@ -241,6 +241,15 @@ pub fn show(app: &adw::Application) {
     });
     clear.add_suffix(&b);
     g.add(&clear);
+    let n = crate::macros::allowed_files();
+    let macros = adw::ActionRow::builder().title(&*t("Macros")).subtitle(t("Files that may always run their macros: {}").replace("{}", &n.to_string())).build();
+    let b = gtk::Button::builder().label(&*t("Turn all off")).valign(gtk::Align::Center).sensitive(n > 0).build();
+    b.connect_clicked(move |b| {
+        crate::macros::forget_all();
+        b.set_sensitive(false);
+    });
+    macros.add_suffix(&b);
+    g.add(&macros);
     page.add(&g);
     d.add(&page);
     d.present(app.active_window().as_ref());

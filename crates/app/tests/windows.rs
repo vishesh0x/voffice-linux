@@ -283,6 +283,118 @@ fn folder(app: &adw::Application, dir: &Path) {
     println!("bad: {bad}");
 }
 
+fn all_in(w: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
+    let mut l: Vec<gtk::Widget> = vec![w.clone().upcast()];
+    let mut i = 0;
+    while i < l.len() {
+        let mut c = l[i].first_child();
+        while let Some(x) = c {
+            c = x.next_sibling();
+            l.push(x);
+        }
+        i += 1;
+    }
+    l
+}
+
+/// Presses a button of the dialog that shows, by its label.
+#[track_caller]
+fn press(w: &DocWin, label: &str) {
+    for _ in 0..200 {
+        spin(20);
+        let Some(d) = w.win.visible_dialog() else { continue };
+        if let Some(b) = all_in(&d).into_iter().filter_map(|x| x.downcast::<gtk::Button>().ok()).find(|b| b.is_mapped() && b.label().is_some_and(|l| l == label)) {
+            b.emit_clicked();
+            spin(60);
+            return;
+        }
+    }
+    panic!("no button {label}: {:?}", says(w));
+}
+
+/// Asks for a macro as the window does, and does not wait for its end.
+fn start(w: &Rc<DocWin>, name: &'static str) {
+    let w = w.clone();
+    glib::spawn_future_local(async move { voffice_app::macros::run_macro(&w, "Module1", name).await });
+}
+
+/// What the dialog says, for a test that fails.
+fn says(w: &DocWin) -> Vec<String> {
+    w.win.visible_dialog().map(|d| all_in(&d)).unwrap_or_default().into_iter().filter_map(|x| x.downcast::<gtk::Label>().ok()).map(|l| l.text().to_string()).collect()
+}
+
+#[track_caller]
+fn quiet(w: &DocWin) {
+    for _ in 0..200 {
+        spin(20);
+        if w.win.visible_dialog().is_none() && w.win.content().is_some_and(|c| c.is_sensitive()) {
+            return;
+        }
+    }
+    panic!("the macro does not end: {:?}", says(w));
+}
+
+/// The macros of a file: off, then a question, the messages, an error, and Stop.
+fn macros(app: &adw::Application, file: &str, of: impl Fn(&DocWin) -> String) {
+    let w = open(app, &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(file));
+    assert!(voffice_app::macros::note(&w).is_some(), "the window says nothing about the macros");
+    let first = of(&w);
+
+    // No: nothing runs.
+    start(&w, "Greet");
+    press(&w, "Keep them off");
+    quiet(&w);
+    assert_eq!(of(&w), first);
+    assert!(voffice_app::macros::note(&w).is_some());
+
+    // The list of the menu starts the first macro, with a yes for this time.
+    gtk::prelude::WidgetExt::activate_action(&w.win, "win.macros", None).expect("the command");
+    press(&w, "Run");
+    press(&w, "Allow until the file closes");
+    press(&w, "Yes");
+    press(&w, "OK");
+    quiet(&w);
+    assert!(of(&w).contains("Asha"), "{}", of(&w));
+    assert!(voffice_app::macros::note(&w).is_none());
+    assert!(w.dirty());
+    w.ed.undo();
+    assert!(!of(&w).contains("Asha"));
+    assert!(!w.ed.can().0);
+
+    // The functions of the macros work in formulas now.
+    assert!(!file.ends_with(".ods") || (!first.contains("42") && of(&w).contains("42")), "{}", of(&w));
+
+    // Now without a question. No changes nothing.
+    start(&w, "Greet");
+    press(&w, "No");
+    quiet(&w);
+    assert!(!w.ed.can().0, "a macro that changed nothing left a step");
+
+    // An error shows its line.
+    start(&w, "Broken");
+    press(&w, "Show the line");
+    let d = w.win.visible_dialog().expect("the list of the macros");
+    let text = all_in(&d).into_iter().find_map(|x| x.downcast::<gtk::TextView>().ok()).expect("the text");
+    let marked = text.buffer().selection_bounds().map(|(a, b)| a.slice(&b).to_string()).unwrap_or_default();
+    assert_eq!(marked.trim(), "x = x / 0");
+    answer(&w, false);
+
+    // A macro with no end.
+    start(&w, "Endless");
+    press(&w, "Stop");
+    quiet(&w);
+    let gone = Rc::downgrade(&w);
+    close(&w);
+    drop(w);
+    spin(300);
+    assert!(gone.upgrade().is_none(), "the closed window stays in memory");
+
+    // The yes ended with the file.
+    let w = open(app, &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(file));
+    assert!(voffice_app::macros::note(&w).is_some(), "the yes did not end");
+    close(&w);
+}
+
 fn main() {
     let filter = std::env::args().skip(1).find(|a| !a.starts_with('-')).unwrap_or_default();
     let dir = std::env::temp_dir().join(format!("voffice-test-{}", std::process::id()));
@@ -325,6 +437,25 @@ fn main() {
         if name.contains(&filter) {
             println!("test {name} ...");
             round(&app, &fixture(file), skip);
+            println!("test {name} ... ok");
+            n += 1;
+        }
+    }
+    let text = |w: &DocWin| {
+        let mut t = String::new();
+        w.ed.with_content(&mut |c| {
+            t = match c {
+                voffice_files::Content::Word(d) => d.paras.iter().map(|p| p.text()).collect::<Vec<_>>().join("\n"),
+                voffice_files::Content::Sheet(b) => (0..3).map(|c| b.sheet().display(0, c) + "\n" + &b.sheet().display(1, c)).collect::<Vec<_>>().join("\n"),
+                _ => String::new(),
+            }
+        });
+        t
+    };
+    for (name, file) in [("macros-word", "macros.odt"), ("macros-sheet", "macros.ods")] {
+        if name.contains(&filter) {
+            println!("test {name} ...");
+            macros(&app, file, text);
             println!("test {name} ... ok");
             n += 1;
         }

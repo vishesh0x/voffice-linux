@@ -8,6 +8,7 @@ pub mod deck;
 pub mod editor;
 pub mod help;
 pub mod library;
+pub mod macros;
 pub mod pdf;
 pub mod strip;
 pub mod ui;

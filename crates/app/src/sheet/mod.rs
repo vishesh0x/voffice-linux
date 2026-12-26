@@ -14,6 +14,8 @@ use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};
 use crate::strip::{self, Zoom};
 use crate::ui::{self, Later};
+use documents_core::macros::cells::Functions;
+use documents_core::macros::remote::Work;
 use documents_core::edit::sheet::{Clip, Paste, Range, SheetEdit};
 use documents_core::file::workbook::Workbook;
 use documents_core::sheet_grid::{box_place, chart_box, picture_box, px_col, Grid, View, COLS, ROWS};
@@ -1486,6 +1488,26 @@ impl Editor for SheetView {
             return Err("All sheets are empty, so there is nothing to print.".into());
         }
         Ok(Box::new(p))
+    }
+    fn macro_work(&self) -> Option<Work> {
+        Some(Work::on_sheet(&self.ed.borrow()))
+    }
+    fn macro_done(&self, w: Work) {
+        if let Work::Sheet(e) = w {
+            self.object.set(None);
+            self.force(|o| {
+                if e.can_undo() {
+                    o.one_step(|_| Some(*e));
+                } else {
+                    // The macro only read, or only went to other cells.
+                    (o.wb.current, o.active, o.corner) = (e.wb.current, e.active, e.corner);
+                }
+            });
+        }
+    }
+    fn own_functions(&self, f: Option<Functions>) {
+        self.ed.borrow_mut().wb.use_functions(f);
+        self.canvas.queue_draw();
     }
     fn focus(&self) {
         self.canvas.grab_focus();

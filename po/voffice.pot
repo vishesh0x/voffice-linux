@@ -144,6 +144,10 @@ msgstr ""
 msgid "A4 paper"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Abort"
+msgstr ""
+
 #: crates/app/src/word/equation.rs
 msgid "About equal"
 msgstr ""
@@ -314,12 +318,20 @@ msgstr ""
 msgid "All values"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Allow until the file closes"
+msgstr ""
+
 #: crates/app/src/pdf/dialogs.rs
 msgid "Also the form fields"
 msgstr ""
 
 #: crates/app/src/i18n.rs
 msgid "Alt"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Always allow for this file"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -618,12 +630,17 @@ msgstr ""
 msgid "Calculate"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "call functions of the system"
+msgstr ""
+
 #: crates/app/src/pdf/panel.rs
 msgid "Callout"
 msgstr ""
 
 #: crates/app/src/deck/dialogs.rs
 #: crates/app/src/library.rs
+#: crates/app/src/macros.rs
 #: crates/app/src/pdf/dialogs.rs
 #: crates/app/src/pdf/redact.rs
 #: crates/app/src/scan.rs
@@ -685,6 +702,10 @@ msgstr ""
 
 #: crates/app/src/deck/tools.rs
 msgid "Change layout…"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "change macros"
 msgstr ""
 
 #: crates/app/src/word/mod.rs
@@ -959,6 +980,10 @@ msgstr ""
 msgid "Conditional formatting"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "connect to other computers"
+msgstr ""
+
 #: crates/app/src/deck/mod.rs
 msgid "Connector"
 msgstr ""
@@ -1040,6 +1065,14 @@ msgstr ""
 
 #: crates/app/src/i18n.rs
 msgid "Ctrl"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Ctrl+Shift+{k}"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Ctrl+{}"
 msgstr ""
 
 #: crates/app/src/deck/dialogs.rs
@@ -1463,6 +1496,10 @@ msgstr ""
 msgid "Files"
 msgstr ""
 
+#: crates/app/src/settings.rs
+msgid "Files that may always run their macros: {}"
+msgstr ""
+
 #: crates/app/src/word/merge.rs
 msgid "Files to make: {n}"
 msgstr ""
@@ -1667,6 +1704,10 @@ msgstr ""
 
 #: crates/app/src/sheet/tools.rs
 msgid "Freeze"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "From a macro in “{}”"
 msgstr ""
 
 #: crates/app/src/pdf/dialogs.rs
@@ -1909,6 +1950,10 @@ msgstr ""
 msgid "Hide sheet"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "hide what they do"
+msgstr ""
+
 #: crates/app/src/pdf/commands.rs
 #: crates/app/src/pdf/mod.rs
 #: crates/app/src/word/tools.rs
@@ -1941,6 +1986,10 @@ msgstr ""
 
 #: crates/app/src/window.rs
 msgid "If you save over it, the changes of the other program are lost."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Ignore"
 msgstr ""
 
 #: crates/app/src/spelling.rs
@@ -2092,6 +2141,10 @@ msgstr ""
 msgid "Keep the text"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Keep them off"
+msgstr ""
+
 #: crates/app/src/word/dialogs.rs
 msgid "Keep with the next paragraph"
 msgstr ""
@@ -2168,6 +2221,10 @@ msgstr ""
 
 #: crates/app/src/library.rs
 msgid "Lesson"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Let the macros in “{}” run?"
 msgstr ""
 
 #: crates/app/src/deck/presenter.rs
@@ -2320,6 +2377,24 @@ msgstr ""
 msgid "lower case"
 msgstr ""
 
+#: crates/app/src/macros.rs
+#: crates/app/src/settings.rs
+msgid "Macros"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Macros are small programs in a file. They can change this document. In Voffice they cannot use your files, the internet or other programs. Say yes only when you know who made the file."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Macros do not run in this kind of document yet."
+msgstr ""
+
+#: crates/app/src/macros.rs
+#: crates/app/src/window.rs
+msgid "Macros…"
+msgstr ""
+
 #: crates/app/src/library.rs
 msgid "Made for paper people"
 msgstr ""
@@ -2466,6 +2541,10 @@ msgstr ""
 
 #: crates/app/src/settings.rs
 msgid "Minutes between automatic saves"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Module {module}, line {line}."
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -2685,6 +2764,10 @@ msgstr ""
 msgid "Night to teal"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "No"
+msgstr ""
+
 #: crates/app/src/sheet/tools.rs
 #: crates/app/src/word/tools.rs
 msgid "No colour"
@@ -2893,6 +2976,7 @@ msgstr ""
 msgid "Object"
 msgstr ""
 
+#: crates/app/src/macros.rs
 #: crates/app/src/ui.rs
 msgid "OK"
 msgstr ""
@@ -3372,6 +3456,10 @@ msgstr ""
 msgid "Press F7 to see all wrong words at one time."
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "press keys for you"
+msgstr ""
+
 #: crates/app/src/help.rs
 msgid "Press the buttons, or write as in LaTeX. You see the equation while you write."
 msgstr ""
@@ -3505,6 +3593,14 @@ msgstr ""
 
 #: crates/app/src/pdf/fields.rs
 msgid "radio button, on"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "read settings of the computer"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "read, write or delete files"
 msgstr ""
 
 #: crates/app/src/scan.rs
@@ -3679,6 +3775,10 @@ msgstr ""
 msgid "Resolve"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Retry"
+msgstr ""
+
 #: crates/app/src/deck/dialogs.rs
 msgid "Reveal"
 msgstr ""
@@ -3746,6 +3846,14 @@ msgstr ""
 
 #: crates/app/src/sheet/tools.rs
 msgid "Rows and columns before the cell"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Run"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Run the selected macro"
 msgstr ""
 
 #: crates/app/src/library.rs
@@ -4081,6 +4189,10 @@ msgstr ""
 msgid "Show only some rows"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Show the line"
+msgstr ""
+
 #: crates/app/src/word/tools.rs
 msgid "Show them"
 msgstr ""
@@ -4258,6 +4370,10 @@ msgstr ""
 msgid "Some files are no pictures"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Some of the macros are damaged. Voffice could not read them."
+msgstr ""
+
 #: crates/app/src/window.rs
 msgid "Someone moved or deleted it. Save it again in the same place, or under another name."
 msgstr ""
@@ -4424,6 +4540,10 @@ msgstr ""
 msgid "Start on a new page"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "start other programs"
+msgstr ""
+
 #: crates/app/src/settings.rs
 #: crates/app/src/window.rs
 msgid "Start the slide show"
@@ -4437,8 +4557,17 @@ msgstr ""
 msgid "Start Voffice again. It asks if you want the work back that you did not save."
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "start when the file opens or closes"
+msgstr ""
+
+#: crates/app/src/macros.rs
 #: crates/app/src/pdf/redact.rs
 msgid "Stop"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Stop the macro"
 msgstr ""
 
 #: crates/app/src/deck/presenter.rs
@@ -4476,6 +4605,10 @@ msgstr ""
 
 #: crates/app/src/word/tools.rs
 msgid "Styles of this file"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "sub "
 msgstr ""
 
 #: crates/app/src/pdf/dialogs.rs
@@ -4614,6 +4747,10 @@ msgstr ""
 msgid "Text in the middle"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Text of the macro"
+msgstr ""
+
 #: crates/app/src/pdf/dialogs.rs
 msgid "Text on the page"
 msgstr ""
@@ -4636,6 +4773,10 @@ msgstr ""
 
 #: crates/app/src/sheet/typing.rs
 msgid "The active cell. Type a cell or a name and press Enter to go to it."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The author of this file locked the text of the macros with a password."
 msgstr ""
 
 #: crates/app/src/sheet/typing.rs
@@ -4759,6 +4900,34 @@ msgstr ""
 msgid "The list of this cell is empty."
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "The macro is done"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The macro stopped"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The macro stopped because of a fault in Voffice. The document is as it was."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The macro stopped with an error"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The macro stopped."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The macro “{}” is done."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The macro “{}” is working…"
+msgstr ""
+
 #: crates/app/src/word/dialogs.rs
 msgid "The margins leave no room for text. Use smaller margins."
 msgstr ""
@@ -4879,6 +5048,10 @@ msgstr ""
 msgid "The spell check is off."
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "The text of these macros also wants to:"
+msgstr ""
+
 #: crates/app/src/word/dialogs.rs
 msgid "The thesaurus does not know this word."
 msgstr ""
@@ -4976,6 +5149,10 @@ msgstr ""
 msgid "This field cannot be changed."
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "This file also has scripts in other languages. Voffice does not run them."
+msgstr ""
+
 #: crates/app/src/main.rs
 msgid "this file cannot become a PDF here"
 msgstr ""
@@ -4988,8 +5165,16 @@ msgstr ""
 msgid "This file has a form of an old kind (XFA) that Voffice cannot fill in."
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "This file has macros. They are off."
+msgstr ""
+
 #: crates/app/src/pdf/dialogs.rs
 msgid "This file has no digital signature. A drawn signature is only a picture, so Voffice cannot check it."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "This file has no macros."
 msgstr ""
 
 #: crates/app/src/pdf/dialogs.rs
@@ -5214,12 +5399,20 @@ msgstr ""
 msgid "Transition…"
 msgstr ""
 
+#: crates/app/src/macros.rs
+msgid "Try again"
+msgstr ""
+
 #: crates/app/src/library.rs
 msgid "Try fewer letters, or open the file with Ctrl+O."
 msgstr ""
 
 #: crates/app/src/deck/tools.rs
 msgid "Turn"
+msgstr ""
+
+#: crates/app/src/settings.rs
+msgid "Turn all off"
 msgstr ""
 
 #: crates/app/src/word/dialogs.rs
@@ -5283,6 +5476,10 @@ msgstr ""
 #: crates/app/src/settings.rs
 #: crates/app/src/window.rs
 msgid "Undo"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Undo takes back what the macro did until then."
 msgstr ""
 
 #: crates/app/src/deck/tools.rs
@@ -5423,6 +5620,10 @@ msgstr ""
 
 #: crates/app/src/word/equation.rs
 msgid "Voffice does not know"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Voffice does not let them do that."
 msgstr ""
 
 #: crates/app/src/window.rs
@@ -5671,6 +5872,10 @@ msgstr ""
 #: crates/app/src/sheet/dialogs.rs
 #: crates/app/src/ui.rs
 msgid "Yellow"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "Yes"
 msgstr ""
 
 #: crates/app/src/library.rs

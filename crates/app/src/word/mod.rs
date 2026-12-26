@@ -26,6 +26,7 @@ use std::time::Duration;
 use voffice_draw::export::{DocPages, Pages};
 use voffice_draw::word::{paint, Addr, DocLayout, Item, Layouter, Pos, View};
 use documents_core::edit::word::{Kind, WordEdit};
+use documents_core::macros::remote::Work;
 use voffice_files::Content;
 
 pub struct WordView {
@@ -1281,6 +1282,16 @@ impl Editor for WordView {
     }
     fn pages(&self) -> Result<Box<dyn Pages>, String> {
         Ok(Box::new(DocPages::new(&self.ed.borrow().doc)))
+    }
+    fn macro_work(&self) -> Option<Work> {
+        Some(Work::on_text(&self.ed.borrow()))
+    }
+    fn macro_done(&self, w: Work) {
+        if let Work::Word(e) = w {
+            self.ed.borrow_mut().one_step(|_| Some(*e));
+            self.changed_all();
+            self.reveal_caret();
+        }
     }
     fn focus(&self) {
         self.canvas.grab_focus();
