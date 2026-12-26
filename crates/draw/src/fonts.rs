@@ -118,14 +118,13 @@ pub fn desc(name: Option<&str>, pt: f64, bold: bool, italic: bool) -> pango::Fon
 }
 
 thread_local! {
-    static CTX: RefCell<Option<pango::Context>> = const { RefCell::new(None) };
+    /// The contexts for text that runs from left to right and from right to left.
+    static CTX: RefCell<[Option<pango::Context>; 2]> = const { RefCell::new([None, None]) };
 }
 
-/// The text context of this thread: 72 dots per inch, so one unit is one point, and no hinting, so a text has the same
-/// line breaks at every zoom, on paper and in a PDF.
-pub fn context() -> pango::Context {
+fn context_of(rtl: bool) -> pango::Context {
     CTX.with(|c| {
-        c.borrow_mut()
+        c.borrow_mut()[usize::from(rtl)]
             .get_or_insert_with(|| {
                 let map = pangocairo::FontMap::new();
                 let ctx = map.create_context();
@@ -137,15 +136,29 @@ pub fn context() -> pango::Context {
                     pangocairo::functions::context_set_font_options(&ctx, Some(&o));
                 }
                 ctx.set_round_glyph_positions(false);
+                if rtl {
+                    ctx.set_base_dir(pango::Direction::Rtl);
+                }
                 ctx
             })
             .clone()
     })
 }
 
+/// The text context of this thread: 72 dots per inch, so one unit is one point, and no hinting, so a text has the same
+/// line breaks at every zoom, on paper and in a PDF.
+pub fn context() -> pango::Context {
+    context_of(false)
+}
+
+/// The same for text that runs from right to left.
+pub fn context_rtl() -> pango::Context {
+    context_of(true)
+}
+
 /// Forgets the context of this thread, so that fonts added after it was made are found.
 pub fn reset() {
-    CTX.with(|c| *c.borrow_mut() = None);
+    CTX.with(|c| *c.borrow_mut() = [None, None]);
 }
 
 /// Attributes that stop Pango from adding a hyphen where it breaks a long word. Office programs add none.

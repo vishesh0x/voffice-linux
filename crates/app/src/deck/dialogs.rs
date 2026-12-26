@@ -156,7 +156,7 @@ pub fn gradient(v: &Rc<DeckView>) {
         }
         let stops = vec![(0.0, x), (1.0, y)];
         let f = match pick(&a[1]) {
-            3 => Fill::Radial { stops },
+            3 => Fill::Radial { stops, center: (0.5, 0.5) },
             k => Fill::Linear { angle_deg: [0.0, 90.0, 45.0][k.min(2)], stops },
         };
         v.edit(|e| e.style(0, |s| s.fill = Some(f.clone())));

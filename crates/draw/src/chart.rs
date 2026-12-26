@@ -286,7 +286,7 @@ impl Painter<'_> {
     /// Draws the title, and gives the room under it.
     fn title(&self, mut a: Area, whole: Area) -> Area {
         let Some(t) = self.p.title.as_ref().filter(|t| !t.text.trim().is_empty()) else { return a };
-        let d = self.font(&t.letters, self.size * if self.s.size.is_some() { 1.4 } else { 1.35 }, self.s.size.is_none());
+        let d = self.font(&t.letters, self.size * if self.s.size.is_some() { 1.2 } else { 1.35 }, true);
         let l = fonts::layout(t.text.trim(), &d);
         l.set_width(fonts::units(whole.w * 0.9));
         l.set_wrap(pango::WrapMode::WordChar);
@@ -589,7 +589,7 @@ impl Painter<'_> {
             (l.iter().copied().fold(f64::MAX, f64::min), l.iter().copied().fold(f64::MIN, f64::max))
         };
         let long = if side { a.w } else { a.h };
-        let count = (long / (self.size * if side { 3.2 } else { 1.9 })) as usize;
+        let count = (long / (self.size * if side { 2.4 } else { 1.05 })) as usize;
         let scale = |ax: &Axis, second: bool| {
             let (lo, hi) = ends(second);
             if lo > hi { Scale::new(ax, 0.0, 1.0, 5) } else if groups.iter().any(|g| g.second == second && g.stack == 2) && ax.max.is_none() { Scale::new(&Axis { min: Some(lo.min(0.0)), max: Some(1.0f64.min(hi.max(0.0))), ..ax.clone() }, lo, hi, 10) } else { Scale::new(ax, lo, hi, count.clamp(2, 10)) }
@@ -791,6 +791,25 @@ impl Painter<'_> {
         }
         if two && !p.val2.hidden {
             self.rule(&p.val2.line, None, line(point(1.0, 0.0), point(1.0, 1.0)));
+        }
+        // Small lines at the marks of the axes.
+        let len = (self.size * 0.35).clamp(1.5, 5.0);
+        let tick = |ax: &Axis, at: (f64, f64), out: (f64, f64)| {
+            let (o, i) = (if ax.ticks & 1 != 0 { len } else { 0.0 }, if ax.ticks & 2 != 0 { len } else { 0.0 });
+            if ax.ticks != 0 && !ax.hidden {
+                self.rule(&ax.line, None, (at.0 + out.0 * o, at.1 + out.1 * o, at.0 - out.0 * i, at.1 - out.1 * i));
+            }
+        };
+        let (cat_out, val_out) = if side { ((-1.0, 0.0), (0.0, 1.0)) } else { ((0.0, 1.0), (-1.0, 0.0)) };
+        let val_at = xsc.as_ref().map_or(0.0, |s| s.at(s.base()));
+        sc.marks.iter().for_each(|m| tick(&p.val, point(val_at, sc.at(*m)), val_out));
+        if let Some(s) = &sc2 {
+            s.marks.iter().for_each(|m| tick(&p.val2, point(1.0, s.at(*m)), (-val_out.0, -val_out.1)));
+        }
+        match &xsc {
+            Some(s) => s.marks.iter().for_each(|m| tick(&p.cat, point(s.at(*m), base), cat_out)),
+            None if n <= MANY => (0..if on_place { n } else { n + 1 }).for_each(|i| tick(&p.cat, point((i as f64 * slot).min(1.0), base), cat_out)),
+            None => {}
         }
     }
 

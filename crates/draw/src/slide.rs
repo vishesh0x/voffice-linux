@@ -2,13 +2,13 @@
 
 use crate::chart;
 use documents_core::plot::{Kind, Plot};
-use crate::fonts::{self, pt, units};
+use crate::fonts::{self, units};
 use crate::ink::{luminance, rgba, Ink};
-use crate::pics;
+use crate::{pics, slide_table, slide_text};
 use cairo::Context;
 
 use documents_core::slides::geom::{self, PathCmd, SubPath};
-use documents_core::slides::model::{Deck, SChart, SLine, SShape, SlideM};
+use documents_core::slides::model::{Deck, SChart, SShape, STile, SlideM};
 use documents_core::slides::paint as rules;
 use documents_core::slides::style::{Dash, Fill, Shadow};
 
@@ -87,37 +87,61 @@ fn pen_of(sh: &SShape, k: f64) -> Option<Pen> {
 
 /// Sets the fill of a shape as the source of the context. Gives the colour that stands for it, or None without a fill.
 fn set_fill(cr: &Context, sh: &SShape, w: f64, h: f64, shade: i8) -> Option<u32> {
+    match sh.look.as_ref().and_then(|l| l.fill.as_ref()) {
+        Some(f @ (Fill::None | Fill::Solid(_))) => set_paint(cr, f, w, h, shade),
+        Some(f @ (Fill::Linear { stops, .. } | Fill::Radial { stops, .. })) if stops.len() > 1 => set_paint(cr, f, w, h, shade),
+        _ => set_paint(cr, &Fill::Solid(sh.fill? as u32), w, h, shade),
+    }
+}
+
+/// Sets a fill for a box of `w` x `h` as the source of the context, and gives the colour that stands for it.
+pub(crate) fn set_paint(cr: &Context, fill: &Fill, w: f64, h: f64, shade: i8) -> Option<u32> {
     let stops = |g: &cairo::Gradient, l: &[(f32, u32)]| {
         for (at, c) in l {
             let (r, gr, b, a) = rgba(shaded(*c, shade));
             g.add_color_stop_rgba(f64::from(*at), r, gr, b, a);
         }
     };
-    match sh.look.as_ref().and_then(|l| l.fill.as_ref()) {
-        Some(Fill::None) => None,
-        Some(Fill::Linear { angle_deg, stops: l }) if l.len() > 1 => {
+    let main = |l: &[(f32, u32)]| l.iter().map(|s| s.1).max_by_key(|c| c >> 24).filter(|c| c >> 24 != 0);
+    match fill {
+        Fill::Linear { angle_deg, stops: l } if !l.is_empty() => {
             let g = rules::gradient_line(*angle_deg, w as f32, h as f32).map(f64::from);
             let p = cairo::LinearGradient::new(g[0], g[1], g[2], g[3]);
             stops(&p, l);
             let _ = cr.set_source(&p);
-            Some(l[0].1)
+            main(l)
         }
-        Some(Fill::Radial { stops: l }) if l.len() > 1 => {
-            let p = cairo::RadialGradient::new(w / 2.0, h / 2.0, 0.0, w / 2.0, h / 2.0, f64::from(rules::radial_radius(w as f32, h as f32)));
+        Fill::Radial { stops: l, center } if !l.is_empty() => {
+            let (x, y, r) = rules::radial(*center, w as f32, h as f32);
+            let p = cairo::RadialGradient::new(f64::from(x), f64::from(y), 0.0, f64::from(x), f64::from(y), f64::from(r));
             stops(&p, l);
             let _ = cr.set_source(&p);
-            Some(l[0].1)
+            main(l)
         }
-        Some(Fill::Solid(c)) => {
+        Fill::Solid(c) => {
             cr.color(shaded(*c, shade));
             (c >> 24 != 0).then_some(*c)
         }
-        _ => {
-            let c = sh.fill? as u32;
-            cr.color(shaded(c, shade));
-            (c >> 24 != 0).then_some(c)
-        }
+        _ => None,
     }
+}
+
+/// Paints a picture that repeats over a box of `w` x `h` points.
+fn tiled(cr: &Context, s: &cairo::ImageSurface, t: &STile, w: f64, h: f64, opacity: f64) {
+    let (tw, th) = (f64::from(t.w).max(0.5), f64::from(t.h).max(0.5));
+    let at = |align: u8, size: f64, tile: f64, d: f32| match align { 1 => (size - tile) / 2.0, 2 => size - tile, _ => 0.0 } + f64::from(d);
+    let (x, y) = (at(t.align.0, w, tw, t.dx), at(t.align.1, h, th, t.dy));
+    let p = cairo::SurfacePattern::create(s);
+    p.set_extend(if t.flip.0 || t.flip.1 { cairo::Extend::Reflect } else { cairo::Extend::Repeat });
+    p.set_filter(if s.width() <= 8 { cairo::Filter::Nearest } else { cairo::Filter::Good });
+    let mut m = cairo::Matrix::identity();
+    m.scale(f64::from(s.width()) / tw, f64::from(s.height()) / th);
+    m.translate(-x, -y);
+    p.set_matrix(m);
+    let _ = cr.set_source(&p);
+    cr.rectangle(0.0, 0.0, w, h);
+    cr.clip();
+    let _ = cr.paint_with_alpha(opacity.clamp(0.0, 1.0));
 }
 
 fn set_pen(cr: &Context, p: &Pen) {
@@ -251,7 +275,11 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
                 }
                 let c = sh.crop.unwrap_or_default();
                 let crop = pics::Crop { l: f64::from(c.left), t: f64::from(c.top), r: f64::from(c.right), b: f64::from(c.bottom) };
-                match pics::get(&img.bytes) {
+                match pics::changed(&img.bytes, &sh.recolor) {
+                    Some(s) if sh.tile.is_some() => {
+                        cr.scale(k, k);
+                        sh.tile.iter().for_each(|t| tiled(cr, &s, t, bw / k, bh / k, f64::from(sh.opacity)));
+                    }
                     Some(s) => pics::draw(cr, &s, 0.0, 0.0, bw, bh, crop, f64::from(sh.opacity)),
                     None => {
                         cr.fill_rect(0.0, 0.0, bw, bh, 0xFFE8_E8E8);
@@ -277,8 +305,10 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
             cr.color(if m.kind == 0 { 0xFFFF_D9A0 } else { 0xFFFF_FFFF });
             let _ = cr.fill();
         }
-        if let Some(t) = &sh.table {
-            table(cr, sh, t, bw, bh, k, dark);
+        if let Some(t) = &sh.grid {
+            slide_table::table(cr, t, bw, k, dark);
+        } else if let Some(t) = &sh.table {
+            plain_table(cr, sh, t, bw, bh, k, dark);
         }
         if let Some(c) = &sh.chart {
             chart_in(cr, c, bw, bh, k, if dark { 0xFFFF_FFFF } else { 0xFF33_3333 }, 18.0);
@@ -286,11 +316,11 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
         if !sh.lines.is_empty() {
             let own = match sh.look.as_ref().and_then(|l| l.fill.as_ref()) {
                 Some(Fill::Solid(c)) if c >> 24 > 0x80 => Some(*c),
-                Some(Fill::Linear { stops, .. } | Fill::Radial { stops }) => stops.first().map(|s| s.1),
+                Some(Fill::Linear { stops, .. } | Fill::Radial { stops, .. }) => stops.first().map(|s| s.1).filter(|c| c >> 24 > 0x80),
                 Some(Fill::None) => None,
                 _ => sh.fill.map(|c| c as u32).filter(|c| c >> 24 > 0x80),
             };
-            text(cr, sh, bw, bh, k, own.map_or(dark, |c| luminance(c) < 0.4));
+            slide_text::text(cr, sh, bw, bh, k, own.map_or(dark, |c| luminance(c) < 0.4));
         }
     });
 }
@@ -312,7 +342,8 @@ pub(crate) fn chart_in(cr: &Context, c: &SChart, w: f64, h: f64, k: f64, ink: u3
     });
 }
 
-fn table(cr: &Context, sh: &SShape, rows: &[Vec<String>], w: f64, h: f64, k: f64, dark: bool) {
+/// A table whose file says no sizes (.odp): columns and rows are all the same.
+fn plain_table(cr: &Context, sh: &SShape, rows: &[Vec<String>], w: f64, h: f64, k: f64, dark: bool) {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     if cols == 0 {
         return;
@@ -359,182 +390,6 @@ fn table(cr: &Context, sh: &SShape, rows: &[Vec<String>], w: f64, h: f64, k: f64
     for c in 0..=cols {
         cr.segment(c as f64 * cw, 0.0, c as f64 * cw, h, 0.75 * k, line);
     }
-}
-
-/// One paragraph of a shape's text as it is placed: in points of the slide, from the corner of the shape.
-pub struct TextLine {
-    pub layout: pango::Layout,
-    pub x: f64,
-    pub y: f64,
-    pub h: f64,
-    pub bullet: Option<(pango::Layout, f64)>,
-}
-
-/// The looks of the parts of a line, for a line that is not all the same.
-fn looks(ln: &SLine, scale: f64) -> pango::AttrList {
-    let a = fonts::no_hyphens();
-    let put = |mut x: pango::Attribute, from: usize, to: usize| {
-        x.set_start_index(from as u32);
-        x.set_end_index(to as u32);
-        a.insert(x);
-    };
-    let under = || pango::Attribute::from(pango::AttrInt::new_underline(pango::Underline::SingleLine));
-    if ln.runs.len() < 2 {
-        if ln.underline {
-            put(under(), 0, ln.text.len());
-        }
-        return a;
-    }
-    // Places in `runs` count from the words after a list number.
-    let (base, mut from) = (ln.prefix.len(), 0);
-    for r in &ln.runs {
-        let (x, y) = (base + from, (base + r.end).min(ln.text.len()));
-        from = r.end;
-        if x >= y {
-            continue;
-        }
-        put(pango::AttrFontDesc::new(&fonts::desc(r.font.as_deref(), (f64::from(r.size_pt) * scale).max(1.0), r.bold, r.italic)).into(), x, y);
-        if r.underline {
-            put(under(), x, y);
-        }
-        if let Some(c) = r.color {
-            let c = c as u32;
-            let f = |s: u32| ((c >> s) & 0xFF) as u16 * 257;
-            put(pango::AttrColor::new_foreground(f(16), f(8), f(0)).into(), x, y);
-            if c >> 24 != 0xFF {
-                put(pango::AttrInt::new_foreground_alpha(f(24).max(1)).into(), x, y);
-            }
-        }
-    }
-    a
-}
-
-impl TextLine {
-    /// Boxes behind a part of the line (bytes of its layout), in points of the slide from the corner of the shape.
-    pub fn boxes(&self, from: usize, to: usize) -> Vec<(f64, f64, f64, f64)> {
-        let mut out = Vec::new();
-        let mut it = self.layout.iter();
-        loop {
-            if let Some(l) = it.line_readonly() {
-                let (a, b) = (l.start_index() as usize, (l.start_index() + l.length()) as usize);
-                if from <= b && to >= a && from < to {
-                    let (_, r) = it.line_extents();
-                    let x = l.x_ranges(from.max(a) as i32, to.min(b) as i32);
-                    out.extend(x.chunks(2).filter(|c| c.len() == 2).map(|c| (self.x + pt(c[0]), self.y + pt(r.y()), pt(c[1] - c[0]), pt(r.height()))));
-                }
-            }
-            if !it.next_line() {
-                return out;
-            }
-        }
-    }
-
-    /// The caret before a byte of the layout: (x, y, height).
-    pub fn caret(&self, at: usize) -> (f64, f64, f64) {
-        let r = self.layout.cursor_pos(at.min(self.layout.text().len()) as i32).0;
-        (self.x + pt(r.x()), self.y + pt(r.y()), pt(r.height()))
-    }
-
-    /// The byte of the layout that is nearest to a point.
-    pub fn at(&self, x: f64, y: f64) -> usize {
-        let (_, i, t) = self.layout.xy_to_index(units(x - self.x), units((y - self.y).clamp(0.0, (self.h - 0.5).max(0.0))));
-        let text = self.layout.text();
-        let mut i = i as usize;
-        for _ in 0..t {
-            i += text.get(i..).and_then(|s| s.chars().next()).map_or(0, char::len_utf8);
-        }
-        i.min(text.len())
-    }
-}
-
-/// The place in the text of a shape that is nearest to a point: (paragraph, byte of its words).
-pub fn text_at(lines: &[TextLine], sh: &SShape, x: f64, y: f64) -> (usize, usize) {
-    let Some(i) = lines.iter().position(|l| y < l.y + l.h).or(lines.len().checked_sub(1)) else { return (0, 0) };
-    (i, lines[i].at(x, y).saturating_sub(sh.lines.get(i).map_or(0, |l| l.prefix.len())))
-}
-
-/// The text of a shape laid out in its box of `w` x `h` points.
-pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
-    let ins: Vec<f64> = if sh.insets.len() == 4 { sh.insets.iter().map(|v| f64::from(*v)).collect() } else { vec![7.2, 3.6, 7.2, 3.6] };
-    // Some shapes keep their text in a smaller box (the inside of a circle or an arrow).
-    let o = geom::outline(&sh.geom, w as f32, h as f32, &sh.adj);
-    let (tl, tt, tr, tb) = o.text;
-    let area = if o.open || tr <= tl || tb <= tt { (0.0, 0.0, w, h) } else { (f64::from(tl), f64::from(tt), f64::from(tr), f64::from(tb)) };
-    let (left, top) = (area.0 + ins[0], area.1 + ins[1]);
-    let inner_w = (area.2 - area.0 - ins[0] - ins[2]).max(4.0);
-    let inner_h = area.3 - area.1 - ins[1] - ins[3];
-    let shrink = matches!(sh.text_fit, -1 | 1);
-    let mut scale = 1.0f64;
-    let mut out;
-    let mut total;
-    let mut tries = 0;
-    loop {
-        out = Vec::new();
-        let mut y = 0.0;
-        for (i, ln) in sh.lines.iter().enumerate() {
-            let size = (f64::from(ln.size_pt) * scale).max(1.0);
-            let d = fonts::desc(ln.font.as_deref(), size, ln.bold, ln.italic);
-            let l = fonts::layout(&ln.text, &d);
-            if ln.underline || ln.runs.len() > 1 {
-                l.set_attributes(Some(&looks(ln, scale)));
-            }
-            let indent = f64::from(ln.level) * 27.0 * scale + if ln.bullet { size * 1.1 } else { 0.0 };
-            let avail = (inner_w - indent).max(4.0);
-            let align = if ln.align >= 0 { ln.align } else { i32::from(sh.center) };
-            l.set_alignment(match align { 1 => pango::Alignment::Center, 2 => pango::Alignment::Right, _ => pango::Alignment::Left });
-            l.set_auto_dir(true);
-            let mut shift = 0.0;
-            if sh.wrap || ln.text.contains('\n') {
-                l.set_width(units(avail));
-                l.set_wrap(pango::WrapMode::WordChar);
-            } else {
-                // One line, as wide as it needs; it stays placed by its alignment.
-                shift = match align { 1 => (avail - fonts::size(&l).0) / 2.0, 2 => avail - fonts::size(&l).0, _ => 0.0 };
-            }
-            let spacing = f64::from(ln.spacing.clamp(0.3, 5.0));
-            if (spacing - 1.0).abs() > 0.01 {
-                l.set_line_spacing(spacing as f32);
-            }
-            let (_, lh) = fonts::size(&l);
-            let lh = lh * if l.line_count() == 1 { spacing.clamp(0.7, 1.0) } else { 1.0 };
-            let bullet = ln.bullet.then(|| {
-                let b = fonts::layout(&ln.bullet_char, &fonts::desc(ln.font.as_deref(), size, false, false));
-                let first = pt(l.index_to_pos(0).x());
-                (b, left + indent - size * 1.1 + first)
-            });
-            out.push(TextLine { layout: l, x: left + indent + shift, y, h: lh, bullet });
-            let next = sh.lines.get(i + 1);
-            let gap = if ln.space_after < 0.0 && next.is_none_or(|n| n.space_before < 0.0) {
-                size * 0.2
-            } else {
-                (f64::from(ln.space_after.max(0.0)) + next.map_or(0.0, |n| f64::from(n.space_before.max(0.0)))) * scale
-            };
-            y += lh + if next.is_some() { gap } else { 0.0 };
-        }
-        total = y;
-        tries += 1;
-        if !shrink || total <= inner_h + 0.5 || tries > 14 {
-            break;
-        }
-        scale *= 0.93;
-    }
-    let anchor = if sh.anchor >= 0 { sh.anchor } else { i32::from(sh.center) };
-    let y0 = match anchor { 1 => top + (inner_h - total) / 2.0, 2 => top + inner_h - total, _ => top };
-    out.iter_mut().for_each(|l| l.y += y0);
-    out
-}
-
-fn text(cr: &Context, sh: &SShape, w: f64, h: f64, k: f64, dark: bool) {
-    cr.saved(|cr| {
-        cr.scale(k, k);
-        for (t, ln) in text_lines(sh, w / k, h / k).iter().zip(&sh.lines) {
-            cr.color(ln.color.map_or(if dark { 0xFFFF_FFFF } else { INK }, |c| c as u32));
-            cr.text(t.x, t.y, &t.layout);
-            if let Some((b, x)) = &t.bullet {
-                cr.text(*x, t.y + pt(t.layout.baseline()) - pt(b.baseline()), b);
-            }
-        }
-    });
 }
 
 /// A small picture of a shape for a menu, in the source colour of the context.

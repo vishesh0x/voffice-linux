@@ -21,7 +21,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use voffice_draw::export::{DeckPages, Pages};
 use voffice_draw::ink::Ink;
-use voffice_draw::slide as paint;
+use voffice_draw::{slide as paint, slide_text};
 use voffice_files::Content;
 
 const PAD: f64 = 28.0;
@@ -427,9 +427,10 @@ impl DeckView {
                     let (x, y) = (p.0 + f64::from(sh.x) * p.2, p.1 + f64::from(sh.y) * p.3);
                     cr.frame_rect(x - 1.0, y - 1.0, f64::from(sh.w) * p.2 + 2.0, f64::from(sh.h) * p.3 + 2.0, 1.0, red);
                     if a == b && focus {
-                        let l = paint::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
+                        let l = slide_text::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
+                        turn_text(cr, sh, p, k);
                         if let (Some(line), Some(ln)) = (l.get(b.0), sh.lines.get(b.0)) {
-                            let (cx, cy, ch) = line.caret(ln.prefix.len() + b.1);
+                            let (cx, cy, ch) = line.caret(b.1);
                             let (cx, cy, ch) = (x + cx * k, y + cy * k, ch * k);
                             let pre = self.preedit.borrow();
                             let mut at = cx;
@@ -494,11 +495,11 @@ impl DeckView {
         cr.saved(|cr| {
             turn(cr, sh, p);
             let (x, y) = (p.0 + f64::from(sh.x) * p.2, p.1 + f64::from(sh.y) * p.3);
-            let l = paint::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
+            let l = slide_text::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
+            turn_text(cr, sh, p, k);
             for i in a.0..=b.0 {
                 let (Some(line), Some(ln)) = (l.get(i), sh.lines.get(i)) else { continue };
-                let n = ln.prefix.len();
-                let (from, to) = (if i == a.0 { n + a.1 } else { n }, if i == b.0 { n + b.1 } else { ln.text.len() });
+                let (from, to) = (if i == a.0 { a.1 } else { 0 }, if i == b.0 { b.1 } else { ln.words().len() });
                 for q in line.boxes(from, to) {
                     cr.fill_rect(x + q.0 * k, y + q.1 * k, (q.2 * k).max(2.0), q.3 * k, ink);
                 }
@@ -603,9 +604,10 @@ impl DeckView {
         let a = -f64::from(sh.rotation).to_radians();
         let (cx, cy) = (bx + w / 2.0, by + h / 2.0);
         let (qx, qy) = (cx + (x - cx) * a.cos() - (y - cy) * a.sin() - bx, cy + (x - cx) * a.sin() + (y - cy) * a.cos() - by);
-        let l = paint::text_lines(sh, w / k, h / k);
+        let l = slide_text::text_lines(sh, w / k, h / k);
         let bottom = l.last().map_or(0.0, |l| (l.y + l.h) * k);
-        Some((paint::text_at(&l, sh, qx / k, qy / k), qx >= -4.0 && qx <= w + 4.0 && qy >= -4.0 && qy <= h.max(bottom) + 4.0))
+        let (tx, ty) = slide_text::to_text(sh, w / k, h / k, qx / k, qy / k);
+        Some((slide_text::text_at(&l, tx, ty), qx >= -4.0 && qx <= w + 4.0 && qy >= -4.0 && qy <= h.max(bottom) + 4.0))
     }
 
     fn press(self: &Rc<Self>, n: i32, x: f64, y: f64, m: gdk::ModifierType) {
@@ -918,8 +920,8 @@ impl DeckView {
         let t = e.text?;
         let sh = e.this().shapes.get(t.shape)?;
         let (w, h) = (f64::from(sh.w * e.deck().w_pt), f64::from(sh.h * e.deck().h_pt));
-        let l = paint::text_lines(sh, w, h);
-        let (x, y, ch) = l.get(t.head.0)?.caret(sh.lines.get(t.head.0)?.prefix.len() + t.head.1);
+        let l = slide_text::text_lines(sh, w, h);
+        let (x, y, ch) = l.get(t.head.0)?.caret(t.head.1);
         let x = self.goal.get().unwrap_or(x);
         self.goal.set(Some(x));
         let to = if down { y + ch + 2.0 } else { y - 2.0 };
@@ -932,7 +934,7 @@ impl DeckView {
         }
         // The gap between two paragraphs belongs to neither.
         let to = if l.iter().any(|q| to >= q.y && to < q.y + q.h) { to } else if down { l.iter().find(|q| q.y > to).map_or(to, |q| q.y + 1.0) } else { l.iter().rev().find(|q| q.y + q.h <= to).map_or(to, |q| q.y + q.h - 1.0) };
-        Some(paint::text_at(&l, sh, x, to))
+        Some(slide_text::text_at(&l, x, to))
     }
 
     /// The start and end of the line of text with the caret.
@@ -940,17 +942,13 @@ impl DeckView {
         let e = self.ed.borrow();
         let t = e.text?;
         let sh = e.this().shapes.get(t.shape)?;
-        let l = paint::text_lines(sh, f64::from(sh.w * e.deck().w_pt), f64::from(sh.h * e.deck().h_pt));
-        let ln = sh.lines.get(t.head.0)?;
-        let n = ln.prefix.len();
-        let line = l.get(t.head.0)?;
-        let (k, _) = line.layout.index_to_line_x((n + t.head.1) as i32, false);
-        let q = line.layout.line_readonly(k)?;
-        let (a, b) = (q.start_index() as usize, (q.start_index() + q.length()) as usize);
+        let l = slide_text::text_lines(sh, f64::from(sh.w * e.deck().w_pt), f64::from(sh.h * e.deck().h_pt));
+        let words = sh.lines.get(t.head.0)?.words();
+        let (a, b, end) = l.get(t.head.0)?.row(t.head.1)?;
         // A line that wraps ends before its space, or the caret would show on the next line.
-        let last = k + 1 >= line.layout.line_count() || ln.text.as_bytes().get(b) == Some(&b'\n');
-        let b = if last { b } else { ln.text.get(a..b).map_or(b, |t| a + t.trim_end().len()) };
-        Some(((t.head.0, a.saturating_sub(n)), (t.head.0, b.saturating_sub(n))))
+        let last = end || words.as_bytes().get(b) == Some(&b'\n');
+        let b = if last { b } else { words.get(a..b).map_or(b, |t| a + t.trim_end().len()) };
+        Some(((t.head.0, a), (t.head.0, b)))
     }
 
     fn key(self: &Rc<Self>, key: gdk::Key, m: gdk::ModifierType) -> bool {
@@ -1357,6 +1355,14 @@ fn straight(a: Point, b: Point, w: f32, h: f32) -> Point {
     let k = (dy.atan2(dx) / std::f32::consts::FRAC_PI_4).round() * std::f32::consts::FRAC_PI_4;
     let l = dx.hypot(dy);
     Point::new(a.x + l * k.cos() / w, a.y + l * k.sin() / h)
+}
+
+/// Turns the context as the text of a shape is turned in it (text that runs down, a shape that stands on its head).
+fn turn_text(cr: &gtk::cairo::Context, sh: &SShape, p: (f64, f64, f64, f64), k: f64) {
+    let (x, y) = (p.0 + f64::from(sh.x) * p.2, p.1 + f64::from(sh.y) * p.3);
+    cr.translate(x, y);
+    slide_text::enter(cr, sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k, k);
+    cr.translate(-x, -y);
 }
 
 fn turn(cr: &gtk::cairo::Context, sh: &SShape, p: (f64, f64, f64, f64)) {

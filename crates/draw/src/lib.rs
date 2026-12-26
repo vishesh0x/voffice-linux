@@ -10,4 +10,6 @@ pub mod meta;
 pub mod pics;
 pub mod sheet;
 pub mod slide;
+mod slide_table;
+pub mod slide_text;
 pub mod word;

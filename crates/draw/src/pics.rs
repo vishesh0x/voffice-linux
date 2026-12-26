@@ -101,6 +101,51 @@ pub fn get(bytes: &[u8]) -> Option<Rc<ImageSurface>> {
     s
 }
 
+/// The picture with its colours changed as a slide says.
+pub fn changed(bytes: &[u8], how: &[documents_core::slides::model::Recolor]) -> Option<Rc<ImageSurface>> {
+    if how.is_empty() {
+        return get(bytes);
+    }
+    // Kept under a key of its own, because the change goes over each pixel.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (key(bytes), format!("{how:?}")).hash(&mut h);
+    let k = h.finish();
+    let hit = CACHE.with(|c| c.borrow().iter().find(|e| e.0 == k).map(|e| e.1.clone()));
+    if let Some(s) = hit {
+        return s;
+    }
+    let from = get(bytes)?;
+    let (w, h) = (from.width(), from.height());
+    let mut s = ImageSurface::create(Format::ARgb32, w, h).ok()?;
+    {
+        let cr = Context::new(&s).ok()?;
+        cr.set_source_surface(&*from, 0.0, 0.0).ok()?;
+        cr.paint().ok()?;
+    }
+    {
+        let mut d = s.data().ok()?;
+        let mut last = ([0u8; 4], [0u8; 4]);
+        for p in d.as_chunks_mut::<4>().0 {
+            let v = *p;
+            // Neighbours often have the same colour.
+            if v != last.0 {
+                let n = u32::from_ne_bytes(v);
+                let a = n >> 24;
+                let part = |s: u32| (((n >> s) & 255) * 255).checked_div(a).unwrap_or(0).min(255) as u8;
+                let q = how.iter().fold([part(16), part(8), part(0), a as u8], |p, r| r.on(p));
+                let m = |v: u8| (u32::from(v) * u32::from(q[3]) + 127) / 255;
+                last = (v, ((u32::from(q[3]) << 24) | (m(q[0]) << 16) | (m(q[1]) << 8) | m(q[2])).to_ne_bytes());
+            }
+            *p = last.1;
+        }
+    }
+    s.mark_dirty();
+    let size = s.stride() as usize * h as usize;
+    let s = Rc::new(s);
+    CACHE.with(|c| c.borrow_mut().push((k, Some(s.clone()), size)));
+    Some(s)
+}
+
 /// Which part of a picture shows, as fractions to cut from each side. A negative cut leaves a gap on that side.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct Crop {
