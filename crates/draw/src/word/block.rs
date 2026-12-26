@@ -258,6 +258,7 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
     let list = fonts::no_hyphens();
     let mut text = String::new();
     let mut doubles = Vec::new();
+    let complex = look.geo.as_ref().is_some_and(|g| g.complex.is_some()).then(|| look.complex());
     for r in runs {
         if !env.show_changes && r.rev == 2 {
             continue;
@@ -275,11 +276,22 @@ fn attributes(runs: &[Run], look: &Look, env: Env) -> (String, pango::AttrList, 
             add(pango::AttrShape::new(&none, &none).into());
             continue;
         }
+        let parts = if complex.is_some() { geo::scripts(&r.text) } else { Vec::new() };
         let size = f64::from(if r.size > 0.0 { r.size } else { look.size_pt });
         let (bold, italic) = (r.bold(look), r.italic(look));
-        if r.font.is_some() || r.size > 0.0 || bold != look.bold || italic != look.italic {
+        if parts.iter().all(|p| p.1) && !parts.is_empty() {
+            // All of it has the look of its script.
+        } else if r.font.is_some() || r.size > 0.0 || bold != look.bold || italic != look.italic {
             let d = fonts::desc(r.font.as_deref().or(Some(&look.font)), size, bold, italic);
             add(pango::AttrFontDesc::new(&d).into());
+        }
+        for (at, _) in parts.iter().filter(|p| p.1) {
+            let c = complex.as_deref().unwrap_or(look);
+            let size = f64::from(if r.size > 0.0 { r.size } else { c.size_pt });
+            let mut a: pango::Attribute = pango::AttrFontDesc::new(&fonts::desc(r.font.as_deref().or(Some(&c.font)), size, r.bold(c), r.italic(c))).into();
+            a.set_start_index((from + at.start) as u32);
+            a.set_end_index((from + at.end) as u32);
+            list.insert(a);
         }
         let color = if r.color != 0 { argb(r.color) } else if r.link.is_some() { LINK } else { 0 };
         let color = match (env.show_changes, r.rev) { (true, 1) => INSERTED, (true, 2) => DELETED, _ => color };
@@ -460,15 +472,33 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         let lay = match (&r.art, &r.object) {
             (Some(i), _) => Some(ArtLay::of_line(i, env, depth)),
             (None, Some(o)) => Some(ArtLay::of_object(o, f64::from(look.size_pt), width)),
+            // An equation is a picture over its plain text, as long as nobody changed that text.
+            _ if r.math.as_ref().is_some_and(|m| m.text == r.text) && !r.text.is_empty() => {
+                let color = match (env.show_changes, r.rev) { (true, 1) => INSERTED, (true, 2) => DELETED, _ if r.color != 0 => argb(r.color), _ => ink_of(look) };
+                r.math.as_ref().and_then(|m| ArtLay::of_math(m, f64::from(if r.size > 0.0 { r.size } else { look.size_pt }), color))
+            }
             _ => None,
         };
         if let Some(lay) = lay.filter(|_| !r.hidden || env.show_hidden) {
             let lay = Rc::new(lay);
-            let b = pango::Rectangle::new(0, -units(lay.h), units(lay.w), units(lay.h));
+            let b = pango::Rectangle::new(0, units(lay.low - lay.h), units(lay.w), units(lay.h));
             let mut a = pango::AttrShape::new(&b, &b);
+            let first = r.text.chars().next().map_or(0, char::len_utf8);
             a.set_start_index(at as u32);
-            a.set_end_index((at + r.text.len()) as u32);
+            a.set_end_index((at + first) as u32);
             attrs.insert(a);
+            if first < r.text.len() {
+                // The first letter has the room, and the other ones have none and stay with it.
+                let none = pango::Rectangle::new(0, 0, 0, 0);
+                let mut a = pango::AttrShape::new(&none, &none);
+                a.set_start_index((at + first) as u32);
+                a.set_end_index((at + r.text.len()) as u32);
+                attrs.insert(a);
+                let mut a = pango::AttrInt::new_allow_breaks(false);
+                a.set_start_index(at as u32);
+                a.set_end_index((at + r.text.len()) as u32);
+                attrs.insert(a);
+            }
             inline.push((at, lay));
         }
         at += r.text.len();
@@ -480,6 +510,8 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     }
     let (left, first) = (f64::from(pl.left), f64::from(pl.first));
     let right = f64::from(pl.right);
+    // A Hebrew or Arabic paragraph is laid out from its right side: `x` counts from there until the end of this function.
+    let rtl = geo::from_right(p, look, env.doc.looks.told_sides);
     // The number or bullet, and where the text goes after it: first line, other lines.
     let label_of = |fonts_like: bool| {
         // The number looks like the first letters of its text (a bold item has a bold number).
@@ -515,6 +547,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
             1 => end + fonts::size(&fonts::layout(" ", &base)).0.max(f64::from(look.size_pt) * 0.25),
             _ => end,
         };
+        let text_at = text_at.max(end + f64::from(level.gap));
         (text_at, left)
     } else {
         // The place that Word gives to its own lists, so that a save changes nothing.
@@ -532,11 +565,13 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     // The layout starts at the left of its lines; the indent of Pango moves the first line, or all others.
     let x = start.min(rest);
     let end = (width - right).max(x + 8.0);
-    let align = p.align;
+    // An equation in a paragraph of its own stands in the middle, as in Word.
+    let alone = || p.runs.iter().all(|r| r.math.as_ref().is_some_and(|m| m.xml.contains("oMathPara")) || r.text.trim().is_empty());
+    let align = if p.align == 0 && p.runs.iter().any(|r| r.math.is_some()) && alone() { 1 } else { p.align };
     // A layout of a part of the text (bytes), between x and `end`.
     let make = |part: std::ops::Range<usize>, x: f64, end: f64, indent: f64, tabs: pango::TabArray| {
         let from = part.start;
-        let layout = fonts::layout("", &base);
+        let layout = if rtl { fonts::layout_rtl(&base) } else { fonts::layout("", &base) };
         layout.set_text(&text[part]);
         if from == 0 {
             layout.set_attributes(Some(&attrs));
@@ -548,10 +583,10 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         if indent != 0.0 {
             layout.set_indent(units(indent));
         }
-        layout.set_alignment(match align { 1 => pango::Alignment::Center, 2 => pango::Alignment::Right, _ => pango::Alignment::Left });
+        // Without the automatic direction, left and right of Pango are the real sides.
+        layout.set_alignment(match align { 1 => pango::Alignment::Center, a if (a == 2) != rtl => pango::Alignment::Right, _ => pango::Alignment::Left });
         layout.set_justify(align == 3);
-        // A Hebrew or Arabic paragraph starts at the right.
-        layout.set_auto_dir(true);
+        layout.set_auto_dir(false);
         layout
     };
     let hang = (rest > start || label.is_some()).then_some(rest);
@@ -587,7 +622,8 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
                 if pl.stops.iter().any(|s| s.lead.is_some()) {
                     for (i, _) in text[start..start + len].match_indices('\t') {
                         let (a, b) = (at(start + i), at(start + i + 1));
-                        if let (_, _, Some(c)) = next_stop(&pl, x + lx + a, hang, tab) {
+                        let from_start = if rtl { end - lx - a } else { x + lx + a };
+                        if let (_, _, Some(c)) = next_stop(&pl, from_start, hang, tab) {
                             leads.push((lines.len(), a, b, c));
                         }
                     }
@@ -603,6 +639,11 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let break_at = text.find('\n').unwrap_or(text.len());
     let mut any = |_: f64, _: f64| true;
     let mut label = label;
+    // The objects as seen from the side where the lines start.
+    let seen: Vec<Zone> = zones.iter().map(|z| if rtl { Zone { x0: width - z.x1, x1: width - z.x0, ..*z } } else { *z }).collect();
+    let zones = &seen[..];
+    // How far a layout between two places is from the left of the first one.
+    let shift = |from: f64, to: f64| if rtl { end - to } else { from - x };
     if !zones.is_empty() {
         // Beside objects each group of lines with the same room has a layout of its own.
         let tall = font_height(&base) * spacing;
@@ -628,7 +669,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
             // Pango takes the lines after a line break as first lines, so a layout with another first line ends there.
             let last = if opens && (lead_in - others).abs() > 0.01 { break_at } else { usize::MAX };
             let mut first_h = 0.0;
-            let next = take(&part, left - x, from, from..=last, &mut top, &mut |y, h| {
+            let next = take(&part, shift(left, r), from, from..=last, &mut top, &mut |y, h| {
                 if first_h == 0.0 {
                     first_h = h;
                 }
@@ -642,7 +683,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
                 None => break,
             }
         }
-    } else if let Some(cut) = tab_outside(&layout, 0, x, end, &pl) {
+    } else if let Some(cut) = tab_outside(&layout, 0, x, end, &pl).filter(|_| !rtl) {
         // Pango never starts a line with a tab, so tabs that come after the end of the line would leave the page.
         let (mut from, mut to, mut turns) = (0, cut, 0);
         loop {
@@ -663,7 +704,7 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
         // second layout.
         let second = make(break_at + 1..text.len(), rest, end, 0.0, tab_array(&pl, rest, None, end, tab));
         take(&layout, 0.0, 0, 0..=break_at, &mut top, &mut any);
-        take(&second, rest - x, break_at + 1, 0..=usize::MAX, &mut top, &mut any);
+        take(&second, shift(rest, end), break_at + 1, 0..=usize::MAX, &mut top, &mut any);
     } else {
         take(&layout, 0.0, 0, 0..=usize::MAX, &mut top, &mut any);
     }
@@ -685,17 +726,20 @@ pub fn paragraph(p: &Para, look: &Look, width: f64, label_text: &str, joined: Jo
     let room = |r: &Rule| if r.width > 0.0 { f64::from(r.width + r.space) } else { 0.0 };
     let side = |r: &Rule| if r.width > 0.0 { f64::from(r.space) + f64::from(r.width) / 2.0 } else { 0.0 };
     let frame = ruled.then(|| Frame {
-        x0: left.min(left + first) - side(&rules[LEFT]),
-        x1: width - right + side(&rules[RIGHT]),
+        x0: if rtl { right } else { left.min(left + first) } - side(&rules[LEFT]),
+        x1: width - if rtl { left.min(left + first) } else { right } + side(&rules[RIGHT]),
         rules,
         shade: argb(pl.shade),
         gap: joined.after.unwrap_or(0.0),
     });
+    if let (Some((l, at)), true) = (label.as_mut(), rtl) {
+        *at = width - *at - fonts::size(l).0;
+    }
     ParaLay {
         id: next_id(),
         layout,
         lines,
-        x,
+        x: if rtl { width - end } else { x },
         label,
         before: 0.0,
         after: 0.0,
@@ -1010,7 +1054,7 @@ pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: En
             BlockKind::Text(Rc::new(paragraph(p, &look, width, &labels[i], if plain.is_none() { joined(ps, i, &env.doc.looks) } else { Joined::default() }, env, &[], depth)))
         };
         let (before, after) = spaces(ps, i, &look, &env.doc.looks);
-        if i > 0 || plain.is_none() {
+        if i > 0 || plain.is_none() && !env.doc.looks.bare_top {
             y += before;
         }
         let mut kind = kind;
@@ -1033,7 +1077,7 @@ pub fn story(ps: &[Para], plain: Option<&Look>, width: f64, page_h: f64, env: En
         y += over;
         let h = kind.height() + under;
         // The space under the last paragraph counts in a cell of a file.
-        let after = if i + 1 < ps.len() || plain.is_none() { after } else { 0.0 };
+        let after = if i + 1 < ps.len() || plain.is_none() && !(header.is_none() && env.doc.looks.tight_cells) { after } else { 0.0 };
         out.push(Block { para: i, x: 0.0, y, h, after, kind });
         y += h + after;
     }

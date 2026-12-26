@@ -45,7 +45,9 @@ fn number(v: f64, step: f64) -> String {
         format!("{}M", documents_core::numfmt::fmt(v / 1e6))
     } else {
         let d = if step >= 1.0 { 0 } else { (-step.log10()).ceil().clamp(0.0, 8.0) as usize + usize::from((step * 10f64.powf((-step.log10()).ceil())).fract() > 0.01) };
-        documents_core::numfmt::fixed(v, d)
+        let t = documents_core::numfmt::fixed(v, d);
+        // 0, 0.5, 1: no zeros that say nothing.
+        if t.contains('.') { t.trim_end_matches('0').trim_end_matches('.').to_string() } else { t }
     }
 }
 
@@ -490,7 +492,8 @@ impl Painter<'_> {
         }
     }
 
-    fn radar(&self, a: Area) {
+    /// `inner`: the area is the circle itself, without its labels.
+    fn radar(&self, a: Area, inner: bool) {
         let cr = self.cr;
         let groups: Vec<&Group> = self.p.groups.iter().filter(|g| g.kind == Kind::Radar).collect();
         let cats = groups.iter().flat_map(|g| &g.series).map(|s| s.cats.texts()).max_by_key(Vec::len).unwrap_or_default();
@@ -500,9 +503,11 @@ impl Painter<'_> {
             return;
         }
         let all = || vals.iter().flatten().copied().filter(|v| v.is_finite());
-        let sc = Scale::new(&self.p.val, all().fold(f64::MAX, f64::min).min(0.0), all().fold(f64::MIN, f64::max), 5);
         let d = self.font(&self.p.cat.letters, self.size, false);
-        let r = (a.h / 2.0 - self.size * 1.4).min(a.w / 2.0 - self.size * 3.0).max(4.0);
+        let r = if inner { a.h.min(a.w) / 2.0 } else { (a.h / 2.0 - self.size * 1.4).min(a.w / 2.0 - self.size * 3.0) }.max(4.0);
+        // The numbers stand over each other on the way to the top.
+        let marks = (r / (self.p.val.letters.size.max(self.size as f32) as f64 * 1.8)) as usize;
+        let sc = Scale::new(&self.p.val, all().fold(f64::MAX, f64::min).min(0.0), all().fold(f64::MIN, f64::max), marks.clamp(1, 5));
         let (cx, cy) = (a.x + a.w / 2.0, a.y + a.h / 2.0);
         let at = |i: usize, s: f64| {
             let w = i as f64 / n as f64 * TAU - FRAC_PI_2;
@@ -515,7 +520,11 @@ impl Painter<'_> {
         };
         for m in &sc.marks {
             ring(&mut (0..n).map(|i| at(i, sc.at(*m))));
-            self.stroke(&Stroke { color: self.soft, width: 0.5, dash: Vec::new() });
+            let usual = Stroke { color: self.soft, width: 0.5, dash: Vec::new() };
+            match self.p.val.grid.as_ref().map_or(Some(usual.clone()), |g| g.or(Some(usual))) {
+                Some(l) => self.stroke(&l),
+                None => cr.new_path(),
+            }
         }
         for i in 0..n {
             let e = at(i, 1.0);
@@ -1059,7 +1068,7 @@ pub fn draw(cr: &Context, p: &Plot, s: Style, x: f64, y: f64, w: f64, h: f64) {
         if p.groups.iter().any(|g| matches!(g.kind, Kind::Pie | Kind::Doughnut)) {
             me.pies(a);
         } else if p.groups.iter().any(|g| g.kind == Kind::Radar) {
-            me.radar(a);
+            me.radar(a, p.place.is_some_and(|q| q.1));
         } else if !p.groups.is_empty() {
             me.axes(a, whole);
         }

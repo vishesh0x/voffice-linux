@@ -23,10 +23,12 @@ pub struct Look {
     pub head_ink: u32,
     pub head_line: u32,
     pub frozen: u32,
+    /// It goes on paper: what is only for the screen stays away.
+    pub paper: bool,
 }
 
 impl Look {
-    pub const PRINT: Look = Look { grid: 0xFF80_8080, head: 0xFFF0_EEE9, head_ink: 0xFF5C_5850, head_line: 0xFFC9_C3B6, frozen: 0xFF8C_877D };
+    pub const PRINT: Look = Look { grid: 0xFF80_8080, head: 0xFFF0_EEE9, head_ink: 0xFF5C_5850, head_line: 0xFFC9_C3B6, frozen: 0xFF8C_877D, paper: true };
 }
 
 const INK: u32 = 0xFF1A_1917;
@@ -165,7 +167,9 @@ impl Painter {
             let sx = if part.0 { 0.0 } else { fx + v.x };
             let sy = if part.1 { 0.0 } else { fy + v.y };
             cr.saved(|cr| {
-                cr.rectangle(x0, y0, w, h);
+                // On paper the lines round the first cells show in full.
+                let out = if look.paper { 1.5 } else { 0.0 };
+                cr.rectangle(x0 - out, y0 - out, w + 2.0 * out, h + 2.0 * out);
                 cr.clip();
                 cr.translate(x0 - sx * z, y0 - sy * z);
                 cr.scale(z, z);
@@ -192,8 +196,10 @@ impl Painter {
     #[allow(clippy::too_many_arguments)]
     fn cells(&mut self, cr: &Context, book: &Book, i: usize, g: &Grid, (x, y, w, h): (f64, f64, f64, f64), look: &Look, z: f64) {
         let s = &book.sheets[i];
-        let (r0, r1) = (g.rows.at(x.min(0.0) + y), g.rows.at(y + h));
-        let (c0, c1) = (g.cols.at(x), g.cols.at(x + w));
+        // On paper the row and the column after the part stay away.
+        let less = if look.paper { 0.01 } else { 0.0 };
+        let (r0, r1) = (g.rows.at(y), g.rows.at(y + h - less));
+        let (c0, c1) = (g.cols.at(x), g.cols.at(x + w - less));
         let hair = 1.0 / z;
         let cols: Vec<(u32, f64, f64)> = (c0..=c1).map(|c| (c, g.cols.pos(c), g.cols.size(c))).filter(|c| c.2 > 0.0).collect();
         let rows: Vec<(u32, f64, f64)> = (r0..=r1).map(|r| (r, g.rows.pos(r), g.rows.size(r))).filter(|r| r.2 > 0.0).collect();
@@ -278,7 +284,7 @@ impl Painter {
             }
         }
         for (cx, cy, cw, ch, b) in lines {
-            borders(cr, cx, cy, cw, ch, &b);
+            borders(cr, (cx, cy, cw, ch), &b, if look.paper { 0.0 } else { 0.5 });
         }
         for (r, c) in s.comments.keys().filter(|(r, c)| (r0..=r1).contains(r) && (c0..=c1).contains(c)) {
             let (cx, cy) = (g.cols.pos(*c + 1), g.rows.pos(*r));
@@ -315,7 +321,7 @@ impl Painter {
                     None => kept_chart(cr, book, i, &s.kept_charts[k - s.charts.len()], b),
                 }
             }
-            if let Some(o) = shape {
+            if let Some(o) = shape.filter(|o| !(look.paper && o.screen_only)) {
                 let b = place_box(g, &o.place);
                 // Turned shapes can go over their box.
                 let more = b.2.max(b.3);
@@ -593,7 +599,8 @@ fn kept_chart(cr: &Context, book: &Book, i: usize, c: &KeptChart, b: (f64, f64, 
     cr.text(x + 8.0, y + ((h - fonts::size(&t).1) / 2.0).max(4.0), &t);
 }
 
-fn borders(cr: &Context, x: f64, y: f64, w: f64, h: f64, b: &[Border; 4]) {
+/// `off`: how far the lines are from the edges of the cell.
+fn borders(cr: &Context, (x, y, w, h): (f64, f64, f64, f64), b: &[Border; 4], off: f64) {
     let side = |b: Border, x0: f64, y0: f64, x1: f64, y1: f64| {
         if b.style == 0 {
             return;
@@ -616,8 +623,8 @@ fn borders(cr: &Context, x: f64, y: f64, w: f64, h: f64, b: &[Border; 4]) {
             }
         });
     };
-    // A half pixel off, on the grid line of the cell.
-    let (l, t, r, bt) = (x - 0.5, y - 0.5, x + w - 0.5, y + h - 0.5);
+    // On the screen a half pixel off, on the grid line of the cell.
+    let (l, t, r, bt) = (x - off, y - off, x + w - off, y + h - off);
     side(b[0], l, t, l, bt);
     side(b[1], r, t, r, bt);
     side(b[2], l, t, r, t);

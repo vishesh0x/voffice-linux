@@ -7,6 +7,7 @@ pub mod flow;
 mod hf;
 pub mod paint;
 
+pub use art::{equation, equation_layout};
 pub use block::{Block, BlockKind, Line, ParaLay, TableLay};
 pub use documents_core::edit::{Addr, Pos};
 pub use flow::{DocLayout, Item, Layouter, Page, Place, View};

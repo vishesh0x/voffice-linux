@@ -88,7 +88,13 @@ pub fn family_list(name: Option<&str>) -> String {
         "calibri" | "calibri light" | "aptos" | "aptos display" | "aptos light" => "Carlito, ",
         "cambria" | "cambria math" => "Caladea, ",
         "consolas" | "menlo" | "monaco" | "courier" => "Liberation Mono, DejaVu Sans Mono, ",
+        // The names that OpenOffice had for the fonts that stand in for Times, Arial and Courier.
+        "thorndale" | "thorndale amt" => "Liberation Serif, ",
+        "albany" | "albany amt" => "Liberation Sans, ",
+        "cumberland" | "cumberland amt" => "Liberation Mono, ",
         "georgia" => "Gelasio, Liberation Serif, ",
+        // Only LibreOffice has this one; its signs are large.
+        "opensymbol" | "starsymbol" => "OpenSymbol, DejaVu Sans, ",
         "arial narrow" => "Liberation Sans Narrow, Nimbus Sans Narrow, ",
         _ => "",
     };
@@ -174,6 +180,14 @@ pub fn layout(text: &str, d: &pango::FontDescription) -> pango::Layout {
     l.set_attributes(Some(&no_hyphens()));
     // A NUL ends a C string; Pango would drop the rest of the text.
     if text.contains('\0') { l.set_text(&text.replace('\0', " ")) } else { l.set_text(text) }
+    l
+}
+
+/// An empty layout for a paragraph that starts at the right.
+pub fn layout_rtl(d: &pango::FontDescription) -> pango::Layout {
+    let l = pango::Layout::new(&context_rtl());
+    l.set_font_description(Some(d));
+    l.set_attributes(Some(&no_hyphens()));
     l
 }
 

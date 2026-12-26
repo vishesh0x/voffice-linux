@@ -51,7 +51,7 @@ Architecture: $arch
 Maintainer: Vishesh Raghuvanshi <vishesh0x@gmail.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: $libs, librsvg2-common, adwaita-icon-theme, fontconfig
-Recommends: fonts-noto-core, fonts-noto-color-emoji, xdg-desktop-portal
+Recommends: fonts-noto-core, fonts-noto-color-emoji, xdg-desktop-portal, hunspell-en-us | hunspell-dictionary, sane-utils, tesseract-ocr
 Section: editors
 Priority: optional
 Homepage: https://github.com/vishesh0x/voffice-linux

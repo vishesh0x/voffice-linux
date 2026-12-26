@@ -422,15 +422,14 @@ pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
     let columns = sh.columns.0.clamp(1, 16) as usize;
     let gap = f64::from(sh.columns.1);
     let col_w = ((inner_w - gap * (columns - 1) as f64) / columns as f64).max(4.0);
-    let shrink = matches!(sh.text_fit, -1 | 1);
-    let mut scale = 1.0f64;
-    let mut out: Vec<TextLine>;
-    let mut total;
-    let mut tries = 0;
-    loop {
-        out = Vec::new();
+    // LibreOffice shrinks a text to whole points of its largest letters. It keeps the space between paragraphs, and it does not
+    // count empty paragraphs at the end.
+    let whole = sh.text_fit == 1;
+    let last = sh.lines.iter().rposition(|l| !whole || !l.text.trim().is_empty()).unwrap_or(0);
+    let lay = |scale: f64| -> (Vec<TextLine>, f64) {
+        let mut out: Vec<TextLine> = Vec::new();
         let (mut y, mut col) = (0.0, 0);
-        total = 0.0f64;
+        let mut total = 0.0f64;
         for (i, ln) in sh.lines.iter().enumerate() {
             let mut t = paragraph(ln, sh, col_w, scale);
             let size = (f64::from(ln.size_pt) * scale).max(1.0);
@@ -453,21 +452,49 @@ pub fn text_lines(sh: &SShape, w: f64, h: f64) -> Vec<TextLine> {
                 b.1 += x0;
             }
             y += t.h;
-            total = total.max(y);
+            if i <= last {
+                total = total.max(y);
+            }
             out.push(t);
             if let Some(n) = sh.lines.get(i + 1) {
                 y += if ln.para.is_none() && ln.space_after < 0.0 && n.space_before < 0.0 {
                     size * 0.2
                 } else {
-                    (f64::from(ln.space_after.max(0.0)) + f64::from(n.space_before.max(0.0))) * scale
+                    (f64::from(ln.space_after.max(0.0)) + f64::from(n.space_before.max(0.0))) * if whole { 1.0 } else { scale }
                 };
             }
         }
-        tries += 1;
-        if !shrink || total <= inner_h + 0.5 || tries > 24 {
-            break;
+        (out, total)
+    };
+    let (mut out, mut total) = lay(1.0);
+    let fits = |total: f64| total <= inner_h + 0.5;
+    if whole && !fits(total) && inner_h > 4.0 {
+        let largest = f64::from(sh.lines.iter().flat_map(|l| l.runs.iter().map(|r| r.size_pt).chain([l.size_pt])).fold(1.0f32, f32::max));
+        let gaps: f64 = sh.lines.windows(2).take(last).map(|n| f64::from(n[0].space_after.max(0.0)) + f64::from(n[1].space_before.max(0.0))).sum();
+        // Smaller letters can only join lines, so this size or a larger one fits.
+        let mut n = (largest * (inner_h - gaps).max(1.0) / (total - gaps).max(1.0)).floor().clamp(1.0, 400.0);
+        (out, total) = lay(n / largest);
+        while !fits(total) && n > 1.0 {
+            n -= 1.0;
+            (out, total) = lay(n / largest);
         }
-        scale *= if total > inner_h * 1.3 { 0.93 } else { 0.97 };
+        while n + 1.0 < largest {
+            let more = lay((n + 1.0) / largest);
+            if !fits(more.1) {
+                break;
+            }
+            n += 1.0;
+            (out, total) = more;
+        }
+    } else if sh.text_fit == -1 {
+        let mut scale = 1.0;
+        for _ in 0..24 {
+            if fits(total) {
+                break;
+            }
+            scale *= if total > inner_h * 1.3 { 0.93 } else { 0.97 };
+            (out, total) = lay(scale);
+        }
     }
     let anchor = if sh.anchor >= 0 { sh.anchor } else { i32::from(sh.center) };
     let y0 = match anchor { 1 => top + (inner_h - total) / 2.0, 2 => top + inner_h - total, _ => top };

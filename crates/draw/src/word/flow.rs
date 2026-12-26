@@ -106,6 +106,8 @@ pub struct DocLayout {
     pub done: bool,
     /// The items of each body paragraph as (page, item).
     index: Vec<Vec<(u32, u32)>>,
+    /// The number or bullet of each paragraph.
+    pub labels: Vec<String>,
 }
 
 /// Lays out documents and remembers each paragraph, so that a changed letter lays out one paragraph again.
@@ -120,6 +122,18 @@ pub struct Layouter {
 
 /// How high the columns are, over a section that goes on on the same page: the section, the page, the height.
 type Even = Vec<((usize, usize), f64)>;
+
+/// The columns of the section of an OpenDocument text that the paragraph is in.
+fn columns_of(p: &Para) -> Option<(i32, f32)> {
+    let mut at = p.region.as_ref();
+    while let Some(r) = at {
+        if r.cols > 0 {
+            return Some((r.cols, r.gap));
+        }
+        at = r.inside.as_ref();
+    }
+    None
+}
 
 /// Whether a section starts on the page where the one before it ends.
 fn goes_on(s: &PageSetup) -> bool {
@@ -150,6 +164,10 @@ struct Frames<'a> {
     section: usize,
     /// The headers and footers, which take room from the text when they are higher than the margin.
     heads: PageHf,
+    /// How many times the columns changed inside this section.
+    bands: usize,
+    /// The columns of the page, and the space between them.
+    page_cols: (i32, f32),
 }
 
 /// The rule and the space over the first footnote of a page.
@@ -158,7 +176,7 @@ const NOTE_GAP: f64 = 10.0;
 impl<'a> Frames<'a> {
     /// Nothing is on the first page yet.
     fn new(doc: &'a Doc, setup: Rc<PageSetup>, heads: PageHf, early: Early, even: Even) -> Frames<'a> {
-        let mut f = Frames { doc, zones: Vec::new(), early, setup: setup.clone(), pages: vec![Page { setup: setup.clone(), heads: hf::kind_at(doc, 1, 0, true), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, band: 0.0, full: Vec::new(), even, notes_h: 0.0, notes: Vec::new(), section: 0, heads };
+        let mut f = Frames { doc, zones: Vec::new(), early, setup: setup.clone(), pages: vec![Page { setup: setup.clone(), heads: hf::kind_at(doc, 1, 0, true), ..Default::default() }], cols: 1, col: 0, col_w: 0.0, y: 0.0, top: 0.0, band: 0.0, full: Vec::new(), even, notes_h: 0.0, notes: Vec::new(), section: 0, heads, bands: 0, page_cols: (setup.cols, setup.col_gap) };
         f.take(setup);
         f.y = f.top;
         f.band = f.top;
@@ -166,7 +184,7 @@ impl<'a> Frames<'a> {
         f
     }
     fn take(&mut self, setup: Rc<PageSetup>) {
-        self.cols = setup.cols.clamp(1, 4) as usize;
+        self.cols = setup.cols.clamp(1, 20) as usize;
         let gap = f64::from(setup.col_gap) * (self.cols - 1) as f64;
         self.col_w = ((f64::from(setup.text_width()) - gap) / self.cols as f64).max(20.0);
         self.setup = setup;
@@ -174,6 +192,7 @@ impl<'a> Frames<'a> {
     }
     /// The next section starts on a new page, which can have another size, or it goes on here with other columns.
     fn next_section(&mut self, setup: Rc<PageSetup>) {
+        self.page_cols = (setup.cols, setup.col_gap);
         let near = |a: f32, b: f32| (a - b).abs() < 1.0;
         if goes_on(&setup) && near(setup.w, self.setup.w) && near(setup.h, self.setup.h) {
             self.make_even();
@@ -193,6 +212,20 @@ impl<'a> Frames<'a> {
         self.take(setup);
         self.start_page();
     }
+    /// Other columns from here on, on the same page: a section of an OpenDocument text.
+    fn next_band(&mut self, cols: i32, gap: f32) {
+        self.make_even();
+        let high = self.full.iter().copied().fold(self.y - self.band, f64::max);
+        let (top, setup) = (self.top, self.setup.clone());
+        self.take(Rc::new(PageSetup { cols, col_gap: gap, ..(*setup).clone() }));
+        // The page keeps its own columns.
+        self.top = top;
+        self.bands += 1;
+        self.band += high;
+        self.y = self.band;
+        self.col = 0;
+        self.full.clear();
+    }
     /// Columns over a section that goes on have the same height: the next run knows it.
     fn make_even(&mut self) {
         if self.cols < 2 || self.pages.is_empty() {
@@ -201,7 +234,7 @@ impl<'a> Frames<'a> {
         let n = self.cols as f64;
         let last = self.y - self.band;
         let total: f64 = self.full.iter().sum::<f64>() + last;
-        let key = (self.section, self.pages.len() - 1);
+        let key = (self.section + self.bands * 10_000, self.pages.len() - 1);
         match self.even.iter_mut().find(|e| e.0 == key) {
             // The last column has more than the others: all get a part of it.
             Some(e) if self.col + 1 == self.cols && last > e.1 + 0.5 => e.1 += (last - e.1) / n + 1.0,
@@ -230,7 +263,7 @@ impl<'a> Frames<'a> {
     }
     fn room(&self) -> f64 {
         let floor = self.floor() - self.notes_h;
-        let even = self.even.iter().find(|e| self.col + 1 < self.cols && e.0 == (self.section, self.pages.len().saturating_sub(1))).map(|e| self.band + e.1);
+        let even = self.even.iter().find(|e| self.col + 1 < self.cols && e.0 == (self.section + self.bands * 10_000, self.pages.len().saturating_sub(1))).map(|e| self.band + e.1);
         even.map_or(floor, |e| e.min(floor)) - self.y
     }
     fn frame(&self) -> f64 {
@@ -354,7 +387,7 @@ impl Layouter {
                 break;
             }
         }
-        out.unwrap_or_else(|| DocLayout { pages: vec![Page::default()], done: true, index: Vec::new() })
+        out.unwrap_or_else(|| DocLayout { pages: vec![Page::default()], done: true, index: Vec::new(), labels: Vec::new() })
     }
 
     fn once(&mut self, doc: &Doc, view: View, budget: Option<Duration>) -> (DocLayout, Early, Even) {
@@ -426,17 +459,29 @@ impl Layouter {
 
         // The end of the paragraphs that stand in a frame.
         let mut framed = 0;
+        // The columns of the region that the text is in.
+        let mut region: Option<(i32, f32)> = None;
         for (i, p) in ps.iter().enumerate() {
             if budget.is_some_and(|b| i % 16 == 0 && started.elapsed() > b) {
                 done = false;
                 break;
             }
             let unseen = !view.show_hidden && p.is_hidden();
+            if unseen && p.table.is_some() {
+                continue;
+            }
+            let own = columns_of(p);
+            if own != region {
+                let page = own.unwrap_or((f.page_cols.0, f.page_cols.1));
+                f.next_band(page.0, page.1);
+                region = own;
+                col_w = f.col_w;
+            }
             if p.page_break && !unseen && i > 0 && !(f.at_top() && f.col == 0) {
                 f.new_page();
             }
             // The first page, a page after a page break and the first page of a section.
-            let hard_top = f.at_top() && f.col == 0 && (i == 0 || (p.page_break && !doc.looks.skip_top) || ps[i - 1].section_break) && f.pages.last().is_some_and(|p| p.items.is_empty());
+            let hard_top = !doc.looks.bare_top && f.at_top() && f.col == 0 && (i == 0 || (p.page_break && !doc.looks.skip_top) || ps[i - 1].section_break) && f.pages.last().is_some_and(|p| p.items.is_empty());
             let look = look!(p);
             let frame = if i < framed { None } else { geo::frame_of(p, &look) };
             if i < framed || frame.is_some() {
@@ -478,6 +523,7 @@ impl Layouter {
                     if p.section_break && i + 1 < ps.len() {
                         if let Some(s) = setups.next() {
                             f.next_section(s);
+                            region = None;
                             (col_w, page_h, text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
                         }
                     }
@@ -747,12 +793,21 @@ impl Layouter {
             if p.section_break && i + 1 < ps.len() {
                 if let Some(s) = setups.next() {
                     f.next_section(s);
+                    region = None;
                     (col_w, page_h, text_w) = (f.col_w, f.page_h(), f64::from(f.setup.text_width()));
                 }
             }
         }
         if done && !doc.endnotes.is_empty() {
-            f.y += 12.0;
+            if region.is_some() {
+                f.next_band(f.page_cols.0, f.page_cols.1);
+                col_w = f.col_w;
+            }
+            if doc.looks.end_page {
+                f.new_page();
+            } else {
+                f.y += 12.0;
+            }
             for (k, t) in doc.endnotes.iter().enumerate() {
                 let lay = self.note(&documents_core::doc::endnotes::sup(k + 1), t, &body, col_w, env);
                 if lay.height > f.room() && !f.at_top() {
@@ -778,7 +833,7 @@ impl Layouter {
                 }
             }
         }
-        (DocLayout { pages, done, index }, early, even)
+        (DocLayout { pages, done, index, labels }, early, even)
     }
 }
 
@@ -834,6 +889,17 @@ fn next_text(t: &TableLay, row: usize, cut: f64) -> f64 {
 }
 
 /// One run of lines on a page with its address: the parts that an editor works with.
+pub struct Wave {
+    pub at: Addr,
+    pub word: std::ops::Range<usize>,
+    pub x: f64,
+    /// The baseline.
+    pub y: f64,
+    pub width: f64,
+    /// About the size of the letters, in points.
+    pub size: f64,
+}
+
 pub struct Frag<'a> {
     pub at: Addr,
     pub lay: &'a ParaLay,
@@ -852,6 +918,17 @@ impl Frag<'_> {
 }
 
 impl DocLayout {
+    /// What the fields in the header of a page show.
+    pub fn facts(&self, doc: &Doc, page: usize) -> documents_core::doc::hf::PageFacts {
+        let numbers = documents_core::doc::hf::page_numbers(doc, self.pages.iter().take(page + 1).map(|p| p.section));
+        let paras = || self.pages.get(page).into_iter().flat_map(|p| &p.items).filter_map(Item::para);
+        documents_core::doc::hf::PageFacts {
+            number: numbers.last().cloned().unwrap_or_else(|| (page + 1).to_string()),
+            pages: self.pages.len().to_string(),
+            paras: (paras().min().unwrap_or(0), paras().max().map_or(0, |p| p + 1)),
+        }
+    }
+
     pub fn size(&self, page: usize) -> (f64, f64) {
         let s = self.setup(page);
         (f64::from(s.w), f64::from(s.h))
@@ -915,6 +992,32 @@ impl DocLayout {
             let mut v = Vec::new();
             Self::item_frags(&self.pages[*p as usize].items[*i as usize], &mut v);
             out.extend(v.into_iter().map(|f| (*p as usize, f)));
+        }
+        out
+    }
+
+    /// The words of a page that get a wavy line: `wrong` gives the ranges of a paragraph. Each comes as (where, range, left,
+    /// baseline, width, size of the letters); a word that goes on in the next line comes two times.
+    pub fn waves(&self, page: usize, wrong: &mut dyn FnMut(&Addr) -> Rc<Vec<std::ops::Range<usize>>>) -> Vec<Wave> {
+        let mut out = Vec::new();
+        for f in self.frags(page) {
+            let words = wrong(&f.at);
+            if words.is_empty() {
+                continue;
+            }
+            for k in f.first..f.end {
+                let l = &f.lay.lines[k];
+                let i = |v: usize| (v - l.from) as i32;
+                let end = l.start + l.len;
+                let first = words.partition_point(|w| w.end <= l.start);
+                let origin = l.line.x_ranges(i(l.start), i(end)).first().copied().unwrap_or(0);
+                for w in words[first..].iter().take_while(|w| w.start < end) {
+                    for r in l.line.x_ranges(i(w.start.max(l.start)), i(w.end.min(end))).as_chunks::<2>().0 {
+                        let size = (l.height * 0.75).clamp(4.0, 40.0);
+                        out.push(Wave { at: f.at, word: w.clone(), x: f.x + l.x + pt(r[0] - origin), y: f.line_y(k) + l.base, width: pt(r[1] - r[0]), size });
+                    }
+                }
+            }
         }
         out
     }

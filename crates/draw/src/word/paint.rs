@@ -82,7 +82,7 @@ fn paragraph(cr: &Context, p: &ParaLay, first: usize, end: usize, x: f64, y: f64
         cr.move_to(x + p.x + l.x, ly + l.base);
         pangocairo::functions::show_layout_line(cr, &l.line);
         for (_, at, o) in p.pics.iter().filter(|q| q.0 == k) {
-            o.draw(cr, x + p.x + l.x + at, ly + l.base - o.h);
+            o.draw(cr, x + p.x + l.x + at, ly + l.base - o.h + o.low);
         }
         for (s, e, size, c) in &p.double_strikes {
             let (s, e) = ((*s).max(l.start), (*e).min(l.start + l.len));
@@ -273,7 +273,8 @@ fn full_header(cr: &Context, doc: &Doc, l: &DocLayout, footer: bool, page: usize
     let Some(b) = l.pages.get(page).and_then(|p| hf::shown(doc, footer, p.heads, p.section).body) else { return false };
     let pg = l.setup(page);
     let env = Env { doc, show_changes: false, show_hidden: false };
-    let (list, h) = hf::lay_out(b, pg, footer, env, page + 1, l.pages.len());
+    let facts = hf::Facts { facts: l.facts(doc, page), doc, label: &|i| l.labels.get(i).cloned().unwrap_or_default() };
+    let (list, h) = hf::lay_out(b, pg, footer, env, &facts);
     let y = if footer { f64::from(pg.h - pg.foot_at) - h } else { f64::from(pg.head_at) };
     let x = f64::from(pg.left);
     blocks(cr, &list, x, y, f64::from(pg.text_width()), Some(pg));
@@ -294,7 +295,8 @@ fn header_footer(cr: &Context, doc: &Doc, l: &DocLayout, text: &str, art: Option
     let size = if size > 0.0 { size.clamp(4.0, 72.0) } else { 9.0 };
     let d = fonts::desc(Some(own.map_or(body.font.as_str(), |a| a.font.as_str())), size, false, false);
     let color = art.and_then(|a| documents_core::slides::theme::parse_hex(&a.color)).unwrap_or(0xFF55_5555);
-    let text = text.replace(notes::PAGES, &l.pages.len().to_string()).replace(notes::PAGE, &(page + 1).to_string());
+    let facts = l.facts(doc, page);
+    let text = text.replace(notes::PAGES, &facts.pages).replace(notes::PAGE, &facts.number);
     let lines: Vec<&str> = text.split('\n').collect();
     let step = size * 1.25;
     let (left, right) = (f64::from(pg.left), w - f64::from(pg.right));

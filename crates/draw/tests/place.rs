@@ -267,3 +267,48 @@ fn tabs_after_the_end_of_a_line_start_a_new_line() {
     assert!(spans(&l, 0).iter().all(|s| s.0 + s.1 <= f64::from(page.w - page.right) + 40.0), "{:?}", spans(&l, 0));
     assert_eq!(lines(&lay(&doc(vec![text("Name\t\t\tDate")])), 0).len(), 1);
 }
+
+#[test]
+fn lines_from_the_right_stand_at_the_right_and_mirror_their_indents() {
+    let p = |rtl: bool, align: i32| {
+        let mut p = geo(text("אחת"), |g| (g.rtl, g.left) = (Some(rtl), Some(40.0)));
+        (p.align, p.indent) = (align, 40.0);
+        p
+    };
+    let d = doc(vec![p(true, 0), p(true, 2), p(false, 0)]);
+    let page = &d.looks.page;
+    let (left, right) = (f64::from(page.left), f64::from(page.w - page.right));
+    let l = lay(&d);
+    let at = |i: usize| spans(&l, i)[0];
+    // The indent is at the side where the lines start.
+    assert!((at(0).0 + at(0).1 - (right - 40.0)).abs() < 1.0, "{:?} {right}", at(0));
+    assert!((at(1).0 - left).abs() < 1.0, "{:?}", at(1));
+    assert!((at(2).0 - (left + 40.0)).abs() < 1.0, "{:?}", at(2));
+}
+
+#[test]
+fn the_columns_of_a_part_of_the_page_stand_beside_each_other() {
+    let region = Arc::new(documents_core::doc::Region { cols: 2, gap: 20.0, ..Default::default() });
+    let mut ps = vec![text("Before")];
+    ps.extend((0..6).map(|k| Para { region: Some(region.clone()), ..text(&format!("Line {k}")) }));
+    ps.push(text("After"));
+    let l = lay(&doc(ps));
+    let (y, x) = (|p: usize| lines(&l, p)[0].1, |p: usize| spans(&l, p)[0].0);
+    assert!((y(1) - y(4)).abs() < 0.01 && x(4) > x(1) + 100.0, "{} {}", y(1), y(4));
+    assert!(y(7) > y(3) && y(7) > y(6) && (x(7) - x(0)).abs() < 0.01);
+}
+
+#[test]
+fn pages_have_the_numbers_of_their_section() {
+    let mut first = text("Preface");
+    first.section_break = true;
+    let page = |x: &str| documents_core::doc::PageSetup { more: Some(x.into()), ..Default::default() };
+    first.section_page = Some(Arc::new(page("<w:pgNumType w:fmt=\"lowerRoman\" w:start=\"4\"/>")));
+    let mut next = text("Text");
+    next.page_break = true;
+    let mut d = doc(vec![first, text("Chapter"), next]);
+    d.looks.page = page("<w:pgNumType w:start=\"1\"/>");
+    let l = lay(&d);
+    let numbers: Vec<String> = (0..l.pages.len()).map(|p| l.facts(&d, p).number).collect();
+    assert_eq!(numbers, ["iv", "1", "2"]);
+}

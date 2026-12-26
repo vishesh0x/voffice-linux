@@ -20,6 +20,10 @@ optdepends=(
   'noto-fonts: more scripts, such as Devanagari'
   'noto-fonts-cjk: Chinese, Japanese and Korean text'
   'noto-fonts-emoji: colour emoji'
+  'hunspell-en_us: spell check in English; other languages have packages with similar names'
+  'sane: take pages from a scanner'
+  'tesseract: read the words on scanned pages'
+  'tesseract-data-eng: read the words on scanned pages in English'
   'xdg-desktop-portal: open web addresses and folders in other programs'
 )
 # The link step of Rust does its own optimisation; the C flags for it break some crates.

@@ -94,7 +94,8 @@ pub fn get(bytes: &[u8]) -> Option<Rc<ImageSurface>> {
     }
     let s = if documents_core::metafile::is_metafile(bytes) || bytes.starts_with(&[0x1F, 0x8B]) { crate::meta::surface(bytes) } else {
         // A PNG with a wrong check sum still has its picture.
-        decode(bytes).or_else(|| decode(&documents_core::doc::picture::mended_png(bytes)?)).and_then(|i| surface(&i))
+        use documents_core::doc::picture;
+        decode(bytes).or_else(|| decode(&picture::mended_png(bytes)?)).or_else(|| decode(&picture::rest_of_png(bytes)?)).and_then(|i| surface(&i))
     }
     .map(Rc::new);
     let size = s.as_ref().map_or(0, |s| s.stride() as usize * s.height() as usize);

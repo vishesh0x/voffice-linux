@@ -33,6 +33,11 @@ Requires:       fontconfig
 Recommends:     google-noto-sans-fonts
 Recommends:     google-noto-emoji-color-fonts
 Recommends:     xdg-desktop-portal
+# Dictionaries of other languages have the names hunspell-de, hunspell-hi and so on.
+Recommends:     hunspell-en
+# Scanners, and the words on scanned pages.
+Recommends:     sane-backends
+Recommends:     tesseract
 
 %description
 Voffice opens, edits and saves Word, Excel and PowerPoint files, their

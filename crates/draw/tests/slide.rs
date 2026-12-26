@@ -74,3 +74,20 @@ fn lines_of_a_presentation_are_even() {
         }
     }
 }
+
+/// A text that its file shrinks takes whole points, keeps the space between paragraphs and does not count empty ends.
+#[test]
+fn a_text_shrinks_to_its_box_without_its_empty_end() {
+    let lines = |n: usize, empty: usize| {
+        let mut l: Vec<SLine> = (0..n).map(|_| SLine { size_pt: 32.0, space_before: 8.0, ..line("One", |_| {}) }).collect();
+        l.extend((0..empty).map(|_| SLine { size_pt: 32.0, ..line("", |_| {}) }));
+        SShape { text_fit: 1, ..shape(l) }
+    };
+    let a = st::text_lines(&lines(12, 0), 600.0, 360.0);
+    let b = st::text_lines(&lines(12, 4), 600.0, 360.0);
+    assert!((a[11].y - b[11].y).abs() < 0.01 && a[11].y + a[11].h <= 360.5, "{} {}", a[11].y, b[11].y);
+    // One point more does not fit.
+    let one = a[0].h / (a[0].h / 1.2).round().max(1.0);
+    assert!(a[11].y + a[11].h + 12.0 * one > 355.0);
+    assert!((a[1].y - a[0].y - a[0].h - 8.0).abs() < 0.01);
+}

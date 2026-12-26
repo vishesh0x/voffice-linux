@@ -3,6 +3,7 @@
 use super::block::{self, Block, Env};
 use documents_core::doc::geo::{Art, Drawing, Float, HfBody, Inline};
 use std::sync::Arc;
+use documents_core::doc::hf::PageFacts;
 use documents_core::doc::{hf, notes, rich_text, Doc, PageSetup, Para};
 
 /// What a page shows over or under its text.
@@ -17,26 +18,34 @@ pub fn shown(doc: &Doc, footer: bool, kind: i32, section: usize) -> Shown<'_> {
     Shown { body: hf::body_of(doc, footer, kind, section), text: hf::text_of(doc, footer, kind, section).to_string() }
 }
 
-fn with_numbers(ps: &[Para], page: usize, pages: usize) -> Vec<Para> {
+fn with_numbers(ps: &[Para], page: &Facts) -> Vec<Para> {
     let mut out = ps.to_vec();
     for p in &mut out {
         for r in p.runs.iter_mut().filter(|r| r.text.contains('{')) {
-            r.text = r.text.replace(notes::PAGES, &pages.to_string()).replace(notes::PAGE, &page.to_string());
+            r.text = r.text.replace(notes::PAGES, &page.facts.pages).replace(notes::PAGE, &page.facts.number);
+        }
+        // The heading of the page. A field in parts shows it in the first one.
+        let mut before: Option<usize> = None;
+        for r in p.runs.iter_mut().filter(|r| r.field.is_some() || r.code.is_some()) {
+            let Some(text) = hf::on_page(page.doc, r, &page.facts, page.label) else { continue };
+            let same = r.code.as_ref().map(|c| Arc::as_ptr(c) as usize);
+            r.text = if same.is_some() && same == before { String::new() } else { text };
+            before = same;
         }
         // The text in shapes has page numbers too.
         for r in &mut p.runs {
-            if let Some(art) = r.art.as_ref().and_then(|o| numbered(&o.art, page, pages)) {
+            if let Some(art) = r.art.as_ref().and_then(|o| numbered(&o.art, page)) {
                 r.art = r.art.as_ref().map(|o| Arc::new(Inline { art, ..(**o).clone() }));
             }
         }
-        if p.floats().iter().any(|f| numbered(&f.art, page, pages).is_some()) {
-            let list = p.floats().iter().map(|f| Float { art: numbered(&f.art, page, pages).unwrap_or_else(|| f.art.clone()), ..f.clone() }).collect();
+        if p.floats().iter().any(|f| numbered(&f.art, page).is_some()) {
+            let list = p.floats().iter().map(|f| Float { art: numbered(&f.art, page).unwrap_or_else(|| f.art.clone()), ..f.clone() }).collect();
             p.set_floats(list);
         }
         if let Some(t) = &mut p.table {
             let shown: Vec<bool> = t.rich.iter().map(|((r, c), _)| t.rich_at(*r as usize, *c as usize).is_some()).collect();
             for (((r, c), ps), shown) in t.rich.iter_mut().zip(shown) {
-                *ps = with_numbers(ps, page, pages);
+                *ps = with_numbers(ps, page);
                 // The plain text of the cell goes with its paragraphs.
                 if let Some(text) = t.rows.get_mut(*r as usize).and_then(|row| row.get_mut(*c as usize)).filter(|_| shown) {
                     *text = rich_text(ps);
@@ -47,21 +56,28 @@ fn with_numbers(ps: &[Para], page: usize, pages: usize) -> Vec<Para> {
     out
 }
 
-fn numbered(a: &Art, page: usize, pages: usize) -> Option<Art> {
+fn numbered(a: &Art, page: &Facts) -> Option<Art> {
     let Art::Shapes(d) = a else { return None };
-    if !d.parts.iter().flat_map(|p| &p.text).any(|p| p.table.is_some() || p.runs.iter().any(|r| r.art.is_some() || r.text.contains('{'))) {
+    if !d.parts.iter().flat_map(|p| &p.text).any(|p| p.table.is_some() || p.runs.iter().any(|r| r.art.is_some() || r.field.is_some() || r.code.is_some() || r.text.contains('{'))) {
         return None;
     }
     let mut d = Drawing::clone(d);
     for p in &mut d.parts {
-        p.text = with_numbers(&p.text, page, pages);
+        p.text = with_numbers(&p.text, page);
     }
     Some(Art::Shapes(Arc::new(d)))
 }
 
+/// What the fields of a header need: the page, the document, and the numbers of its paragraphs.
+pub struct Facts<'a> {
+    pub facts: PageFacts,
+    pub doc: &'a Doc,
+    pub label: &'a dyn Fn(usize) -> String,
+}
+
 /// Lays out a header or footer for a page. Gives the blocks and their height.
-pub fn lay_out(b: &HfBody, setup: &PageSetup, footer: bool, env: Env, page: usize, pages: usize) -> (Vec<Block>, f64) {
-    let ps = with_numbers(&b.paras, page, pages);
+pub fn lay_out(b: &HfBody, setup: &PageSetup, footer: bool, env: Env, page: &Facts) -> (Vec<Block>, f64) {
+    let ps = with_numbers(&b.paras, page);
     let at = |top: f64| {
         let blocks = block::story(&ps, None, f64::from(setup.text_width()), 2000.0, env, 0, Some((setup, top)));
         let h = blocks.last().map_or(0.0, |b| b.y + b.h + b.after);
@@ -85,6 +101,7 @@ pub struct PageHf {
 impl PageHf {
     pub fn new(env: Env) -> PageHf {
         let doc = env.doc;
+        let one = Facts { facts: PageFacts { number: "1".into(), pages: "1".into(), paras: (0, 0) }, doc, label: &|_| String::new() };
         let mut rooms = Vec::new();
         // Most sections have the same header, so each one is laid out once.
         let mut known: std::collections::HashMap<(usize, u64), f64> = std::collections::HashMap::new();
@@ -93,7 +110,7 @@ impl PageHf {
                 let width = f64::from(page.text_width());
                 let mut room = |footer: bool, kind: i32| {
                     let Some(b) = shown(doc, footer, kind, s).body else { return 0.0 };
-                    *known.entry((std::ptr::from_ref(b) as usize, width.to_bits())).or_insert_with(|| lay_out(b, page, footer, env, 1, 1).1)
+                    *known.entry((std::ptr::from_ref(b) as usize, width.to_bits())).or_insert_with(|| lay_out(b, page, footer, env, &one).1)
                 };
                 rooms.push([hf::DEFAULT, hf::FIRST, hf::EVEN].map(|k| (room(false, k), room(true, k))));
             }

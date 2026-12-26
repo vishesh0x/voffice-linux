@@ -201,7 +201,7 @@ impl Pages for SheetPages {
             cr.saved(|cr| {
                 cr.translate(q.x, q.y);
                 cr.scale(k, k);
-                cr.rectangle(-1.0, -1.0, v.w + 2.0, v.h + 2.0);
+                cr.rectangle(-1.5, -1.5, v.w + 3.0, v.h + 3.0);
                 cr.clip();
                 self.painter.paint(cr, &self.book, p.sheet, &p.grid, &v, &Look::PRINT);
             });

@@ -6,15 +6,54 @@ use crate::{fonts, pics, slide};
 use cairo::Context;
 use documents_core::doc::geo::{Art, Drawing, Float, Inline, Spot, Wrap};
 use documents_core::doc::object::Object;
-use documents_core::doc::{Image, PageSetup, Para};
+use documents_core::doc::{Equation, Image, PageSetup, Para};
+use documents_core::docs::math::{self, MathItem};
 use documents_core::slides::model::{Deck, SlideM};
 use std::rc::Rc;
 use std::sync::Arc;
+
+/// The font of equations: the one that stands for Cambria, whose letters are the usual ones of equations.
+fn math_font(size: f32, italic: bool, bold: bool) -> pango::FontDescription {
+    fonts::desc(Some("Cambria Math"), f64::from(size), bold, italic)
+}
+
+/// An equation from its source, laid out with the letters that [`equation`] draws.
+pub fn equation_layout(src: &str, size: f32) -> math::MathLayout {
+    math::layout_with(&math::parse(src), size, &|t, size, italic, bold| fonts::size(&fonts::layout(t, &math_font(size, italic, bold))).0 as f32)
+}
+
+/// Draws an equation with its top left corner at (0, 0).
+pub fn equation(cr: &Context, l: &math::MathLayout, ink: u32) {
+    cr.saved(|cr| {
+        cr.translate(0.0, f64::from(l.ascent));
+        for i in &l.items {
+            match i {
+                MathItem::Glyph { x, y, text, size, italic, bold, error } => {
+                    let t = fonts::layout(text, &math_font(*size, *italic, *bold));
+                    let base = fonts::pt(t.baseline());
+                    cr.color(if *error { 0xFFC4_1A1A } else { ink });
+                    cr.text(f64::from(*x), f64::from(*y) - base, &t);
+                }
+                MathItem::Line { x1, y1, x2, y2, width } => cr.segment(f64::from(*x1), f64::from(*y1), f64::from(*x2), f64::from(*y2), f64::from(*width), ink),
+                MathItem::Radical { points, width } | MathItem::Polyline { points, width } => {
+                    cr.new_path();
+                    points.iter().for_each(|p| cr.line_to(f64::from(p.x), f64::from(p.y)));
+                    cr.set_line_width(f64::from(*width));
+                    cr.set_line_join(cairo::LineJoin::Round);
+                    cr.color(ink);
+                    let _ = cr.stroke();
+                }
+            }
+        }
+    });
+}
 
 /// An object laid out in its size.
 pub struct ArtLay {
     pub w: f64,
     pub h: f64,
+    /// How much of the height is under the line of the text.
+    pub low: f64,
     kind: Kind,
 }
 
@@ -23,6 +62,7 @@ enum Kind {
     Shapes { deck: Deck, texts: Vec<Option<Text>> },
     /// A thing of the file that the core gives no shapes for.
     Object(Arc<Object>),
+    Math(math::MathLayout, u32),
 }
 
 /// The text of one shape.
@@ -41,11 +81,12 @@ struct Text {
 impl ArtLay {
     pub fn new(art: &Art, w: f32, h: f32, env: Env, depth: usize) -> ArtLay {
         let (w, h) = (f64::from(w), f64::from(h));
+        let mut h = h;
         let kind = match art {
             Art::Picture(im) => Kind::Picture { surface: pics::get(&im.bytes), crop: crop_of(im), turn: f64::from(im.rotation.rem_euclid(360)) },
-            Art::Shapes(d) => shapes(d, w, h, env, depth),
+            Art::Shapes(d) => shapes(d, w, &mut h, env, depth),
         };
-        ArtLay { w, h, kind }
+        ArtLay { w, h, low: 0.0, kind }
     }
 
     pub fn of_line(i: &Inline, env: Env, depth: usize) -> ArtLay {
@@ -56,7 +97,18 @@ impl ArtLay {
     pub fn of_object(o: &Arc<Object>, least: f64, width: f64) -> ArtLay {
         let (w, h) = (f64::from(o.w).max(least), f64::from(o.h).max(least));
         let k = (width / w).min(1.0);
-        ArtLay { w: w * k, h: h * k, kind: Kind::Object(o.clone()) }
+        ArtLay { w: w * k, h: h * k, low: 0.0, kind: Kind::Object(o.clone()) }
+    }
+
+    /// An equation, with letters of `size` points in the colour `ink`.
+    pub fn of_math(m: &Equation, size: f64, ink: u32) -> Option<ArtLay> {
+        let src = math::from_omml(&m.xml);
+        if src.trim().is_empty() {
+            return None;
+        }
+        let l = equation_layout(&src, size as f32);
+        let (up, low) = (f64::from(l.ascent), f64::from(l.descent));
+        (l.width > 0.0).then(|| ArtLay { w: f64::from(l.width) + 1.0, h: up + low, low, kind: Kind::Math(l, ink) })
     }
 
     /// Draws the object with its top left corner at (x, y).
@@ -75,6 +127,7 @@ impl ArtLay {
                 }
                 Kind::Picture { .. } => missing(cr, self.w, self.h),
                 Kind::Object(o) => object(cr, o, self.w, self.h),
+                Kind::Math(l, ink) => equation(cr, l, *ink),
                 Kind::Shapes { deck, texts } => {
                     let Some(s) = deck.slides.first() else { return };
                     for (sh, text) in s.shapes.iter().zip(texts) {
@@ -130,26 +183,37 @@ pub fn crop_of(im: &Image) -> pics::Crop {
     pics::Crop { l: c(im.crop_l), t: c(im.crop_t), r: c(im.crop_r), b: c(im.crop_b) }
 }
 
-fn shapes(d: &Drawing, w: f64, h: f64, env: Env, depth: usize) -> Kind {
-    let texts = d
+fn shapes(d: &Drawing, w: f64, h: &mut f64, env: Env, depth: usize) -> Kind {
+    // A box that grows with its text makes the whole drawing higher when it is as high as that.
+    let mut most = *h;
+    let texts: Vec<Option<Text>> = d
         .parts
         .iter()
         .map(|p| {
             if p.text.is_empty() || depth > 12 {
                 return None;
             }
-            let size = (f64::from(p.shape.w) * w, f64::from(p.shape.h) * h);
+            let size = (f64::from(p.shape.w) * w, f64::from(p.shape.h) * *h);
             let pads = p.insets.map(f64::from);
             let across = if p.turn % 180 != 0 { size.1 } else { size.0 };
             let inner = (across - pads[0] - pads[2]).max(8.0);
             let blocks = block::story(&p.text, None, inner, 2000.0, env, depth + 1, None);
             // The space under the last paragraph is no part of the text.
             let tall = blocks.last().map_or(0.0, |b| b.y + b.h);
+            if p.grow && p.turn % 180 == 0 && p.shape.h > 0.98 {
+                most = most.max(tall + pads[1] + pads[3]);
+            }
             Some(Text { blocks, w: inner, h: tall, size, pads, anchor: p.anchor, turn: f64::from(p.turn) })
         })
         .collect();
+    let texts = texts
+        .into_iter()
+        .zip(&d.parts)
+        .map(|(t, p)| t.map(|t| if most > *h { Text { size: (t.size.0, f64::from(p.shape.h) * most), ..t } } else { t }))
+        .collect();
+    *h = most;
     let slide = SlideM { shapes: d.parts.iter().map(|p| p.shape.clone()).collect(), ..SlideM::default() };
-    Kind::Shapes { deck: Deck { slides: vec![slide], w_pt: w as f32, h_pt: h as f32 }, texts }
+    Kind::Shapes { deck: Deck { slides: vec![slide], w_pt: w as f32, h_pt: *h as f32 }, texts }
 }
 
 /// An object that stands on the page.
