@@ -36,6 +36,15 @@ canvas:focus-visible { outline: none; }
 .format-bar button, .format-bar menubutton > button, .format-bar dropdown > button, .format-bar entry, .format-bar spinbutton { min-height: 30px; }
 .format-bar separator { margin: 6px 4px; }
 
+.letters { background: @v_desk; }
+.letter { filter: drop-shadow(0 1px 4px alpha(black, .25)); }
+.equation-paper { background: #FFFFFF; border: 1px solid @v_rule; border-radius: 6px; }
+.math-button { font-family: "Caladea", "Cambria", serif; font-size: 1.1em; min-width: 30px; min-height: 30px; padding: 2px 4px; }
+
+.help-row { padding: 8px 14px; }
+
+.floating-bar { background: @v_card; color: @v_ink; border: 1px solid @v_rule; border-radius: 10px; padding: 10px 14px; box-shadow: 0 4px 16px alpha(black, .22); }
+
 .drop-here { outline: 2px dashed @v_red; outline-offset: -8px; }
 
 .sheet-tab { border-radius: 0; padding: 3px 12px; }
@@ -60,9 +69,21 @@ canvas:focus-visible { outline: none; }
 
 .swatch { min-width: 24px; min-height: 24px; padding: 0; border-radius: 4px; border: 1px solid alpha(@v_ink, .25); }
 .page-thumb { padding: 6px; border-radius: 6px; }
+.scan-list { background: transparent; padding: 6px; }
 .comment-card { background: @v_card; border: 1px solid @v_rule; border-radius: 6px; padding: 10px; }
 .slide-notes { background: @v_card; }
 .show { background: black; }
+.presenter { background: #1C1A18; color: #F4F0E8; }
+.presenter headerbar { background: #1C1A18; color: #C9C2B6; box-shadow: none; }
+.presenter canvas { background: #1C1A18; }
+.presenter button { color: #F4F0E8; min-width: 34px; min-height: 34px; }
+.presenter button:hover { background: alpha(#F4F0E8, .14); }
+.presenter button:focus-visible { outline: 2px solid #FF8A65; }
+.presenter .words { color: #F4F0E8; }
+.presenter .label-caps { color: #C9C2B6; }
+.presenter paned > separator { background: alpha(#F4F0E8, .12); }
+.presenter-time { font-family: "Paper Mono", monospace; font-size: 1.9em; font-weight: 600; }
+.presenter-count, .presenter-clock { font-family: "Paper Mono", monospace; font-size: 1.15em; color: #C9C2B6; }
 
 .pdf-field, .pdf-field textview, .pdf-field text { background: #FFFFFF; color: #000000; caret-color: #000000; }
 .pdf-field { border-radius: 0; padding: 0 3px; min-height: 0; outline: 2px solid @v_red; }

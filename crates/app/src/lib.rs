@@ -6,6 +6,7 @@ pub mod canvas;
 pub mod desktop;
 pub mod deck;
 pub mod editor;
+pub mod help;
 pub mod library;
 pub mod pdf;
 pub mod strip;
@@ -15,7 +16,10 @@ pub mod word;
 pub mod picture;
 pub mod print;
 pub mod recover;
+pub mod remote;
+pub mod scan;
 pub mod settings;
+pub mod spelling;
 pub mod sheet;
 
 use adw::prelude::*;
@@ -37,10 +41,7 @@ pub fn app(flags: gio::ApplicationFlags) -> adw::Application {
     app.connect_activate(library::show);
     app.connect_open(|app, files, _| {
         for f in files {
-            match f.path() {
-                Some(p) => window::open_path(app, &p),
-                None => library::say(app, &i18n::t("Voffice opens files from this computer only.")),
-            }
+            remote::open(app, f);
         }
     });
     app

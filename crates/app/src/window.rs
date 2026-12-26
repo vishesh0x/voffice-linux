@@ -83,6 +83,10 @@ pub fn open_path(app: &adw::Application, path: &Path) {
     });
 }
 
+pub fn is_open(path: &Path) -> bool {
+    find_open(path).is_some()
+}
+
 async fn open_file(app: &adw::Application, path: PathBuf) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     library::busy(Some(&format!("Opening {name}…")));
@@ -247,6 +251,7 @@ impl DocWin {
             ("Show in folder", "win.folder"),
             ("", ""),
             ("Settings", "app.settings"),
+            ("Help", "app.help"),
             ("Keyboard shortcuts", "app.shortcuts"),
             ("About Voffice", "app.about"),
         ]);
@@ -267,14 +272,15 @@ impl DocWin {
             wide.push(save.upcast());
         }
         if family == Family::Slides {
-            let p = gtk::Button::builder().tooltip_text("Start the slide show (F5)").action_name("ed.present").build();
+            let ways = ui::menu(&[("From the first slide", "ed.present"), ("From this slide", "ed.present-here"), ("", ""), ("With notes, in two windows", "ed.present-notes")]);
+            let p = adw::SplitButton::builder().tooltip_text("Start the slide show (F5)").dropdown_tooltip("Ways to present").action_name("ed.present").menu_model(&ways).build();
             let icon = gtk::Image::from_icon_name("media-playback-start-symbolic");
             let word = gtk::Label::new(Some("Present"));
             let both = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             both.append(&icon);
             both.append(&word);
             p.set_child(Some(&both));
-            ui::name(&p, "Present");
+            ui::name(p.upcast_ref::<gtk::Widget>(), "Present");
             wide.push(word.upcast());
             header.pack_end(&p);
         }
@@ -433,7 +439,7 @@ impl DocWin {
         let name = self.name();
         let dirty = self.dirty();
         self.title.set_title(&if dirty { format!("• {name}") } else { name.clone() });
-        let folder = o.path.as_ref().and_then(|p| p.parent()).map(library::short_folder);
+        let folder = o.path.as_ref().and_then(|p| crate::remote::shown_folder(p).or_else(|| p.parent().map(library::short_folder)));
         self.title.set_subtitle(&match (&folder, dirty) {
             (None, _) => "Not saved yet".into(),
             (Some(f), true) => format!("{f} · edited"),
@@ -855,8 +861,8 @@ impl DocWin {
             d.set_initial_folder(Some(&gio::File::for_path(p)));
         }
         let Ok(f) = d.save_future(Some(&self.win)).await else { return false };
-        let Some(mut path) = f.path() else {
-            self.say("Voffice saves files on this computer only.");
+        let Some(mut path) = f.path().or_else(|| crate::remote::new_copy(&f)) else {
+            self.say("There is no room for the copy of this file.");
             return false;
         };
         // A name with no known ending gets the right one, and never goes over another file.
@@ -951,6 +957,12 @@ impl DocWin {
                 false
             }
             Ok(stamp) => {
+                if !self.send(&path).await {
+                    if over {
+                        self.origin.borrow_mut().stamp = Some(stamp);
+                    }
+                    return false;
+                }
                 voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
                 crate::desktop::note_recent(&path);
                 library::refresh();
@@ -985,6 +997,25 @@ impl DocWin {
                 true
             }
         }
+    }
+
+    /// Sends a file of another computer to its place. The copy here has all of the work when that fails.
+    async fn send(self: &Rc<DocWin>, path: &Path) -> bool {
+        use crate::i18n::t;
+        use crate::remote::{send, Sent};
+        use adw::ResponseAppearance as A;
+        let win: &gtk::Window = self.win.upcast_ref();
+        let mut r = send(path, false, win).await;
+        if let Sent::Changed = r {
+            let (a, b, c, d) = (t("Another program changed this file"), t("If you save over it, the changes of the other program are lost."), t("Cancel"), t("Save over it"));
+            if ui::choose(&self.win, &a, &b, &[("cancel", &c, A::Default), ("over", &d, A::Destructive)]).await != "over" {
+                return false;
+            }
+            r = send(path, true, win).await;
+        }
+        let Sent::Failed(e) = r else { return true };
+        ui::tell(&self.win, &t("The file did not get to its place"), &format!("{e}\n\n{}", t("Your changes are still open in this window. Save again later, or save a copy on this computer."))).await;
+        false
     }
 
     /// Sets, changes or takes away the password of the file. It is in the file after the next save.
@@ -1162,8 +1193,8 @@ pub fn drop_files(w: &adw::ApplicationWindow) {
         w.remove_css_class("drop-here");
         let Some(app) = w.application().and_downcast::<adw::Application>() else { return false };
         let Ok(l) = v.get::<gdk::FileList>() else { return false };
-        for f in l.files().iter().filter_map(|f| f.path()).take(20) {
-            open_path(&app, &f);
+        for f in l.files().iter().take(20) {
+            crate::remote::open(&app, f);
         }
         true
     });
@@ -1187,8 +1218,8 @@ pub fn app_actions(app: &adw::Application) {
             let d = gtk::FileDialog::builder().title("Open").filters(&ui::filters(&open_filters())).build();
             let win = app.active_window();
             if let Ok(l) = d.open_multiple_future(win.as_ref()).await {
-                for p in l.iter::<gio::File>().flatten().filter_map(|f| f.path()) {
-                    open_path(&app, &p);
+                for f in l.iter::<gio::File>().flatten() {
+                    crate::remote::open(&app, &f);
                 }
             }
         });
@@ -1207,6 +1238,8 @@ pub fn app_actions(app: &adw::Application) {
         d.present(app.active_window().as_ref());
     });
     on("settings", crate::settings::show);
+    on("help", crate::help::show);
+    on("scan", crate::scan::show);
     on("shortcuts", crate::settings::shortcuts);
     on("quit", |app| {
         // Every window asks about its own changes.
@@ -1230,7 +1263,8 @@ pub fn app_actions(app: &adw::Application) {
         ("app.new::doc", &["<Control>n"]),
         ("app.open", &["<Control>o"]),
         ("app.quit", &["<Control>q"]),
-        ("app.shortcuts", &["<Control>question", "F1"]),
+        ("app.shortcuts", &["<Control>question"]),
+        ("app.help", &["F1"]),
         ("app.settings", &["<Control>comma"]),
         ("win.save", &["<Control>s"]),
         ("win.save-as", &["<Control><Shift>s"]),

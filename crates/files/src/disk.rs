@@ -84,27 +84,45 @@ fn write_real(path: &Path, bytes: &[u8]) -> io::Result<Stamp> {
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied && old.is_some() => return write_in_place(path, bytes),
         Err(e) => return Err(e),
     };
+    // The steps that some network folders cannot do: there the old file is written in place.
+    let cannot = std::cell::Cell::new(false);
+    let refused = |e: io::Error| {
+        let full = matches!(e.kind(), io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded);
+        cannot.set(!full);
+        e
+    };
     let done = (|| {
         f.write_all(bytes)?;
         if let Some(m) = &old {
-            f.set_permissions(fs::Permissions::from_mode(m.mode() & 0o7777))?;
+            f.set_permissions(fs::Permissions::from_mode(m.mode() & 0o7777)).map_err(refused)?;
             // Only root can give a file away; for everybody else the group is a try.
             let _ = std::os::unix::fs::fchown(&f, None, Some(m.gid()));
         }
-        f.sync_all()?;
+        synced(&f)?;
         let meta = f.metadata()?;
         if meta.len() != bytes.len() as u64 {
             return Err(io::ErrorKind::StorageFull.into());
         }
-        fs::rename(&tmp, path)?;
+        fs::rename(&tmp, path).map_err(refused)?;
         // The new name must be on the disk too. Some network folders cannot do this, and the file is already in place.
         let _ = File::open(&dir).and_then(|d| d.sync_all());
         Ok(stamp_of(&meta, bytes))
     })();
     if done.is_err() {
         let _ = fs::remove_file(&tmp);
+        if cannot.get() && old.is_some() {
+            return write_in_place(path, bytes);
+        }
     }
     done
+}
+
+/// Puts the bytes on the disk. Some network folders have no such step, and the bytes are there already.
+fn synced(f: &File) -> io::Result<()> {
+    match f.sync_all() {
+        Err(e) if matches!(e.kind(), io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput) => Ok(()),
+        r => r,
+    }
 }
 
 fn new_neighbour(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
@@ -136,7 +154,7 @@ fn write_in_place(path: &Path, bytes: &[u8]) -> io::Result<Stamp> {
     let put = |data: &[u8]| -> io::Result<Stamp> {
         let mut f = OpenOptions::new().write(true).truncate(true).open(path)?;
         f.write_all(data)?;
-        f.sync_all()?;
+        synced(&f)?;
         Ok(stamp_of(&f.metadata()?, data))
     };
     match put(bytes) {

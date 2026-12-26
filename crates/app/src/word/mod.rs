@@ -2,7 +2,9 @@
 
 mod commands;
 mod dialogs;
+mod equation;
 pub use panel::author;
+mod merge;
 mod panel;
 mod tools;
 
@@ -56,7 +58,12 @@ pub struct WordView {
     resize: Cell<Option<(usize, f32, f64)>>,
     tools: RefCell<Option<tools::Tools>>,
     panel: RefCell<Option<panel::Panel>>,
+    merge: merge::Merge,
     read_cache: RefCell<Option<(u64, Rc<(String, Vec<(Addr, u32)>)>)>>,
+    /// The caret is in a word that the person types now: it gets no wavy line yet.
+    typing: Cell<bool>,
+    /// The wrong word that the menu is for.
+    wrong: RefCell<Option<(Addr, std::ops::Range<usize>, String)>>,
 }
 
 thread_local! {
@@ -86,7 +93,7 @@ impl WordView {
             canvas,
             scroller,
             actions: gio::SimpleActionGroup::new(),
-            mode: Cell::new(Zoom::Percent(100.0)),
+            mode: Cell::new(crate::settings::first_zoom()),
             chrome: Cell::new(0),
             goal: Cell::new(None),
             caret_on: Cell::new(true),
@@ -104,15 +111,21 @@ impl WordView {
             resize: Cell::new(None),
             tools: RefCell::new(None),
             panel: RefCell::new(None),
+            merge: merge::Merge::new(),
             read_cache: RefCell::new(None),
+            typing: Cell::new(false),
+            wrong: RefCell::new(None),
         });
         v.connect();
         commands::add(&v);
+        merge::add(&v);
         v.tools.replace(Some(tools::Tools::new(&v)));
         v.panel.replace(Some(panel::Panel::new(&v)));
         v.set_strip();
         v.lay_out_rest();
         v.sync();
+        let me = v.weak();
+        crate::spelling::watch(move || me.upgrade().inspect(|v| v.canvas.queue_draw()).is_some());
         v
     }
 
@@ -182,6 +195,7 @@ impl WordView {
     pub fn changed(&self) {
         self.lay_out(60);
         self.goal.set(None);
+        self.typing.set(true);
         self.reveal_caret();
         self.sync();
         self.host.changed();
@@ -205,6 +219,7 @@ impl WordView {
 
     /// Call after every move of the selection.
     pub fn moved(&self) {
+        self.typing.set(false);
         self.reveal_caret();
         self.sync();
         self.host.folio();
@@ -343,6 +358,7 @@ impl WordView {
             c.set_alpha(if self.canvas.has_focus() { 0.30 } else { 0.18 });
             mark(l.marked(range.0, range.1), &c);
         }
+        self.waves(snap, &l, &vis, z, &origin);
         // Small marks beside the paragraphs with comments.
         let ink = brand::color(brand::RED);
         for c in doc.comments.iter().filter(|c| c.parent.is_none() && !c.done) {
@@ -388,6 +404,56 @@ impl WordView {
                 }
             }
         }
+    }
+
+    /// The wrong words of a paragraph.
+    fn faults(ed: &WordEdit, at: &Addr) -> Rc<Vec<std::ops::Range<usize>>> {
+        crate::spelling::faults(&ed.words_at(at))
+    }
+
+    /// The wavy lines under wrong words.
+    fn waves(&self, snap: &gtk::Snapshot, l: &DocLayout, vis: &[usize], z: f64, origin: &dyn Fn(usize) -> (f64, f64, f64, f64)) {
+        if !crate::spelling::ready() {
+            return;
+        }
+        let ed = self.ed.borrow();
+        let now = (self.typing.get() && !ed.has_selection()).then_some(ed.head);
+        for &p in vis.iter().filter(|p| **p < l.pages.len()) {
+            let o = origin(p);
+            for w in l.waves(p, &mut |at| Self::faults(&ed, at)) {
+                if now.is_some_and(|n| n.at == w.at && w.word.start <= n.off && n.off <= w.word.end) {
+                    continue;
+                }
+                let step = (w.size * z * 0.13).clamp(1.2, 4.0);
+                ui::wave(snap, o.0 + w.x * z, o.1 + w.y * z + step * 0.9, w.width * z, step);
+            }
+        }
+    }
+
+    /// The wrong word at a place.
+    fn wrong_at(&self, pos: Pos) -> Option<(Addr, std::ops::Range<usize>, String)> {
+        let ed = self.ed.borrow();
+        let r = Self::faults(&ed, &pos.at).iter().find(|r| r.start <= pos.off && pos.off <= r.end)?.clone();
+        let word = ed.text_at(&pos.at).get(r.clone())?.to_string();
+        Some((pos.at, r, word))
+    }
+
+    /// Puts a word in the place of the wrong one that the menu is for.
+    pub fn fix_wrong(&self, with: &str) {
+        let Some((at, r, word)) = self.wrong.borrow().clone() else { return };
+        // The text can be another one now.
+        if self.ed.borrow().text_at(&at).get(r.clone()) != Some(&word) {
+            return;
+        }
+        self.edit(|e| {
+            e.select(Pos::new(at, r.start), Pos::new(at, r.end));
+            e.insert(with, Kind::Other);
+        });
+        self.typing.set(false);
+    }
+
+    pub fn wrong_word(&self) -> Option<String> {
+        self.wrong.borrow().as_ref().map(|w| w.2.clone())
     }
 
     /// The picture, text box or table that is selected as a whole.
@@ -479,6 +545,16 @@ impl WordView {
                         return true;
                     }
                 }
+            }
+        }
+        if hit.object.is_none() {
+            self.ed.borrow_mut().select(hit.pos, hit.pos);
+            let found = self.ed.borrow().equation();
+            let (sx, _) = self.canvas.scroll();
+            let on = found.is_some_and(|(a, b, _)| self.caret_box(a).zip(self.caret_box(b)).is_some_and(|(a, b)| a.0 <= x + sx && x + sx <= b.0));
+            if on {
+                equation::open(&me);
+                return true;
             }
         }
         if let Some(i) = hit.object {
@@ -866,6 +942,9 @@ impl WordView {
 
     fn menu(&self, x: f64, y: f64) {
         let mut items = vec![("Cut", "ed.cut"), ("Copy", "ed.copy"), ("Paste", "ed.paste"), ("Paste without formats", "ed.paste-plain"), ("", ""), ("Select all", "ed.select-all")];
+        if self.ed.borrow().equation().is_some() {
+            items.extend([("", ""), ("Change the equation…", "ed.equation")]);
+        }
         if self.selected_object().is_some_and(|i| self.ed.borrow().doc.paras[i].image.is_some()) {
             items.extend([("", ""), ("Replace picture…", "ed.picture-replace"), ("Turn right", "ed.picture-turn"), ("Save picture…", "ed.picture-save")]);
         } else if self.ed.borrow().cell().is_some() {
@@ -873,7 +952,13 @@ impl WordView {
         } else {
             items.extend([("", ""), ("Link…", "ed.link"), ("Comment…", "ed.comment")]);
         }
-        ui::context_menu(&self.canvas, x, y, &ui::menu(&items));
+        let menu = ui::menu(&items);
+        let wrong = if self.ed.borrow().has_selection() { None } else { self.wrong_at(self.ed.borrow().head) };
+        if let Some((_, _, word)) = &wrong {
+            crate::spelling::add_to_menu(&menu, word, "ed");
+        }
+        self.wrong.replace(wrong);
+        ui::context_menu(&self.canvas, x, y, &menu);
     }
 
     fn zoom_at(&self, z: Zoom, x: f64, y: f64) {

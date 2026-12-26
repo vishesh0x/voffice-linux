@@ -173,11 +173,13 @@ impl Library {
         let bar = adw::HeaderBar::builder().title_widget(&adw::Clamp::builder().maximum_size(360).child(&search).build()).build();
         let open = gtk::Button::builder().label(&*t("Open…")).action_name("app.open").tooltip_text(&*t("Open a file (Ctrl+O)")).build();
         bar.pack_start(&open);
+        let paper = gtk::Button::builder().label(&*t("Scan…")).action_name("app.scan").tooltip_text(&*t("Make a PDF from photos of paper, or with a scanner")).build();
+        bar.pack_start(&paper);
         let menu = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
             .primary(true)
             .tooltip_text(&*t("Main menu (F10)"))
-            .menu_model(&ui::menu(&[("Settings", "app.settings"), ("Keyboard shortcuts", "app.shortcuts"), ("About Voffice", "app.about"), ("", ""), ("Quit", "app.quit")]))
+            .menu_model(&ui::menu(&[("Pages from paper…", "app.scan"), ("", ""), ("Settings", "app.settings"), ("Help", "app.help"), ("Keyboard shortcuts", "app.shortcuts"), ("About Voffice", "app.about"), ("", ""), ("Quit", "app.quit")]))
             .build();
         ui::name(&menu, &t("Main menu"));
         bar.pack_end(&menu);
@@ -348,7 +350,9 @@ impl Library {
                 let app = self.win.application().and_downcast::<adw::Application>();
                 b.connect_row_activated(move |_, r| {
                     if let (Some(app), Some(p)) = (&app, path_of(r)) {
-                        window::open_path(app, &p);
+                        if !crate::remote::open_again(app, &p) {
+                            window::open_path(app, &p);
+                        }
                     }
                 });
                 self.list.append(&b);

@@ -1,7 +1,7 @@
 //! Settings and the list of keyboard shortcuts.
 //!
 //! One INI file (`settings.ini` in the config folder), group `Voffice`.
-//! Keys: `look`, `author`, `default-format-word|sheet|slides`, `autosave`,
+//! Keys: `language`, `zoom`, `spelling`, `spelling-languages`, `presenter`, `presenter-notes`, `look`, `author`, `default-format-word|sheet|slides`, `autosave`,
 //! `autosave-minutes`, `units`. A missing or wrong value falls back to the
 //! default, so a hand-edited file can never break the program.
 
@@ -104,6 +104,18 @@ pub fn margin_max() -> f64 {
     }
 }
 
+/// The languages of the interface.
+const LANGUAGES: [(&str, &str); 7] = [("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("pt_BR", "Português (Brasil)"), ("hi", "हिन्दी"), ("id", "Bahasa Indonesia")];
+
+/// The size of the pages when a document opens.
+pub fn first_zoom() -> crate::strip::Zoom {
+    match get("zoom").as_deref() {
+        Some("width") => crate::strip::Zoom::Width,
+        Some("page") => crate::strip::Zoom::Page,
+        _ => crate::strip::Zoom::Percent(100.0),
+    }
+}
+
 pub fn apply() {
     adw::StyleManager::default().set_color_scheme(match get("look").as_deref() {
         Some("light") => adw::ColorScheme::ForceLight,
@@ -120,7 +132,7 @@ fn combo(title: &str, labels: &[String], selected: u32, f: impl Fn(u32) + 'stati
 }
 
 pub fn show(app: &adw::Application) {
-    let d = adw::PreferencesDialog::new();
+    let d = adw::PreferencesDialog::builder().title(&*t("Settings")).build();
     let page = adw::PreferencesPage::new();
     let g = adw::PreferencesGroup::builder().title(&*t("Look")).description(&*t("The pages of your documents stay white in both.")).build();
     let looks = [t("As the system").into_owned(), t("Light").into_owned(), t("Dark").into_owned()];
@@ -132,6 +144,15 @@ pub fn show(app: &adw::Application) {
     let unit_labels = [t("Millimetres").into_owned(), t("Centimetres").into_owned(), t("Inches").into_owned()];
     let at = match units() { "cm" => 1, "in" => 2, _ => 0 };
     g.add(&combo(&t("Units"), &unit_labels, at, |i| set("units", ["mm", "cm", "in"][i.min(2) as usize])));
+    let zooms = ["", "width", "page"];
+    let at = zooms.iter().position(|z| get("zoom").as_deref() == Some(*z)).unwrap_or(0) as u32;
+    g.add(&combo(&t("Size of the pages at the start"), &["100 %".to_string(), t("Page width").into_owned(), t("Whole page").into_owned()], at, move |i| set("zoom", zooms[(i as usize).min(2)])));
+    let mut names = vec![t("As the system").into_owned()];
+    names.extend(LANGUAGES.iter().map(|l| l.1.to_string()));
+    let at = get("language").and_then(|c| LANGUAGES.iter().position(|l| l.0 == c)).map_or(0, |i| i + 1) as u32;
+    let row = combo(&t("Language of Voffice"), &names, at, |i| set("language", (i as usize).checked_sub(1).and_then(|i| LANGUAGES.get(i)).map_or("", |l| l.0)));
+    row.set_subtitle(&t("Voffice uses it after the next start."));
+    g.add(&row);
     page.add(&g);
 
     let g = adw::PreferencesGroup::builder().title(&*t("Saving")).build();
@@ -179,6 +200,14 @@ pub fn show(app: &adw::Application) {
     g.add(&every);
     page.add(&g);
 
+    page.add(&spelling());
+
+    let g = adw::PreferencesGroup::builder().title(&*t("Slide show")).build();
+    let two = adw::SwitchRow::builder().title(&*t("Presenter view with two screens")).subtitle(&*t("Your notes, the next slide and the time on your screen, the slides on the other one.")).active(get("presenter").as_deref() != Some("off")).build();
+    two.connect_active_notify(|r| set("presenter", if r.is_active() { "" } else { "off" }));
+    g.add(&two);
+    page.add(&g);
+
     let g = adw::PreferencesGroup::builder().title(&*t("About you")).build();
     let name = adw::EntryRow::builder().title(&*t("Your name")).text(get("author").unwrap_or_default()).build();
     name.set_show_apply_button(true);
@@ -208,6 +237,88 @@ pub fn show(app: &adw::Application) {
     d.present(app.active_window().as_ref());
 }
 
+/// The spell check: on or off, which languages, and the person's own words.
+fn spelling() -> adw::PreferencesGroup {
+    use crate::spelling;
+    let g = adw::PreferencesGroup::builder().title(&*t("Spelling")).build();
+    let on = adw::SwitchRow::builder().title(&*t("Mark wrong words while you type")).active(spelling::on()).build();
+    on.connect_active_notify(|r| spelling::turn(r.is_active()));
+    g.add(&on);
+    let there: Vec<String> = voffice_files::dictionaries::list().into_iter().map(|d| d.code).collect();
+    if there.is_empty() {
+        let sub = t("Install one with your software manager: search for “hunspell” and your language. You can also put the .aff and .dic files here:");
+        let dir = voffice_files::dictionaries::own_dir().unwrap_or_default();
+        g.add(&adw::ActionRow::builder().title(&*t("No dictionary found on this computer.")).subtitle(format!("{sub} {}", dir.display())).use_markup(false).subtitle_selectable(true).build());
+    } else {
+        let langs = adw::ExpanderRow::builder().title(&*t("Languages")).build();
+        let now = std::rc::Rc::new(std::cell::RefCell::new(spelling::languages(&there)));
+        let line = |l: &[String]| if l.is_empty() { t("None").into_owned() } else { l.iter().map(|c| spelling::name_of(c)).collect::<Vec<_>>().join(", ") };
+        langs.set_subtitle(&line(&now.borrow()));
+        for code in there {
+            let r = adw::SwitchRow::builder().title(spelling::name_of(&code)).active(now.borrow().contains(&code)).build();
+            let (now, row) = (now.clone(), langs.downgrade());
+            r.connect_active_notify(move |r| {
+                let mut n = now.borrow_mut();
+                n.retain(|c| *c != code);
+                if r.is_active() {
+                    n.push(code.clone());
+                }
+                spelling::set_languages(&n);
+                if let Some(l) = row.upgrade() {
+                    l.set_subtitle(&line(&n));
+                }
+            });
+            langs.add_row(&r);
+        }
+        g.add(&langs);
+    }
+    let own = adw::ExpanderRow::builder().title(&*t("My words")).build();
+    let words = voffice_files::dictionaries::own_words();
+    let count = |n: usize| format!("{n}");
+    own.set_subtitle(&count(words.len()));
+    let list = std::rc::Rc::new(std::cell::RefCell::new(words));
+    let add = adw::EntryRow::builder().title(&*t("Add a word")).show_apply_button(true).build();
+    own.add_row(&add);
+    let show = {
+        let (list, own) = (list.clone(), own.downgrade());
+        std::rc::Rc::new(move |w: String| {
+            let r = adw::ActionRow::builder().title(&w).use_markup(false).build();
+            let b = gtk::Button::builder().icon_name("user-trash-symbolic").valign(gtk::Align::Center).css_classes(["flat"]).build();
+            ui::name(&b, &format!("{}: {w}", t("Remove")));
+            let (list, own2, r2) = (list.clone(), own.clone(), r.downgrade());
+            b.connect_clicked(move |_| {
+                list.borrow_mut().retain(|x| *x != w);
+                let _ = spelling::set_own(list.borrow().clone());
+                if let (Some(own), Some(r)) = (own2.upgrade(), r2.upgrade()) {
+                    own.remove(&r);
+                    own.set_subtitle(&count(list.borrow().len()));
+                }
+            });
+            r.add_suffix(&b);
+            if let Some(own) = own.upgrade() {
+                own.add_row(&r);
+            }
+        })
+    };
+    list.borrow().iter().cloned().for_each(|w| show(w));
+    let own2 = own.downgrade();
+    add.connect_apply(move |r| {
+        let w = r.text().trim().to_string();
+        r.set_text("");
+        if w.is_empty() || list.borrow().contains(&w) {
+            return;
+        }
+        list.borrow_mut().push(w.clone());
+        let _ = spelling::set_own(list.borrow().clone());
+        if let Some(o) = own2.upgrade() {
+            o.set_subtitle(&count(list.borrow().len()));
+        }
+        show(w);
+    });
+    g.add(&own);
+    g
+}
+
 type Part = (&'static str, &'static [(&'static str, &'static str)]);
 
 const KEYS: [Part; 5] = [
@@ -222,6 +333,7 @@ const KEYS: [Part; 5] = [
             ("Print", "<Control>p"),
             ("Close the window", "<Control>w"),
             ("Quit", "<Control>q"),
+            ("Help", "F1"),
         ],
     ),
     (
@@ -264,6 +376,7 @@ const KEYS: [Part; 5] = [
             ("Footnote", "<Control><Alt>f"),
             ("Page break", "<Control>Return"),
             ("Record changes", "<Control><Shift>e"),
+            ("Check spelling and grammar", "F7"),
             ("Change case", "<Shift>F3"),
             ("Paste without formats", "<Control><Shift>v"),
         ],
@@ -288,6 +401,7 @@ const KEYS: [Part; 5] = [
         &[
             ("Start the slide show", "F5"),
             ("Start from this slide", "<Shift>F5"),
+            ("Show with notes in two windows", "<Alt>F5"),
             ("New slide", "<Control>m"),
             ("Duplicate", "<Control>d"),
             ("Move an object", "Left"),

@@ -355,7 +355,7 @@ impl SheetView {
         let cr = snap.append_cairo(&graphene::Rect::new(0.0, 0.0, w as f32, h as f32));
         let accent = 0xFF00_0000 | brand::now(brand::RED);
         let c = |p| 0xFF00_0000 | brand::now(p);
-        let look = Look { grid: 0xFFD9_D5CC, head: c(brand::PAPER), head_ink: c(brand::INK2), head_line: c(brand::RULE), frozen: c(brand::RULE_STRONG) };
+        let look = Look { grid: 0xFFD9_D5CC, head: c(brand::PAPER), head_ink: c(brand::INK2), head_line: c(brand::RULE), frozen: c(brand::RULE_STRONG), paper: false };
         {
             // A formula that is too deep for this stack is calculated again on a bigger one.
             let i = self.ed.borrow().wb.current;

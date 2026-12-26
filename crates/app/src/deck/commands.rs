@@ -9,7 +9,7 @@ use documents_core::slides::paint;
 use documents_core::slides::style::{Line, DASHES};
 use std::rc::Rc;
 
-const KEYS: [(&str, &str); 42] = [
+const KEYS: [(&str, &str); 43] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>x", "ed.cut"),
@@ -45,6 +45,7 @@ const KEYS: [(&str, &str); 42] = [
     ("F5", "ed.present"),
     ("<Shift>F5", "ed.present-here"),
     ("<Control>F5", "ed.present-here"),
+    ("<Alt>F5", "ed.present-notes"),
     ("<Control>Page_Down", "ed.slide-next"),
     ("<Control>Page_Up", "ed.slide-before"),
     ("<Alt>t", "ed.text-box"),
@@ -112,6 +113,24 @@ pub fn add(v: &Rc<DeckView>) {
     a.on("paste-plain", |v| v.paste(true));
     a.on("select-all", |v| {
         v.edit(|e| if e.text.is_some() { e.select_all_text() } else { e.select_all() });
+    });
+    a.with("spell-fix", |v, with| {
+        if let Some((line, r, _)) = v.wrong_word() {
+            v.edit(|e| {
+                e.set_caret((line, r.start), (line, r.end));
+                e.insert(with, 0);
+            });
+        }
+    });
+    a.on("spell-learn", |v| {
+        if let Some(e) = v.wrong_word().and_then(|w| crate::spelling::learn(&w.2).err()) {
+            v.host.say(&e);
+        }
+    });
+    a.on("spell-skip", |v| {
+        if let Some(w) = v.wrong_word() {
+            crate::spelling::skip(&w.2);
+        }
     });
     a.on("delete", |v| {
         if v.ed.borrow().text.is_some() {
@@ -226,9 +245,13 @@ pub fn add(v: &Rc<DeckView>) {
         v.edit(|e| e.step(0, documents_core::edit::deck::Touch::Slide, |e, i| e.set_hidden(i as i32, on)));
     });
     a.on("numbers-on", dialogs::numbers);
-    a.on("present", |v| show::start(v, 0));
+    a.on("present", |v| show::start(v, 0, show::Notes::Auto));
     a.on("present-here", |v| {
         let i = v.ed.borrow().slide();
-        show::start(v, i);
+        show::start(v, i, show::Notes::Auto);
+    });
+    a.on("present-notes", |v| {
+        let i = v.ed.borrow().slide();
+        show::start(v, i, show::Notes::Always);
     });
 }

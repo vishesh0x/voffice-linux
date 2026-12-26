@@ -5,6 +5,8 @@
 //! No GTK here, so everything can be tested without a display.
 
 pub mod cli;
+pub mod devices;
+pub mod dictionaries;
 pub mod disk;
 pub mod recent;
 

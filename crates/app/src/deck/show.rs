@@ -1,8 +1,10 @@
 //! The slide show: one slide on the whole screen, with transitions and animations.
 
+use super::presenter::{self, Presenter};
 use super::DeckView;
 use crate::canvas::Canvas;
-use crate::{strip, ui};
+use crate::i18n::t;
+use crate::{settings, strip, ui};
 use documents_core::slides::fx::{self, Layer, Timeline, TransitionKind};
 use documents_core::slides::model::Deck;
 use gtk::prelude::*;
@@ -13,7 +15,16 @@ use std::time::Instant;
 use voffice_draw::ink::Ink;
 use voffice_draw::slide as paint;
 
-struct Show {
+/// Where the presenter view shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Notes {
+    /// With two screens, when the person did not turn it off.
+    Auto,
+    /// Also with one screen: then the show is a window too, for example to share it in a call.
+    Always,
+}
+
+pub struct Show {
     me: Weak<Show>,
     deck: Deck,
     view: Weak<DeckView>,
@@ -33,9 +44,22 @@ struct Show {
     ticking: Cell<bool>,
     pointer: ui::Later,
     next: ui::Later,
+    presenter: RefCell<Option<Rc<Presenter>>>,
+    /// The show is on the second screen of the list, and the presenter view on the first.
+    screens: RefCell<Option<(gdk::Monitor, gdk::Monitor)>>,
+    ending: Cell<bool>,
 }
 
-pub fn start(v: &Rc<DeckView>, from: usize) {
+/// The screen for the show and the one for the speaker: the speaker keeps the screen with the document.
+fn screens(v: &DeckView) -> Option<(gdk::Monitor, gdk::Monitor)> {
+    let d = gdk::Display::default()?;
+    let all: Vec<gdk::Monitor> = d.monitors().iter::<gdk::Monitor>().flatten().collect();
+    let here = v.host.window().and_then(|w| w.surface()).and_then(|s| d.monitor_at_surface(&s)).or_else(|| all.first().cloned())?;
+    let other = all.into_iter().find(|m| *m != here)?;
+    Some((other, here))
+}
+
+pub fn start(v: &Rc<DeckView>, from: usize, notes: Notes) {
     v.edit(|e| e.stop_text());
     let deck = v.ed.borrow().deck().clone();
     // A show starts at a slide that is not hidden; if all are hidden, it shows them all.
@@ -68,12 +92,38 @@ pub fn start(v: &Rc<DeckView>, from: usize) {
         ticking: Cell::new(false),
         pointer: Default::default(),
         next: Default::default(),
+        presenter: Default::default(),
+        screens: Default::default(),
+        ending: Cell::new(false),
     });
     s.connect();
+    let two = screens(v).filter(|_| notes == Notes::Always || settings::get("presenter").as_deref() != Some("off"));
+    if two.is_some() || notes == Notes::Always {
+        let p = Presenter::new(&s.me, &v.host.window().and_then(|w| w.title()).unwrap_or_default());
+        p.win.set_application(win.application().as_ref());
+        s.presenter.replace(Some(p));
+    }
     s.enter(i, false);
-    win.fullscreen();
-    win.present();
-    s.canvas.grab_focus();
+    let has = s.presenter.borrow().clone();
+    if two.is_some() {
+        win.set_transient_for(None::<&gtk::Window>);
+        s.screens.replace(two);
+        s.put_on_screens();
+        win.present();
+    } else if has.is_some() {
+        win.set_transient_for(None::<&gtk::Window>);
+        win.set_decorated(true);
+        win.set_titlebar(Some(&adw::HeaderBar::new()));
+        win.set_default_size(960, 540);
+        win.present();
+    } else {
+        win.fullscreen();
+        win.present();
+    }
+    match has {
+        Some(p) => p.win.present(),
+        None => _ = s.canvas.grab_focus(),
+    }
     // The window keeps the show.
     let keep = RefCell::new(Some(s));
     win.connect_destroy(move |_| {
@@ -82,6 +132,74 @@ pub fn start(v: &Rc<DeckView>, from: usize) {
 }
 
 impl Show {
+    fn put_on_screens(&self) {
+        if let (Some((show, speaker)), Some(p)) = (&*self.screens.borrow(), &*self.presenter.borrow()) {
+            self.win.fullscreen_on_monitor(show);
+            p.win.fullscreen_on_monitor(speaker);
+        }
+    }
+
+    /// The show goes to the other screen, and the presenter view to the one of the show.
+    pub fn swap(&self) {
+        let old = self.screens.take();
+        self.screens.replace(old.map(|(a, b)| (b, a)));
+        self.put_on_screens();
+    }
+
+    pub fn end(&self) {
+        if !self.ending.replace(true) {
+            self.win.close();
+        }
+    }
+
+    /// Draws all windows of the show again.
+    fn refresh(&self) {
+        self.canvas.queue_draw();
+        let Some(p) = self.presenter.borrow().clone() else { return };
+        let i = self.slide.get();
+        let next = match self.coming() {
+            Some((n, _)) if n == i => t("Next step").into_owned(),
+            Some((n, _)) => format!("{}: {} {}", t("Next"), t("Slide"), n + 1),
+            None => t("Next: the end").into_owned(),
+        };
+        p.sync(i, self.deck.slides.len(), &self.deck.slides[i].notes, &next, &self.typed.borrow());
+    }
+
+    /// The slide and the step that the next click brings.
+    fn coming(&self) -> Option<(usize, u32)> {
+        if self.click.get() < self.line.borrow().clicks() {
+            return Some((self.slide.get(), self.click.get() + 1));
+        }
+        self.neighbour(1).map(|n| (n, 0))
+    }
+
+    /// The small pictures of the presenter view. They show each step as it is when nothing moves any more.
+    pub fn small(&self, snap: &gtk::Snapshot, vw: f64, vh: f64, coming: bool) {
+        let (w, h) = (f64::from(self.deck.w_pt.max(1.0)), f64::from(self.deck.h_pt.max(1.0)));
+        let k = ((vw - 2.0) / w).min((vh - 2.0) / h).max(0.01);
+        let (w, h) = (w * k, h * k);
+        let (x, y) = (if coming { 1.0 } else { ((vw - w) / 2.0).max(1.0) }, 1.0);
+        let cr = snap.append_cairo(&graphene::Rect::new(0.0, 0.0, vw as f32, vh as f32));
+        cr.fill_rect(x, y, w, h, 0xFF00_0000);
+        let step = if coming { self.coming() } else { Some((self.slide.get(), self.click.get())) };
+        let shown = match self.cover.get() {
+            0..=2 if coming => true,
+            0 => true,
+            _ => false,
+        };
+        if let Some((i, click)) = step.filter(|_| shown) {
+            cr.saved(|cr| {
+                cr.rectangle(x, y, w, h);
+                cr.clip();
+                cr.translate(x, y);
+                self.paint(cr, i, click, u32::MAX, w, h);
+            });
+        } else if self.cover.get() == 2 {
+            cr.fill_rect(x, y, w, h, 0xFFFF_FFFF);
+        }
+        presenter::frame(&cr, x, y, w, h);
+    }
+
     fn timeline(&self, i: usize) -> Timeline {
         let s = &self.deck.slides[i];
         let keys: Vec<u32> = s.shapes.iter().filter_map(|s| s.key).map(|k| k as u32).collect();
@@ -90,6 +208,7 @@ impl Show {
 
     /// Shows a slide. `done`: all of its animations have happened, as when the user goes back to it.
     fn enter(&self, i: usize, done: bool) {
+        self.typed.borrow_mut().clear();
         self.slide.set(i);
         let t = self.timeline(i);
         self.click.set(if done { t.clicks() } else { 0 });
@@ -99,6 +218,7 @@ impl Show {
         self.still.replace(None);
         self.plan();
         self.tick();
+        self.refresh();
         let words: Vec<String> = self.deck.slides[i].shapes.iter().map(documents_core::edit::deck::shape_words).filter(|t| !t.is_empty()).collect();
         self.canvas.update_property(&[gtk::accessible::Property::Label(&format!("Slide {}. {}", i + 1, words.join(". ")))]);
         self.canvas.announce(&words.join(". "), gtk::AccessibleAnnouncementPriority::Medium);
@@ -131,7 +251,7 @@ impl Show {
             if d > 0 {
                 self.cover.set(3);
                 self.from.replace(None);
-                self.canvas.queue_draw();
+                self.refresh();
             }
             return;
         };
@@ -145,13 +265,13 @@ impl Show {
         self.enter(to, done);
     }
 
-    fn forward(&self) {
+    pub fn forward(&self) {
         if self.cover.get() == 3 {
-            self.win.close();
+            self.end();
             return;
         }
         if self.cover.take() != 0 {
-            self.canvas.queue_draw();
+            self.refresh();
             return;
         }
         if self.from.take().is_some() {
@@ -164,14 +284,15 @@ impl Show {
             self.since.set(Instant::now());
             self.still.replace(None);
             self.tick();
+            self.refresh();
             return;
         }
         self.change(1, true);
     }
 
-    fn back(&self) {
+    pub fn back(&self) {
         if self.cover.take() != 0 {
-            self.canvas.queue_draw();
+            self.refresh();
             return;
         }
         self.from.replace(None);
@@ -179,7 +300,7 @@ impl Show {
             self.click.set(self.click.get() - 1);
             self.since.set(Instant::now() - std::time::Duration::from_secs(3600));
             self.still.replace(None);
-            self.canvas.queue_draw();
+            self.refresh();
         } else {
             self.change(-1, false);
         }
@@ -368,11 +489,11 @@ impl Show {
 
     // ---------------------------------------------------------------- input
 
-    fn key(&self, key: gdk::Key) -> bool {
+    pub fn key(&self, key: gdk::Key) -> bool {
         use gdk::Key as K;
         if let Some(d) = key.to_unicode().filter(char::is_ascii_digit) {
             self.typed.borrow_mut().push(d);
-            self.canvas.queue_draw();
+            self.refresh();
             return true;
         }
         let typed = std::mem::take(&mut *self.typed.borrow_mut());
@@ -382,7 +503,7 @@ impl Show {
                     self.cover.set(0);
                     self.jump(i, false, false);
                 }
-                self.canvas.queue_draw();
+                self.refresh();
             }
             K::Right | K::Down | K::Page_Down | K::space | K::Return | K::KP_Enter | K::n | K::N => self.forward(),
             K::Left | K::Up | K::Page_Up | K::BackSpace | K::p | K::P => self.back(),
@@ -400,15 +521,16 @@ impl Show {
             }
             K::b | K::B | K::period => self.cover(1),
             K::w | K::W | K::comma => self.cover(2),
-            K::Escape | K::q | K::F5 => self.win.close(),
+            K::Escape | K::q | K::F5 => self.end(),
+            _ if !typed.is_empty() => self.refresh(),
             _ => return false,
         }
         true
     }
 
-    fn cover(&self, k: u8) {
+    pub fn cover(&self, k: u8) {
         self.cover.set(if self.cover.get() == k { 0 } else { k });
-        self.canvas.queue_draw();
+        self.refresh();
     }
 
     fn connect(self: &Rc<Show>) {
@@ -465,6 +587,10 @@ impl Show {
         self.win.connect_close_request(move |_| {
             if let Some(s) = me.upgrade() {
                 s.next.stop();
+                s.ending.set(true);
+                if let Some(p) = s.presenter.take() {
+                    p.win.destroy();
+                }
                 if let Some(v) = s.view.upgrade() {
                     v.go_slide(s.slide.get());
                     v.canvas.grab_focus();

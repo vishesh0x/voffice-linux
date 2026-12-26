@@ -113,7 +113,7 @@ impl Tools {
                 ("Large first letter", "ed.drop-cap"),
                 ("Clear formats", "ed.clear"),
                 ("", ""),
-                ("Check grammar and words…", "ed.check"),
+                ("Check spelling and grammar…", "ed.check"),
                 ("Word count…", "ed.count"),
             ],
         );
@@ -125,6 +125,7 @@ impl Tools {
                 ("Centre", "ed.align::1"),
                 ("Align right", "ed.align::2"),
                 ("Justify", "ed.align::3"),
+                ("Text from right to left", "ed.right-to-left"),
                 ("Line spacing", ""),
                 ("As in the style", "ed.line::0"),
                 ("Single", "ed.line::1"),
@@ -141,6 +142,7 @@ impl Tools {
             &[
                 ("Picture…", "ed.picture"),
                 ("Text box…", "ed.text-box"),
+                ("Equation…", "ed.equation"),
                 ("Link…", "ed.link"),
                 ("", ""),
                 ("Comment…", "ed.comment"),
@@ -154,6 +156,7 @@ impl Tools {
                 ("", ""),
                 ("Header and footer…", "ed.headers"),
                 ("Page setup…", "ed.page-setup"),
+                ("Mail merge…", "ed.merge"),
             ],
         );
         let me = Rc::downgrade(v);
@@ -233,6 +236,7 @@ impl Tools {
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
         col.append(&root);
         col.append(&review);
+        col.append(&v.merge.root);
         Tools { root: col.upcast(), style, font, size, align, table, picture, review }
     }
 
@@ -264,7 +268,8 @@ impl Tools {
         ui::set_choice(g, "style", &id);
         ui::set_on(g, "bullets", p.style == PStyle::Bullet);
         ui::set_on(g, "numbers", p.style == PStyle::Number);
-        let align = if p.align != 0 { p.align } else { look.align };
+        let align = e.side();
+        ui::set_on(g, "right-to-left", e.is_right_to_left());
         ui::set_choice(g, "align", &align.to_string());
         let icon = ["format-justify-left-symbolic", "format-justify-center-symbolic", "format-justify-right-symbolic", "format-justify-fill-symbolic"][align.clamp(0, 3) as usize];
         if self.align.icon_name().as_deref() != Some(icon) {

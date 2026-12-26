@@ -2,12 +2,14 @@
 
 use super::panel::author;
 use super::WordView;
+use crate::i18n::t;
 use crate::ui;
 use adw::prelude::*;
 use documents_core::doc::{PageSetup, Run};
-use gtk::glib;
+use gtk::{gio, glib};
 use std::rc::Rc;
 use documents_core::edit::word::Kind;
+use voffice_draw::word::Pos;
 
 fn go(f: impl std::future::Future<Output = ()> + 'static) {
     glib::spawn_future_local(f);
@@ -379,105 +381,245 @@ pub fn paragraph(v: &Rc<WordView>) {
     d.present(Some(&v.canvas));
 }
 
-/// Spelling and grammar, as far as the core can do it offline: the core has
-/// a grammar and style checker and a small thesaurus, but no spell
-/// dictionary (Android uses the system one), so wrong spellings are not
-/// marked here. That gap is named in the dialog instead of hidden.
+/// The spelling, the grammar and style, and other words for the word at the caret, in one dialog. After each step the
+/// dialog looks again, so that no place in it is out of date.
 pub fn check(v: &Rc<WordView>) {
-    use crate::i18n::t;
-    use documents_core::docs::{grammar, thesaurus};
-    use voffice_draw::word::{Addr, Pos};
-
-    // (paragraph, byte start, byte end, message, first suggestion)
-    let mut issues: Vec<(usize, usize, usize, String, Option<String>)> = Vec::new();
-    let (word, word_range) = {
+    let d = adw::Dialog::builder().title(&*t("Check the document")).content_width(560).content_height(620).build();
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    d.set_child(Some(&tv));
+    // The word that a person asks about stays the same while the dialog is open.
+    let (word, range) = {
         let e = v.ed.borrow();
-        for (i, p) in e.doc.paras.iter().enumerate() {
-            if p.is_block() {
-                continue;
-            }
-            let text = p.text();
-            for issue in grammar::check(&text, crate::i18n::code()) {
-                let byte = |at: u32| documents_core::edit::text::bytes(&text, at as usize);
-                issues.push((i, byte(issue.start), byte(issue.end), issue.message, issue.suggestions.into_iter().next()));
-            }
-        }
-        // The word at the caret, or the selected word, for the thesaurus.
         let (a, b) = e.range();
-        if a.at == b.at && a.off < b.off {
-            let text = e.text_at(&a.at);
-            let w = text.get(a.off..b.off).unwrap_or("").trim().to_string();
-            (w, Some((a, b)))
-        } else {
-            let text = e.text_at(&a.at);
-            let (s, en) = documents_core::edit::text::word_at(&text, a.off.min(text.len()));
-            (text.get(s..en).unwrap_or("").to_string(), Some((Pos::new(a.at, s), Pos::new(a.at, en))))
-        }
+        let text = e.text_at(&a.at);
+        let (s, n) = if a.at == b.at && a.off < b.off { (a.off, b.off) } else { documents_core::edit::text::word_at(&text, a.off.min(text.len())) };
+        (text.get(s..n).unwrap_or("").trim().to_string(), (Pos::new(a.at, s), Pos::new(a.at, n)))
     };
-    let synonyms = thesaurus::synonyms(&word);
+    fill_check(v, &d, &tv, &Rc::new((word, range)));
+    d.present(Some(&v.canvas));
+}
 
-    let page = adw::PreferencesPage::new();
-    let g = adw::PreferencesGroup::builder()
-        .title(&*t("Grammar and style"))
-        .description(&*t("Spelling is not checked yet: Voffice has no dictionary of its own on Linux."))
-        .build();
-    if issues.is_empty() {
-        g.add(&adw::ActionRow::builder().title(&*t("Nothing found.")).build());
-    }
-    let d = adw::Dialog::builder().title(&*t("Check")).content_width(520).content_height(560).build();
-    for (para, start, end, message, suggestion) in issues.into_iter().take(50) {
-        let row = adw::ActionRow::builder().title(&message).subtitle(format!("{} {}", t("Paragraph"), para + 1)).build();
-        if let Some(fix) = suggestion {
-            let b = gtk::Button::builder().label(&fix).valign(gtk::Align::Center).build();
-            let (me, d2) = (v.clone(), d.clone());
-            b.connect_clicked(move |_| {
-                me.edit(|e| {
-                    e.select(Pos::new(Addr::body(para), start), Pos::new(Addr::body(para), end));
-                    e.insert(&fix, Kind::Other);
-                });
-                me.host.say(&t("Fixed. Run the check again for the rest."));
-                d2.close();
+type Asked = Rc<(String, (Pos, Pos))>;
+
+/// How many rows a part of the dialog shows. The next ones come when the first ones are done.
+const ROWS: usize = 40;
+
+fn fill_check(v: &Rc<WordView>, d: &adw::Dialog, tv: &adw::ToolbarView, asked: &Asked) {
+    let again = {
+        let (v, d, tv, asked) = (Rc::downgrade(v), d.downgrade(), tv.downgrade(), asked.clone());
+        Rc::new(move || {
+            let me = (v.clone(), d.clone(), tv.clone(), asked.clone());
+            // Later: the button that asks for it is in the page that goes.
+            glib::idle_add_local_once(move || {
+                if let (Some(v), Some(d), Some(tv)) = (me.0.upgrade(), me.1.upgrade(), me.2.upgrade()) {
+                    fill_check(&v, &d, &tv, &me.3);
+                }
             });
-            row.add_suffix(&b);
-        }
-        g.add(&row);
-    }
-    page.add(&g);
-    if !word.is_empty() {
-        let g = adw::PreferencesGroup::builder().title(format!("{} “{word}”", t("Other words for"))).build();
-        if synonyms.is_empty() {
-            g.add(&adw::ActionRow::builder().title(&*t("The thesaurus does not know this word.")).build());
-        }
-        for syn in synonyms {
-            let row = adw::ActionRow::builder().title(&syn).build();
-            if let Some((a, b)) = word_range {
-                let btn = gtk::Button::builder().label(&*t("Use")).valign(gtk::Align::Center).build();
-                let (me, d2) = (v.clone(), d.clone());
-                btn.connect_clicked(move |_| {
-                    me.edit(|e| {
-                        e.select(a, b);
-                        e.insert(&syn, Kind::Other);
-                    });
-                    d2.close();
-                });
-                row.add_suffix(&btn);
-            }
-            g.add(&row);
-        }
+        })
+    };
+    let page = adw::PreferencesPage::new();
+    page.add(&spelling_part(v, d, &again));
+    page.add(&grammar_part(v, d, &again));
+    if let Some(g) = words_part(v, d, asked) {
         page.add(&g);
     }
-    let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
-    let close = gtk::Button::with_label(&t("Close"));
-    let d2 = d.clone();
-    close.connect_clicked(move |_| {
-        d2.close();
-    });
-    bar.pack_end(&close);
-    let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&bar);
     tv.set_content(Some(&page));
-    d.set_child(Some(&tv));
-    d.present(Some(&v.canvas));
+}
+
+fn row(title: &str, sub: &str) -> adw::ActionRow {
+    adw::ActionRow::builder().title(title).subtitle(sub).use_markup(false).build()
+}
+
+fn small_button(label: &str, tip: &str, f: impl Fn() + 'static) -> gtk::Button {
+    let b = gtk::Button::builder().label(label).tooltip_text(tip).valign(gtk::Align::Center).build();
+    b.connect_clicked(move |_| f());
+    b
+}
+
+/// The words before and after a place, for a person who must know which one it is.
+fn around(text: &str, r: &std::ops::Range<usize>) -> String {
+    let before: String = text[..r.start].chars().rev().take(28).collect::<Vec<_>>().into_iter().rev().collect();
+    let after: String = text[r.end..].chars().take(28).collect();
+    let cut = |n: usize, s: &str| if s.chars().count() < n { "" } else { "…" };
+    format!("{}{before}{}{after}{}", cut(28, &before), &text[r.clone()], cut(28, &after)).replace(['\n', '\t', '\u{b}'], " ")
+}
+
+fn go_to(v: &WordView, a: Pos, b: Pos) {
+    v.ed.borrow_mut().select(a, b);
+    v.moved();
+}
+
+fn spelling_part(v: &Rc<WordView>, d: &adw::Dialog, again: &Rc<impl Fn() + 'static>) -> adw::PreferencesGroup {
+    use crate::spelling;
+    let g = adw::PreferencesGroup::builder().title(&*t("Spelling")).build();
+    if !spelling::ready() {
+        let (title, sub) = if !spelling::on() {
+            (t("The spell check is off."), t("You can turn it on in the settings."))
+        } else if voffice_files::dictionaries::list().is_empty() {
+            (t("No dictionary found on this computer."), t("Install one with your software manager: search for “hunspell” and your language."))
+        } else {
+            (t("No language is chosen."), t("Choose one in the settings."))
+        };
+        let r = row(&title, &sub);
+        if !spelling::on() {
+            let again = again.clone();
+            r.add_suffix(&small_button(&t("Turn on"), "", move || {
+                let again = again.clone();
+                let once = std::cell::Cell::new(true);
+                spelling::watch(move || {
+                    if once.replace(false) {
+                        again();
+                    }
+                    false
+                });
+                spelling::turn(true);
+            }));
+        }
+        g.add(&r);
+        return g;
+    }
+    // Each wrong word one time, in the order of the document, with its first place and how many there are.
+    let mut list: Vec<(String, Pos, Pos, String, usize)> = Vec::new();
+    let mut at = std::collections::HashMap::new();
+    for (a, text) in v.ed.borrow().texts() {
+        for r in spelling::faults(&text).iter() {
+            let i = *at.entry(text[r.clone()].to_string()).or_insert_with(|| {
+                list.push((text[r.clone()].to_string(), Pos::new(a, r.start), Pos::new(a, r.end), around(&text, r), 0));
+                list.len() - 1
+            });
+            list[i].4 += 1;
+        }
+    }
+    if list.is_empty() {
+        g.add(&row(&t("No wrong word found."), ""));
+        return g;
+    }
+    let more = list.len().saturating_sub(ROWS);
+    for (word, a, b, near, n) in list.into_iter().take(ROWS) {
+        let r = row(&if n > 1 { format!("{word}  ×{n}") } else { word.clone() }, &near);
+        r.set_activatable(true);
+        r.set_tooltip_text(Some(&t("Show it in the document")));
+        let (me, d2) = (Rc::downgrade(v), d.downgrade());
+        r.connect_activated(move |_| {
+            if let (Some(v), Some(d)) = (me.upgrade(), d2.upgrade()) {
+                go_to(&v, a, b);
+                d.close();
+            }
+        });
+        let near = spelling::suggest(&word, 5);
+        let menu = gio::Menu::new();
+        let acts = gio::SimpleActionGroup::new();
+        let (me, w, again2) = (Rc::downgrade(v), word.clone(), again.clone());
+        let change = move |with: &str| {
+            if let Some(v) = me.upgrade() {
+                v.edit(|e| e.replace_all(&w, with, true, true));
+                again2();
+            }
+        };
+        ui::action_with(&acts, "change", change.clone());
+        let (me, w, again2) = (Rc::downgrade(v), word.clone(), again.clone());
+        ui::action(&acts, "learn", move || {
+            if let (Some(v), Err(e)) = (me.upgrade(), spelling::learn(&w)) {
+                v.host.say(&e);
+            }
+            again2();
+        });
+        let (w, again2) = (word.clone(), again.clone());
+        ui::action(&acts, "skip", move || {
+            spelling::skip(&w);
+            again2();
+        });
+        r.insert_action_group("row", Some(&acts));
+        if let Some(first) = near.first().cloned() {
+            let tip = if n > 1 { t("Change it in all places") } else { t("Change it") };
+            r.add_suffix(&small_button(&first.clone(), &tip, move || change(&first)));
+        }
+        let part = gio::Menu::new();
+        for w in near.iter().skip(1) {
+            let item = gio::MenuItem::new(Some(&w.replace('_', "__")), None);
+            item.set_action_and_target_value(Some("row.change"), Some(&w.to_variant()));
+            part.append_item(&item);
+        }
+        menu.append_section(None, &part);
+        menu.append_section(None, &ui::menu(&[("Add to my words", "row.learn"), ("Ignore this word", "row.skip")]));
+        let b = gtk::MenuButton::builder().icon_name("view-more-symbolic").menu_model(&menu).valign(gtk::Align::Center).css_classes(["flat"]).build();
+        ui::name(&b, &format!("{}: {word}", t("More for this word")));
+        r.add_suffix(&b);
+        g.add(&r);
+    }
+    if more > 0 {
+        g.add(&row(&format!("{} {more}", t("Other wrong words, shown when these are done:")), ""));
+    }
+    g
+}
+
+fn grammar_part(v: &Rc<WordView>, d: &adw::Dialog, again: &Rc<impl Fn() + 'static>) -> adw::PreferencesGroup {
+    let g = adw::PreferencesGroup::builder().title(&*t("Grammar and style")).build();
+    let mut any = false;
+    let texts = v.ed.borrow().texts();
+    let issues = texts.iter().flat_map(|(at, text)| documents_core::docs::grammar::check(text, crate::i18n::code()).into_iter().map(move |i| (at, text, i)));
+    for (at, text, issue) in issues.take(ROWS) {
+        any = true;
+        let byte = |n: u32| documents_core::edit::text::bytes(text, n as usize);
+        let (a, b) = (Pos::new(*at, byte(issue.start)), Pos::new(*at, byte(issue.end)));
+        let r = row(&issue.message, &around(text, &(a.off..b.off.max(a.off))));
+        r.set_activatable(true);
+        r.set_tooltip_text(Some(&t("Show it in the document")));
+        let (me, d2) = (Rc::downgrade(v), d.downgrade());
+        r.connect_activated(move |_| {
+            if let (Some(v), Some(d)) = (me.upgrade(), d2.upgrade()) {
+                go_to(&v, a, b);
+                d.close();
+            }
+        });
+        if let Some(fix) = issue.suggestions.into_iter().next() {
+            let (me, again) = (Rc::downgrade(v), again.clone());
+            r.add_suffix(&small_button(&fix.clone(), &t("Change it"), move || {
+                if let Some(v) = me.upgrade() {
+                    v.edit(|e| {
+                        e.select(a, b);
+                        e.insert(&fix, Kind::Other);
+                    });
+                    again();
+                }
+            }));
+        }
+        g.add(&r);
+    }
+    if !any {
+        g.add(&row(&t("Nothing found."), ""));
+    }
+    g
+}
+
+fn words_part(v: &Rc<WordView>, d: &adw::Dialog, asked: &Asked) -> Option<adw::PreferencesGroup> {
+    let (word, (a, b)) = &**asked;
+    // After another step the word can be at another place: then there is nothing to change.
+    let still = a.at == b.at && v.ed.borrow().text_at(&a.at).get(a.off..b.off).is_some_and(|w| w.trim() == word);
+    if word.is_empty() || !still {
+        return None;
+    }
+    let g = adw::PreferencesGroup::builder().title(glib::markup_escape_text(&format!("{} “{word}”", t("Other words for")))).build();
+    let same = documents_core::docs::thesaurus::synonyms(word);
+    if same.is_empty() {
+        g.add(&row(&t("The thesaurus does not know this word."), ""));
+    }
+    for syn in same {
+        let r = row(&syn, "");
+        let (me, d2, a, b) = (Rc::downgrade(v), d.downgrade(), *a, *b);
+        r.add_suffix(&small_button(&t("Use"), "", move || {
+            if let (Some(v), Some(d)) = (me.upgrade(), d2.upgrade()) {
+                v.edit(|e| {
+                    e.select(a, b);
+                    e.insert(&syn, Kind::Other);
+                });
+                d.close();
+            }
+        }));
+        g.add(&r);
+    }
+    Some(g)
 }
 
 /// Word count for the whole document, and for the selection when there is

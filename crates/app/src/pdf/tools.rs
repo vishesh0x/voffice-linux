@@ -28,13 +28,14 @@ pub const DOCUMENT: &[(&str, &str)] = &[
     ("Fix the marks on the pages…", "ed.flatten"),
     ("Convert to PDF/A", "ed.archive"),
     ("", ""),
+    ("Remove parts for good…", "ed.redact"),
     ("Title and author…", "ed.metadata"),
     ("Check the signatures", "ed.verify"),
 ];
 
 const SHAPES: &[(&str, &str)] = &[("Line", "ed.tool::line"), ("Arrow", "ed.tool::arrow"), ("Box", "ed.tool::box"), ("Ellipse", "ed.tool::ellipse")];
 
-pub const TOOLS: [(&str, Tool); 11] = [
+pub const TOOLS: [(&str, Tool); 12] = [
     ("select", Tool::Select),
     ("pen", Tool::Pen),
     ("marker", Tool::Marker),
@@ -46,6 +47,7 @@ pub const TOOLS: [(&str, Tool); 11] = [
     ("text", Tool::Text),
     ("note", Tool::Note),
     ("sign", Tool::Sign),
+    ("redact", Tool::Redact),
 ];
 
 pub struct Tools {
@@ -98,7 +100,7 @@ impl Tools {
 
     pub fn sync(&self, v: &PdfView) {
         let t = v.tool.get();
-        self.draw.set_sensitive(!matches!(t, Tool::Select | Tool::Note | Tool::Sign | Tool::Eraser));
+        self.draw.set_sensitive(!matches!(t, Tool::Select | Tool::Note | Tool::Sign | Tool::Eraser | Tool::Redact));
         let on = matches!(t, Tool::Line | Tool::Arrow | Tool::Box | Tool::Ellipse);
         if on { self.shapes.add_css_class("on") } else { self.shapes.remove_css_class("on") }
         let id = TOOLS.iter().find(|x| x.1 == t).map_or("select", |x| x.0);

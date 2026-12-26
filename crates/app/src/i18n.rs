@@ -12,7 +12,7 @@
 //!
 //! The language comes from `LANGUAGE`, then `LC_ALL`, `LC_MESSAGES`, `LANG`
 //! (first entry that names a shipped catalogue wins). `VOFFICE_LANG`
-//! overrides all of them, for testing. English is the source language and
+//! overrides all of them, for testing, and the setting `language` comes after it. English is the source language and
 //! needs no catalogue; a missing entry falls back to the English text, so a
 //! half-translated catalogue can never break the interface.
 
@@ -41,9 +41,10 @@ static LANG: OnceLock<Lang> = OnceLock::new();
 
 fn lang() -> &'static Lang {
     LANG.get_or_init(|| {
-        let wanted = ["VOFFICE_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
-            .iter()
-            .filter_map(|k| std::env::var(k).ok())
+        let own = std::env::var("VOFFICE_LANG").ok().or_else(|| crate::settings::get("language"));
+        let wanted = own
+            .into_iter()
+            .chain(["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| std::env::var(k).ok()))
             .collect::<Vec<_>>()
             .join(":");
         let code = pick(&wanted);

@@ -67,6 +67,10 @@ pub fn add(v: &Rc<PdfView>) {
         }
     });
     a.on("sign", dialogs::sign);
+    a.on("redact", super::redact::start);
+    a.on("redact-find", super::redact::find);
+    a.on("redact-clear", |v| super::redact::clear(v));
+    a.on("redact-now", super::redact::now);
     a.with("turn", |v, d| {
         let l = pages(v);
         v.edit(|e| e.rotate(&l, d.parse().unwrap_or(90)));

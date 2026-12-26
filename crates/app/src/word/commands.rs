@@ -159,8 +159,9 @@ pub fn add(v: &Rc<WordView>) {
     on(v, "outdent", |v| v.edit(|e| e.indent(false)));
     choice(v, "align", "0", |v, x| {
         let a = x.parse().unwrap_or(0);
-        v.edit(|e| e.format_paras(Kind::Other, |p| p.align = a));
+        v.edit(|e| e.set_side(a));
     });
+    switch(v, "right-to-left", |v| v.edit(|e| { let on = !e.is_right_to_left(); e.set_right_to_left(on) }));
     choice(v, "line", "0", |v, x| {
         let k: f32 = x.parse().unwrap_or(0.0);
         v.edit(|e| e.format_paras(Kind::Other, |p| p.set_line((k > 0.0).then_some(k))));
@@ -265,6 +266,23 @@ pub fn add(v: &Rc<WordView>) {
     on(v, "page-setup", dialogs::page_setup);
     on(v, "paragraph", dialogs::paragraph);
     on(v, "check", dialogs::check);
+    on(v, "equation", super::equation::open);
+    let me = Rc::downgrade(v);
+    ui::action_with(&v.actions, "spell-fix", move |w| {
+        if let Some(v) = me.upgrade() {
+            v.fix_wrong(w);
+        }
+    });
+    on(v, "spell-learn", |v| {
+        if let Some(e) = v.wrong_word().and_then(|w| crate::spelling::learn(&w).err()) {
+            v.host.say(&e);
+        }
+    });
+    on(v, "spell-skip", |v| {
+        if let Some(w) = v.wrong_word() {
+            crate::spelling::skip(&w);
+        }
+    });
     on(v, "count", dialogs::count);
     on(v, "date", |v| {
         if let Some(t) = glib::DateTime::now_local().ok().and_then(|d| d.format("%-d %B %Y").ok()) {

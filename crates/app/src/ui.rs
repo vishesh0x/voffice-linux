@@ -73,6 +73,16 @@ pub fn menu(items: &[(&str, &str)]) -> gio::Menu {
     m
 }
 
+/// Runs `f` at a click, as long as `me` is there.
+pub fn on_click<V: 'static>(b: &gtk::Button, me: &std::rc::Weak<V>, f: impl Fn(&Rc<V>) + 'static) {
+    let me = me.clone();
+    b.connect_clicked(move |_| {
+        if let Some(v) = me.upgrade() {
+            f(&v);
+        }
+    });
+}
+
 pub fn separator() -> gtk::Separator {
     gtk::Separator::new(gtk::Orientation::Vertical)
 }
@@ -316,6 +326,30 @@ pub fn context_menu(w: &impl IsA<gtk::Widget>, x: f64, y: f64, m: &gio::Menu) {
         glib::idle_add_local_once(move || p.unparent());
     });
     p.popup();
+}
+
+/// Draws the wavy line under a wrong word; `step` is the height of a wave.
+pub fn wave(snap: &gtk::Snapshot, x: f64, y: f64, width: f64, step: f64) {
+    wave_on(&snap.append_cairo(&gtk::graphene::Rect::new((x - 1.0) as f32, (y - step) as f32, (width + 2.0) as f32, (step * 3.0) as f32)), x, y, width, step);
+}
+
+pub fn wave_on(cr: &gtk::cairo::Context, x: f64, y: f64, width: f64, step: f64) {
+    let _ = cr.save();
+    // This red is on the paper, which is white in the dark look too. A mark in the accent colour would read as a selection.
+    cr.set_source_rgb(0.84, 0.05, 0.12);
+    cr.set_line_width((step * 0.55).max(1.0));
+    cr.rectangle(x, y - step, width, step * 3.0);
+    cr.clip();
+    cr.move_to(x, y + step * 0.5);
+    let (mut at, mut up) = (x, true);
+    while at < x + width {
+        let to = if up { y - step * 0.35 } else { y + step * 1.35 };
+        cr.curve_to(at + step * 0.6, to, at + step * 0.9, to, at + step * 1.5, y + step * 0.5);
+        at += step * 1.5;
+        up = !up;
+    }
+    let _ = cr.stroke();
+    let _ = cr.restore();
 }
 
 /// Runs a function once, a short time after the last call.

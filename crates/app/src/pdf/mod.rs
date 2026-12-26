@@ -4,6 +4,7 @@ mod commands;
 mod dialogs;
 mod fields;
 mod panel;
+mod redact;
 pub mod render;
 mod tools;
 
@@ -42,6 +43,8 @@ pub enum Tool {
     Text,
     Note,
     Sign,
+    /// Marks areas that go for good.
+    Redact,
 }
 
 pub struct PdfView {
@@ -71,6 +74,7 @@ pub struct PdfView {
     /// A picture of a signature that waits for its place: straight RGBA, width, height.
     pub signature: RefCell<Option<(Vec<u8>, u32, u32)>>,
     fields: fields::Fields,
+    pub areas: redact::Areas,
     tools: RefCell<Option<tools::Tools>>,
     pub panel: RefCell<Option<panel::Panel>>,
     hits: RefCell<Vec<(At, At)>>,
@@ -93,7 +97,7 @@ impl PdfView {
             overlay,
             strip: Default::default(),
             sizes: RefCell::new(sizes),
-            mode: Cell::new(Zoom::Percent(100.0)),
+            mode: Cell::new(crate::settings::first_zoom()),
             worker: RefCell::new(None),
             file: Cell::new(1),
             tiles: Default::default(),
@@ -108,6 +112,7 @@ impl PdfView {
             mark: RefCell::new(None),
             signature: RefCell::new(None),
             fields: fields::Fields::default(),
+            areas: Default::default(),
             tools: RefCell::new(None),
             panel: RefCell::new(None),
             hits: Default::default(),
@@ -125,6 +130,7 @@ impl PdfView {
         v.worker.replace(Some(w));
         v.connect();
         fields::connect(&v);
+        v.overlay.add_overlay(&redact::add_bar(&v));
         commands::add(&v);
         v.tools.replace(Some(tools::Tools::new(&v)));
         v.panel.replace(Some(panel::Panel::new(&v)));
@@ -247,6 +253,8 @@ impl PdfView {
         self.mark.replace(None);
         if pages {
             self.fields.now.set(None);
+            // The marks belong to other pages now.
+            self.areas.list.borrow_mut().clear();
         }
         self.set_strip();
         self.sync();
@@ -262,6 +270,7 @@ impl PdfView {
             t.sync(self);
         }
         fields::place(self);
+        redact::sync(self);
         self.canvas.queue_draw();
         self.host.folio();
     }
@@ -401,6 +410,7 @@ impl PdfView {
             cr.frame_rect(q.0 - 3.0, q.1 - 3.0, q.2 + 6.0, q.3 + 6.0, 2.0, red);
         }
         drop(e);
+        redact::draw(self, &cr, &vis, red);
         if let Some((p, pts)) = &*self.stroke.borrow() {
             self.draw_stroke(&cr, *p, pts);
         }
@@ -492,8 +502,9 @@ impl PdfView {
             Tool::Note => return dialogs::note(self, p, cx, cy),
             Tool::Text => return dialogs::text(self, p, cx, cy),
             Tool::Sign => return self.place_signature(p, cx, cy),
-            _ => {
-                self.stroke.replace(Some((p, vec![(cx, cy)])));
+            t => {
+                let at = if t == Tool::Redact { (fx.clamp(0.0, 1.0), fy.clamp(0.0, 1.0)) } else { (cx, cy) };
+                self.stroke.replace(Some((p, vec![at])));
                 return;
             }
         }
@@ -582,6 +593,9 @@ impl PdfView {
         let far = (first.0 - last.0).abs() + (first.1 - last.1).abs() > 0.004;
         let base = NewAnnot { width: self.width.get(), rgb: self.ink.get(), ..Default::default() };
         let flat = |l: &[(f32, f32)]| l.iter().flat_map(|q| [q.0, q.1]).collect::<Vec<f32>>();
+        if tool == Tool::Redact {
+            return redact::drawn(self, p, first, last, far);
+        }
         let rect = (first.0.min(last.0), first.1.min(last.1), first.0.max(last.0), first.1.max(last.1));
         let a = match tool {
             Tool::Pen => NewAnnot { kind: AnnotKind::Ink, points: flat(&thin(&pts)), ..base },
@@ -828,7 +842,7 @@ impl PdfView {
             items.extend([("Edit the comment…", "ed.mark-edit"), ("Delete the mark", "ed.mark-delete"), ("", "")]);
         }
         if self.ed.borrow().has_selection() {
-            items.extend([("Copy", "ed.copy"), ("Highlight", "ed.highlight"), ("Underline", "ed.underline"), ("Strike out", "ed.strike"), ("", "")]);
+            items.extend([("Copy", "ed.copy"), ("Highlight", "ed.highlight"), ("Underline", "ed.underline"), ("Strike out", "ed.strike"), ("Mark to remove for good", "ed.redact"), ("", "")]);
         }
         items.extend([("Select all", "ed.select-all"), ("Copy the page as a picture", "ed.copy-page"), ("", "")]);
         items.extend(tools::PAGE);

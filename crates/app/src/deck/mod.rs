@@ -2,6 +2,7 @@
 
 mod commands;
 mod dialogs;
+mod presenter;
 mod show;
 mod thumbs;
 mod tools;
@@ -157,6 +158,8 @@ impl DeckView {
         v.thumbs.replace(Some(thumbs::Thumbs::new(&v)));
         v.show_notes();
         v.sync();
+        let me = v.me.clone();
+        crate::spelling::watch(move || me.upgrade().inspect(|v| v.canvas.queue_draw()).is_some());
         v
     }
 
@@ -421,6 +424,9 @@ impl DeckView {
             if a != b {
                 self.paint_text_range(cr, sh, p, k, a, b, if focus { 0x4CC4_421A } else { 0x2CC4_421A });
             }
+            if let Some(sh) = sh.filter(|_| crate::spelling::ready()) {
+                self.paint_waves(cr, sh, p, k, (a == b).then_some(b));
+            }
             if let Some(sh) = sh {
                 cr.saved(|cr| {
                     turn(cr, sh, p);
@@ -509,6 +515,37 @@ impl DeckView {
                 }
             }
         });
+    }
+
+    /// The wavy lines under the wrong words of the text that a person edits. The word with the caret waits until it is done.
+    fn paint_waves(&self, cr: &gtk::cairo::Context, sh: &SShape, p: (f64, f64, f64, f64), k: f64, caret: Option<(usize, usize)>) {
+        cr.saved(|cr| {
+            turn(cr, sh, p);
+            let (x, y) = (p.0 + f64::from(sh.x) * p.2, p.1 + f64::from(sh.y) * p.3);
+            let l = slide_text::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
+            turn_text(cr, sh, p, k);
+            for (i, (line, ln)) in l.iter().zip(&sh.lines).enumerate() {
+                for w in crate::spelling::faults(ln.words()).iter() {
+                    if caret.is_some_and(|c| c.0 == i && c.1 == w.end) {
+                        continue;
+                    }
+                    for q in line.boxes(w.start, w.end) {
+                        let step = (q.3 * k * 0.07).clamp(1.2, 4.0);
+                        ui::wave_on(cr, x + q.0 * k, y + (q.1 + q.3 * 0.84) * k, q.2 * k, step);
+                    }
+                }
+            }
+        });
+    }
+
+    /// The wrong word at the caret: its paragraph, its place there, and the word.
+    fn wrong_word(&self) -> Option<(usize, std::ops::Range<usize>, String)> {
+        let e = self.ed.borrow();
+        let (a, b) = e.text?.range();
+        let words = e.lines().get(b.0)?.words().to_string();
+        let r = crate::spelling::faults(&words).iter().find(|r| a == b && r.start <= b.1 && b.1 <= r.end)?.clone();
+        let word = words[r.clone()].to_string();
+        Some((b.0, r, word))
     }
 
     fn paint_handles(&self, cr: &gtk::cairo::Context, f: &Frame, v: &Preview, p: (f64, f64, f64, f64), red: u32) {
@@ -914,6 +951,21 @@ impl DeckView {
         }
     }
 
+    /// Where a menu opens that a key asks for: under the caret, or in the middle of the slide.
+    fn menu_place(&self) -> (f64, f64) {
+        let p = self.place();
+        let at = || {
+            let e = self.ed.borrow();
+            let t = e.text?;
+            let sh = e.this().shapes.get(t.shape)?;
+            let k = p.2 / self.size().0;
+            let l = slide_text::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
+            let (x, y, h) = l.get(t.head.0)?.caret(t.head.1);
+            Some((p.0 + f64::from(sh.x) * p.2 + x * k, p.1 + f64::from(sh.y) * p.3 + (y + h) * k))
+        };
+        at().unwrap_or((p.0 + p.2 / 2.0, p.1 + p.3 / 2.0))
+    }
+
     /// Up and Down in the text: the place in the next line that is nearest to the same x.
     fn vertical(&self, down: bool) -> Option<(usize, usize)> {
         let e = self.ed.borrow();
@@ -1011,8 +1063,8 @@ impl DeckView {
                     true
                 }
                 K::Menu => {
-                    let p = self.place();
-                    self.menu(p.0 + p.2 / 2.0, p.1 + p.3 / 2.0);
+                    let p = self.menu_place();
+                    self.menu(p.0, p.1);
                     true
                 }
                 _ => false,
@@ -1066,8 +1118,8 @@ impl DeckView {
                 }
             }
             K::Menu => {
-                let p = self.place();
-                self.menu(p.0 + p.2 / 2.0, p.1 + p.3 / 2.0);
+                let p = self.menu_place();
+                self.menu(p.0, p.1);
             }
             _ => return false,
         }
@@ -1159,6 +1211,13 @@ impl DeckView {
                     if !known {
                         v.edit(|e| e.select(hit, false));
                     }
+                    // In text that a person edits, the caret goes to the word under the pointer.
+                    let text = v.ed.borrow().text;
+                    if let Some(t) = text.filter(|t| t.anchor == t.head) {
+                        if let Some((q, _)) = v.text_at(t.shape, x, y) {
+                            v.edit(|e| e.set_caret(q, q));
+                        }
+                    }
                     v.menu(x, y);
                 }
                 _ => {}
@@ -1244,7 +1303,11 @@ impl DeckView {
             items.extend(tools::ARRANGE);
             items.extend([("", ""), ("Link…", "ed.link"), ("Description for screen readers…", "ed.alt")]);
         }
-        ui::context_menu(&self.canvas, x, y, &ui::menu(&items));
+        let menu = ui::menu(&items);
+        if let Some((_, _, word)) = self.wrong_word() {
+            crate::spelling::add_to_menu(&menu, &word, "ed");
+        }
+        ui::context_menu(&self.canvas, x, y, &menu);
     }
 
     pub fn zoom_at(&self, z: Zoom, x: f64, y: f64) {
