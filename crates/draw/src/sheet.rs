@@ -6,8 +6,11 @@ use crate::fonts::{self, pt, units};
 use crate::ink::{mix, Ink};
 use crate::pics;
 use cairo::Context;
+use documents_core::cell_look;
 use documents_core::charts::KeptChart;
-use documents_core::sheet_grid::{chart_box, font_px, picture_box, CellLook, CondLooks, Grid, View, COLS};
+use documents_core::sheet_grid::{chart_box, font_px, picture_box, place_box, CellLook, CondLooks, Grid, View, COLS};
+use documents_core::sheet_extra::TextLook;
+use documents_core::slides::model::{Deck, SShape, SlideM};
 use documents_core::{col_name, Book, Border, CellFmt, ChartSpec, Sheet, Value};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -23,25 +26,81 @@ pub struct Look {
 }
 
 impl Look {
-    pub const PRINT: Look = Look { grid: 0xFFD4_D0C8, head: 0xFFF0_EEE9, head_ink: 0xFF5C_5850, head_line: 0xFFC9_C3B6, frozen: 0xFF8C_877D };
+    pub const PRINT: Look = Look { grid: 0xFF80_8080, head: 0xFFF0_EEE9, head_ink: 0xFF5C_5850, head_line: 0xFFC9_C3B6, frozen: 0xFF8C_877D };
 }
 
 const INK: u32 = 0xFF1A_1917;
 const NEGATIVE: u32 = 0xFFC0_0000;
 
-fn cell_layout(text: &str, f: &CellFmt) -> pango::Layout {
-    let l = fonts::layout(text, &fonts::desc(Some("Calibri"), font_px(f), f.bold, f.italic));
-    if f.underline {
-        let a = fonts::no_hyphens();
-        a.insert(pango::AttrInt::new_underline(pango::Underline::SingleLine));
-        l.set_attributes(Some(&a));
+/// A text in the look of a cell; the format is one of `Sheet::drawn`. `runs`: the looks of parts of the text, with their ends.
+fn cell_layout(text: &str, f: &CellFmt, strike: bool, runs: &[(usize, TextLook)]) -> pango::Layout {
+    let look = cell_look::look(f.look);
+    let font = look.as_ref().and_then(|l| l.font_name()).unwrap_or("Calibri");
+    let raised = look.as_ref().map_or(0, |l| l.raised());
+    let size = |px: f64, raised: i8| if raised == 0 { px } else { px * 0.65 };
+    let l = fonts::layout(text, &fonts::desc(Some(font), size(font_px(f), raised), f.bold, f.italic));
+    if !f.underline && !strike && raised == 0 && runs.is_empty() {
+        return l;
     }
+    let a = fonts::no_hyphens();
+    let put = |mut x: pango::Attribute, from: usize, to: usize| {
+        x.set_start_index(from as u32);
+        x.set_end_index(to as u32);
+        a.insert(x);
+    };
+    let rise = |px: f64, raised: i8| pango::AttrInt::new_rise(units(px * if raised > 0 { 0.35 } else { -0.15 }));
+    let double = look.as_ref().is_some_and(|l| l.double_underline());
+    let line = if double { pango::Underline::Double } else { pango::Underline::SingleLine };
+    let mut from = 0;
+    for (to, r) in runs.iter().filter(|r| r.0 <= text.len()) {
+        let px = if r.size > 0 { font_px(&CellFmt { size: r.size, ..*f }) } else { font_px(f) };
+        put(pango::AttrFontDesc::new(&fonts::desc(Some(r.font.as_deref().unwrap_or(font)), size(px, r.raised), r.bold, r.italic)).into(), from, *to);
+        if r.underline {
+            put(pango::AttrInt::new_underline(pango::Underline::SingleLine).into(), from, *to);
+        }
+        if r.strike {
+            put(pango::AttrInt::new_strikethrough(true).into(), from, *to);
+        }
+        if r.raised != 0 {
+            put(rise(px, r.raised).into(), from, *to);
+        }
+        if r.color != 0 {
+            let c = |s: u32| ((r.color >> s) & 255) as u16 * 257;
+            put(pango::AttrColor::new_foreground(c(16), c(8), c(0)).into(), from, *to);
+        }
+        from = *to;
+    }
+    if runs.is_empty() {
+        if f.underline {
+            put(pango::AttrInt::new_underline(line).into(), 0, text.len());
+        }
+        if strike {
+            put(pango::AttrInt::new_strikethrough(true).into(), 0, text.len());
+        }
+        if raised != 0 {
+            put(rise(font_px(f), raised).into(), 0, text.len());
+        }
+    }
+    l.set_attributes(Some(&a));
     l
+}
+
+/// The runs of a text with formats in it: the end of each and its look. A run without a look has the one of the cell.
+fn runs(s: &Sheet, r: u32, c: u32, f: &CellFmt, strike: bool) -> Vec<(usize, TextLook)> {
+    let Some(rich) = s.rich_at(r, c) else { return Vec::new() };
+    let mut end = 0;
+    rich.runs
+        .iter()
+        .map(|(t, l)| {
+            end += t.len();
+            (end, l.clone().unwrap_or(TextLook { bold: f.bold, italic: f.italic, underline: f.underline, strike, ..Default::default() }))
+        })
+        .collect()
 }
 
 /// The size of a text in the look of a cell, for the core's arithmetic of sheets.
 pub fn measure(t: &str, f: &CellFmt, wrap: Option<f64>) -> (f64, f64) {
-    let l = cell_layout(t, f);
+    let l = cell_layout(t, f, false, &[]);
     if let Some(w) = wrap {
         l.set_width(units(w));
         l.set_wrap(pango::WrapMode::WordChar);
@@ -68,11 +127,11 @@ impl Painter {
         self.looks.clear();
     }
 
-    fn text(&mut self, t: &str, f: &CellFmt, width: Option<f64>) -> pango::Layout {
+    fn text(&mut self, t: &str, f: &CellFmt, strike: bool, width: Option<f64>) -> pango::Layout {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (t, f.bold, f.italic, f.underline, f.size, width.map(units)).hash(&mut h);
+        (t, f.bold, f.italic, f.underline, f.size, f.look, strike, width.map(units)).hash(&mut h);
         let e = self.layouts.entry(h.finish()).or_insert_with(|| {
-            let l = cell_layout(t, f);
+            let l = cell_layout(t, f, strike, &[]);
             if let Some(w) = width {
                 l.set_width(units(w));
                 l.set_wrap(pango::WrapMode::WordChar);
@@ -180,11 +239,16 @@ impl Painter {
         }
         let mut texts = Vec::new();
         let mut lines = Vec::new();
+        let mut diagonals = Vec::new();
         for (r, c, cx, cy, cw, ch) in list {
             let used = r < has_rows && c < has_cols;
             let value = if used { s.value_in(r, c, &book.sheets) } else { Value::Text(String::new()) };
             let shown = if used { s.shown_in(r, c, &book.sheets) } else { String::new() };
-            let k = self.looks.look(book, i, r, c, &value, &shown);
+            let mut k = self.looks.look(book, i, r, c, &value, &shown);
+            k.fmt = s.drawn(k.fmt);
+            if let Some((down, up, b)) = cell_look::look(k.fmt.look).and_then(|l| l.diagonal()) {
+                diagonals.push((cx, cy, cw, ch, down, up, b));
+            }
             if k.fill >> 24 != 0 {
                 cr.fill_rect(cx, cy, cw, ch, k.fill);
             }
@@ -204,6 +268,15 @@ impl Painter {
         for (r, c, cx, cy, cw, ch, k, value, shown) in texts {
             self.cell_text(cr, s, g, &merges, (r, c), (cx, cy, cw, ch), &k, &value, &shown);
         }
+        for (cx, cy, cw, ch, down, up, b) in diagonals {
+            let (width, ink) = (if b.style == 3 { 3.0 } else if b.style == 2 { 2.0 } else { 1.0 }, if b.color != 0 { b.color | 0xFF00_0000 } else { 0xFF00_0000 });
+            if down {
+                cr.segment(cx, cy, cx + cw, cy + ch, width, ink);
+            }
+            if up {
+                cr.segment(cx, cy + ch, cx + cw, cy, width, ink);
+            }
+        }
         for (cx, cy, cw, ch, b) in lines {
             borders(cr, cx, cy, cw, ch, &b);
         }
@@ -216,22 +289,43 @@ impl Painter {
             cr.color(0xFFC4_421A);
             let _ = cr.fill();
         }
-        for p in &s.pictures {
-            let (px, py, pw, ph) = picture_box(g, p);
-            if let Some(surface) = pics::get(&p.data) {
-                pics::draw(cr, &surface, px, py, pw, ph, pics::Crop::default(), 1.0);
+        // Objects over the cells: a shape goes over the pictures and the charts that the file has before it.
+        let seen = |b: (f64, f64, f64, f64)| b.0 < x + w && b.0 + b.2 > x && b.1 < y + h && b.1 + b.3 > y;
+        let (mut pics, mut charts) = (0, 0);
+        for k in 0..=s.objects.len() {
+            let shape = s.objects.get(k);
+            let (p1, c1) = shape.map_or((usize::MAX, usize::MAX), |s| s.over);
+            while pics < s.pictures.len().min(p1) {
+                let p = &s.pictures[pics];
+                pics += 1;
+                let b = picture_box(g, p);
+                if let Some(surface) = Some(b).filter(|b| seen(*b)).and_then(|_| pics::get(&p.data)) {
+                    pics::draw(cr, &surface, b.0, b.1, b.2, b.3, pics::Crop::default(), 1.0);
+                }
             }
-        }
-        for (k, spec) in s.charts.iter().enumerate() {
-            let b = chart_box(g, s, k);
-            if b.0 < x + w && b.0 + b.2 > x && b.1 < y + h && b.1 + b.3 > y {
-                sheet_chart(cr, book, i, spec, b);
+            while charts < s.chart_count().min(c1) {
+                let k = charts;
+                charts += 1;
+                let b = chart_box(g, s, k);
+                if !seen(b) {
+                    continue;
+                }
+                match s.charts.get(k) {
+                    Some(spec) => sheet_chart(cr, book, i, spec, b),
+                    None => kept_chart(cr, book, i, &s.kept_charts[k - s.charts.len()], b),
+                }
             }
-        }
-        for (k, c) in s.kept_charts.iter().enumerate() {
-            let b = chart_box(g, s, s.charts.len() + k);
-            if b.0 < x + w && b.0 + b.2 > x && b.1 < y + h && b.1 + b.3 > y {
-                kept_chart(cr, book, i, c, b);
+            if let Some(o) = shape {
+                let b = place_box(g, &o.place);
+                // Turned shapes can go over their box.
+                let more = b.2.max(b.3);
+                if seen((b.0 - more, b.1 - more, b.2 + 2.0 * more, b.3 + 2.0 * more)) {
+                    if !o.shapes.is_empty() {
+                        objects(cr, &o.shapes, b);
+                    } else if o.shows() {
+                        control(cr, &o.name, b);
+                    }
+                }
             }
         }
     }
@@ -248,31 +342,84 @@ impl Painter {
             cr.text(x + 3.0, y + (h - fonts::size(&l).1) / 2.0, &l);
             left += font_px(f) * 1.1;
         }
-        if shown.is_empty() {
+        if shown.is_empty() || k.alone {
             return;
         }
+        let more = cell_look::look(f.look);
+        let how = more.as_ref().and_then(|l| l.horizontal()).filter(|_| f.align == 0 || f.align == 2);
         let number = matches!(value, Value::Number(_));
         let align = match f.align {
             1..=3 => f.align,
             _ => match value { Value::Number(_) => 3, Value::Bool(_) => 2, _ if shown.starts_with('#') && s.raw(r, c).starts_with('=') => 2, _ => 1 },
         };
-        let room = w - left - 4.0;
-        let wrap = f.wrap || shown.contains('\n');
-        let mut l = self.text(shown, f, wrap.then_some(room.max(4.0)));
+        // An indent is about three spaces of the usual font.
+        let indent = more.as_ref().map_or(0.0, |l| f64::from(l.indent())) * documents_core::sheet_grid::digit_px(s) * 1.3;
+        let right = if align == 3 { 4.0 + indent } else { 4.0 };
+        if align == 1 {
+            left += indent;
+        }
+        let room = w - left - right;
+        let justify = matches!(how, Some("justify" | "distributed"));
+        let wrap = f.wrap || shown.contains('\n') || justify;
+        let runs = runs(s, r, c, f, k.strike);
+        let mut l = if runs.is_empty() {
+            self.text(shown, f, k.strike, wrap.then_some(room.max(4.0)))
+        } else {
+            let l = cell_layout(shown, f, k.strike, &runs);
+            if wrap {
+                l.set_width(units(room.max(4.0)));
+                l.set_wrap(pango::WrapMode::WordChar);
+            } else {
+                l.set_single_paragraph_mode(true);
+            }
+            l
+        };
+        l.set_justify(justify);
+        if how == Some("fill") && !number {
+            // The text again and again, as often as it fits.
+            let one = fonts::size(&l).0.max(1.0);
+            let n = ((room / one).floor() as usize).clamp(1, 255);
+            l = self.text(&shown.repeat(n), f, k.strike, None);
+        }
         let (mut tw, mut th) = fonts::size(&l);
         if f.shrink && !wrap && tw > room && room > 2.0 {
-            let small = CellFmt { size: ((f64::from(if f.size > 0 { f.size } else { 22 }) * room / tw).floor().max(4.0)) as u16, ..*f };
-            l = self.text(shown, &small, None);
+            let small = CellFmt { size: ((f64::from(f.size) * room / tw).floor().max(4.0)) as u16, ..*f };
+            l = self.text(shown, &small, k.strike, None);
             (tw, th) = fonts::size(&l);
         }
-        // Numbers that do not fit show #### (a cut number would be a wrong number).
-        if number && !wrap && tw > room + 2.0 && f.rotation == 0 {
-            let one = fonts::size(&self.text("#", f, None)).0.max(1.0);
-            l = self.text(&"#".repeat(((room / one) as usize).clamp(1, 255)), f, None);
-            (tw, th) = fonts::size(&l);
+        // Numbers that do not fit show #### (a cut number would be a wrong number). When only a little is missing, the
+        // number gets narrower: the program that made the file has other widths for the letters.
+        let mut narrow = 1.0;
+        if number && !wrap && f.rotation == 0 && tw > w - 1.0 && f.num == 0 && !s.num_fmt_text.contains_key(&(r, c)) {
+            if let Value::Number(v) = value {
+                let fits = |t: &str| fonts::size(&self.text(t, f, k.strike, None)).0 <= w - 1.0;
+                if let Some(t) = documents_core::numfmt::fmt_narrow(*v, fits) {
+                    l = self.text(&t, f, k.strike, None);
+                    (tw, th) = fonts::size(&l);
+                }
+            }
+        }
+        if number && !wrap && f.rotation == 0 && tw > w - 1.0 {
+            if tw * 0.9 <= w - 1.0 {
+                narrow = (w - 1.0) / tw;
+                tw *= narrow;
+            } else {
+                let one = fonts::size(&self.text("#", f, false, None)).0.max(1.0);
+                l = self.text(&"#".repeat(((room / one) as usize).clamp(1, 255)), f, false, None);
+                (tw, th) = fonts::size(&l);
+            }
         }
         l.set_alignment(match align { 2 => pango::Alignment::Center, 3 => pango::Alignment::Right, _ => pango::Alignment::Left });
-        let tx = if wrap { x + left } else { match align { 2 => x + (w - tw) / 2.0, 3 => x + w - 4.0 - tw, _ => x + left } };
+        let mut span = w;
+        if how == Some("centerContinuous") {
+            // In the middle of this cell and of the empty ones after it that have the same setting.
+            let mut n = c + 1;
+            while n < COLS && s.raw(r, n).is_empty() && cell_look::look(s.fmt_of(r, n).look).is_some_and(|l| l.horizontal() == Some("centerContinuous")) {
+                span += g.cols.size(n);
+                n += 1;
+            }
+        }
+        let tx = if wrap { x + left } else { match align { 2 => x + (span - tw) / 2.0, 3 => (x + w - right - tw).max(x + 0.5 - (tw - w).max(0.0)), _ => x + left } };
         let ty = match f.valign { 1 => y + 1.0, 2 => y + (h - th) / 2.0, _ => y + h - th - 1.0 };
         let ty = if wrap { ty.max(y) } else { ty };
         // Text goes over empty cells beside it; numbers and wrapped text stay in their cell.
@@ -296,11 +443,16 @@ impl Painter {
             cr.clip();
             cr.color(ink);
             match f.rotation {
+                0 if narrow < 1.0 => {
+                    cr.translate(tx, ty);
+                    cr.scale(narrow, 1.0);
+                    cr.text(0.0, 0.0, &l);
+                }
                 0 => cr.text(tx, ty, &l),
                 255 => {
                     // Letters under each other.
                     let t: Vec<String> = shown.chars().map(|c| c.to_string()).collect();
-                    let v = self.text(&t.join("\n"), f, Some(room.max(4.0)));
+                    let v = self.text(&t.join("\n"), f, k.strike, Some(room.max(4.0)));
                     v.set_alignment(pango::Alignment::Center);
                     cr.text(x + left, y + 2.0, &v);
                 }
@@ -382,19 +534,53 @@ impl Painter {
     }
 }
 
+/// A button or another control of which the file gives only the words.
+fn control(cr: &Context, words: &str, (x, y, w, h): (f64, f64, f64, f64)) {
+    cr.fill_rect(x, y, w, h, 0xFFF3_F1EC);
+    cr.frame_rect(x, y, w, h, 1.0, 0xFFB5_AFA3);
+    let l = fonts::one_line(words, &fonts::desc(Some("Calibri"), 13.0, false, false), (w - 8.0).max(1.0));
+    let (tw, th) = fonts::size(&l);
+    cr.color(INK);
+    cr.text(x + ((w - tw) / 2.0).max(4.0), y + (h - th) / 2.0, &l);
+}
+
+/// The shapes of an object in its box, in sheet pixels.
+fn objects(cr: &Context, parts: &[SShape], (x, y, w, h): (f64, f64, f64, f64)) {
+    // The sizes of text and lines in shapes are points.
+    let k = 0.75;
+    let deck = Deck { w_pt: (w * k) as f32, h_pt: (h * k) as f32, ..Default::default() };
+    let slide = SlideM::default();
+    cr.saved(|cr| {
+        cr.translate(x, y);
+        cr.scale(1.0 / k, 1.0 / k);
+        for p in parts {
+            crate::slide::shape(cr, &deck, &slide, p, w * k, h * k);
+        }
+    });
+}
+
 const CHART: chart::Style = chart::Style { ink: 0xFF59_5959, font: Some("Calibri"), size: Some(10.0), back: Some(0xFFFF_FFFF), frame: Some(0xFFC9_C3B6) };
 
 fn sheet_chart(cr: &Context, book: &Book, i: usize, spec: &ChartSpec, (x, y, w, h): (f64, f64, f64, f64)) {
     // The values come from the whole workbook, so a chart over formulas that read other sheets is right too.
     let p = spec.plot(&book.sheets, i);
     let size = if spec.part.is_some() { CHART.size } else { None };
-    chart::draw(cr, &p, chart::Style { size, ..CHART }, x, y, w, h);
+    in_points(cr, x, y, |cr| chart::draw(cr, &p, chart::Style { size, ..CHART }, 0.0, 0.0, w * 0.75, h * 0.75));
+}
+
+/// Draws with points in place of sheet pixels: the sizes of the text and the lines in a chart are points.
+fn in_points(cr: &Context, x: f64, y: f64, f: impl FnOnce(&Context)) {
+    cr.saved(|cr| {
+        cr.translate(x, y);
+        cr.scale(1.0 / 0.75, 1.0 / 0.75);
+        f(cr);
+    });
 }
 
 /// A chart that only the file knows. One of a kind that is not drawn shows that it is there.
 fn kept_chart(cr: &Context, book: &Book, i: usize, c: &KeptChart, b: (f64, f64, f64, f64)) {
     if let Some(p) = c.plot(&book.sheets, i) {
-        return chart::draw(cr, &p, CHART, b.0, b.1, b.2, b.3);
+        return in_points(cr, b.0, b.1, |cr| chart::draw(cr, &p, CHART, 0.0, 0.0, b.2 * 0.75, b.3 * 0.75));
     }
     let (x, y, w, h) = b;
     cr.fill_rect(x, y, w, h, 0xFFFF_FFFF);

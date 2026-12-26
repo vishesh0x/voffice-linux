@@ -417,6 +417,12 @@ impl DocWin {
         self.origin.borrow().file_name().unwrap_or_else(|| self.untitled.borrow().clone())
     }
 
+    /// Pages can show the name of the file and its folder.
+    fn name_pages(&self, p: &mut dyn voffice_draw::export::Pages) {
+        let folder = self.origin.borrow().path.as_ref().and_then(|p| p.parent()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        p.named(&self.name(), &folder);
+    }
+
     pub fn dirty(&self) -> bool {
         self.ed.revision() != self.saved.get()
     }
@@ -581,7 +587,10 @@ impl DocWin {
         self.on("export-pdf", task(|w| Box::pin(async move { w.export_pdf().await })));
         self.on("password", task(|w| Box::pin(async move { w.password().await })));
         self.on("print", |w| match w.ed.pages() {
-            Ok(p) => print::run(&w.win, p, &w.name()),
+            Ok(mut p) => {
+                w.name_pages(p.as_mut());
+                print::run(&w.win, p, &w.name());
+            }
             Err(e) => w.say(&e),
         });
         self.on("undo", |w| {
@@ -1068,7 +1077,10 @@ impl DocWin {
         }
         let made = match self.ed.own_pdf() {
             Some(b) => Ok(b),
-            None => self.ed.pages().and_then(|mut p| voffice_draw::export::pdf(p.as_mut(), &stem)),
+            None => self.ed.pages().and_then(|mut p| {
+                self.name_pages(p.as_mut());
+                voffice_draw::export::pdf(p.as_mut(), &stem)
+            }),
         };
         let r = made.and_then(|b| voffice_files::disk::write(&path, &b).map_err(|e| e.to_string()));
         match r {

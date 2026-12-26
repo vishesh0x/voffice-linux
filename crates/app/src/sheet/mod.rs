@@ -710,7 +710,7 @@ impl SheetView {
             }
             Drag::Width(c, w, x0) => {
                 let px = (w + (x - x0) / v.zoom).max(0.0);
-                self.now(|e| if px < 3.0 { e.set_width(c, Some(0.0), 40 + c) } else { e.set_width(c, Some(px_col(px)), 40 + c) });
+                self.now(|e| if px < 3.0 { e.set_width(c, Some(0.0), 40 + c) } else { e.set_width(c, Some(px_col(e.sheet(), px)), 40 + c) });
                 self.host.say(&format!("Width {} pixels", px.round()));
             }
             Drag::Height(r, h, y0) => {

@@ -6,7 +6,7 @@ use adw::prelude::*;
 use documents_core::core_more::GoTo;
 use documents_core::edit::sheet::Range;
 use documents_core::sheet_analysis::Agg;
-use documents_core::sheet_grid::{col_px, px_col};
+use documents_core::sheet_grid::px_col;
 use documents_core::{col_name, CondRule, Validation};
 use gtk::glib;
 use std::rc::Rc;
@@ -173,9 +173,8 @@ pub fn width(v: &Rc<SheetView>) {
         };
         let f = [Field::Number("Width in pixels", now.round(), 0.0, 1500.0, 0)];
         if let Some(a) = ui::form(&v.canvas, "Column width", "", &f, "Apply").await {
-            let w = px_col(a[0].parse().unwrap_or(now));
+            let w = px_col(v.ed.borrow().sheet(), a[0].parse().unwrap_or(now));
             v.edit(|e| (g.c1..=g.c2.min(g.c1 + 500)).for_each(|c| e.set_width(c, Some(w), 41)));
-            let _ = col_px;
         }
     });
 }

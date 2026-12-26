@@ -264,11 +264,16 @@ pub fn place(v: &SheetView) {
 fn style(v: &SheetView) {
     let e = v.ed.borrow();
     let Some((_, r, c)) = at(v) else { return };
-    let f = e.sheet().fmt_of(r, c);
+    let f = e.sheet().drawn(e.sheet().fmt_of(r, c));
+    let look = documents_core::cell_look::look(f.look);
+    // The name goes into a style sheet, so only plain letters of it.
+    let font: String = look.as_ref().and_then(|l| l.font_name()).unwrap_or("Calibri").chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-')).collect();
     let px = documents_core::sheet_grid::font_px(&f) * v.part().zoom;
+    let families: Vec<String> = voffice_draw::fonts::family_list(Some(&font)).split(',').map(str::trim).map(|f| if f.ends_with("serif") && !f.contains(' ') || f == "monospace" { f.to_string() } else { format!("\"{f}\"") }).collect();
+    let families = families.join(", ");
     let t = &v.typing;
     t.css.load_from_string(&format!(
-        ".{} {{ font-family: Carlito, Calibri, sans-serif; font-size: {px:.1}px; font-weight: {}; font-style: {}; }}",
+        ".{} {{ font-family: {families}; font-size: {px:.1}px; font-weight: {}; font-style: {}; }}",
         t.class,
         if f.bold { 700 } else { 400 },
         if f.italic { "italic" } else { "normal" }

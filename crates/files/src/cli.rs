@@ -23,8 +23,8 @@ pub struct Done {
     pub warnings: Vec<String>,
 }
 
-/// Makes the PDF bytes of a content; the text is its title.
-pub type Pdf<'a> = &'a dyn Fn(&mut Content, &str) -> Result<Vec<u8>, String>;
+/// Makes the PDF bytes of a content, from its title and its file.
+pub type Pdf<'a> = &'a dyn Fn(&mut Content, &str, &Path) -> Result<Vec<u8>, String>;
 
 fn password(s: &Secret) -> Result<Option<String>, String> {
     match s {
@@ -53,7 +53,7 @@ fn convert_one(input: &Path, c: &Convert, password: Option<&str>, made: &mut Has
     if out.exists() && !c.overwrite {
         return Err(format!("{} is already there; use --overwrite to write over it.", out.display()));
     }
-    let (bytes, warnings) = convert(&mut content, &origin, &out, &c.format, pdf)?;
+    let (bytes, warnings) = convert(&mut content, &origin, &out, &c.format, &|c: &mut Content, t: &str| pdf(c, t, input))?;
     if let Some(d) = out.parent() {
         std::fs::create_dir_all(d).map_err(|e| format!("the folder {} cannot be made: {e}", d.display()))?;
     }
@@ -114,7 +114,7 @@ fn real(p: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    fn no_pdf(_: &mut Content, _: &str) -> Result<Vec<u8>, String> {
+    fn no_pdf(_: &mut Content, _: &str, _: &Path) -> Result<Vec<u8>, String> {
         Err("no pdf here".into())
     }
 

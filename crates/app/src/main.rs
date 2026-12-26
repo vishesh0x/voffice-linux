@@ -40,7 +40,7 @@ fn main() -> gtk::glib::ExitCode {
 /// PDF bytes for `--convert-to pdf`: the same pages the printer and the
 /// Export as PDF command use. No window and no display are needed; Cairo
 /// draws into memory.
-fn pdf_bytes(content: &mut Content, title: &str) -> Result<Vec<u8>, String> {
+fn pdf_bytes(content: &mut Content, title: &str, file: &std::path::Path) -> Result<Vec<u8>, String> {
     use voffice_draw::export::{DeckPages, DocPages, Pages, SheetPages};
     voffice_app::brand::document_fonts();
     voffice_draw::fonts::add_embedded(content.fonts(), &gtk::glib::user_cache_dir().join("voffice/embedded"));
@@ -53,5 +53,7 @@ fn pdf_bytes(content: &mut Content, title: &str) -> Result<Vec<u8>, String> {
         Content::Slides(d) => Box::new(DeckPages::new(d.deck(), false)),
         Content::Pdf(_) | Content::Picture(_) => return Err("this file cannot become a PDF here".into()),
     };
+    let text = |t: Option<&std::ffi::OsStr>| t.map(|t| t.to_string_lossy().into_owned()).unwrap_or_default();
+    pages.named(&text(file.file_name()), &text(file.parent().map(|p| p.as_os_str())));
     voffice_draw::export::pdf(pages.as_mut(), title)
 }
