@@ -256,7 +256,7 @@ async fn cells_dialog(parent: &impl IsA<gtk::Widget>, title: &str, top: Option<&
         }
     }));
     col.append(&tools);
-    col.append(&gtk::ScrolledWindow::builder().child(&c.grid).min_content_height(220).min_content_width(480).propagate_natural_height(true).max_content_height(420).build());
+    col.append(&gtk::ScrolledWindow::builder().child(&c.grid).min_content_height(220).min_content_width(260).propagate_natural_height(true).max_content_height(420).build());
     let d = adw::AlertDialog::builder().heading(&*t(title)).close_response("cancel").build();
     d.add_responses(&[("cancel", &t("Cancel")), ("ok", &t(ok))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
@@ -606,7 +606,7 @@ pub fn animate(v: &Rc<DeckView>) {
         let what = adw::ComboRow::builder().title(&*t("New animation")).model(&ui::texts(&names)).build();
         let when = adw::ComboRow::builder().title(&*t("It starts")).model(&ui::texts(&["On a click", "With the one before", "After the one before"])).build();
         let long = adw::SpinRow::with_range(0.0, 20.0, 0.1);
-        long.set_title(&*t("Seconds (0: the usual time)"));
+        long.set_title(&t("Seconds (0: the usual time)"));
         long.set_digits(1);
         form.append(&what);
         form.append(&when);

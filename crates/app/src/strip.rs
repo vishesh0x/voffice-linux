@@ -59,8 +59,15 @@ impl Strip {
         Some((i, (x - px) / self.zoom, (y - py) / self.zoom))
     }
 
-    /// The page that takes most of the window.
+    /// The page that takes most of the window. At the start and at the end of a file that scrolls it is the first and the
+    /// last page, also when those pages are small.
     pub fn current(&self, y0: f64, h: f64) -> usize {
+        if y0 <= 0.0 {
+            return 0;
+        }
+        if y0 + h >= self.height {
+            return self.tops.len().saturating_sub(1);
+        }
         let show = |i: usize| (self.tops[i] + self.sizes[i].1 * self.zoom).min(y0 + h) - self.tops[i].max(y0);
         self.visible(y0, y0 + h).max_by(|a, b| show(*a).total_cmp(&show(*b)).then(b.cmp(a))).unwrap_or(0)
     }
@@ -201,6 +208,7 @@ mod tests {
         assert_eq!(s.visible(0.0, 100.0), 0..1);
         assert_eq!(s.visible(440.0, 700.0), 0..3);
         assert_eq!(s.current(440.0, 300.0), 1);
+        assert_eq!((s.current(0.0, 900.0), s.current(32.0, 700.0), s.current(312.0, 600.0)), (0, 0, 2));
         assert_eq!((step(100.0, true), step(100.0, false), step(110.0, false), step(500.0, true)), (125.0, 75.0, 100.0, 500.0));
     }
 }

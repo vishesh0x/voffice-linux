@@ -209,7 +209,7 @@ impl Library {
         split.set_sidebar(Some(&adw::NavigationPage::new(&stv, "Voffice")));
         split.set_content(Some(&adw::NavigationPage::new(&tv, &t("Files"))));
         win.set_content(Some(&split));
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 560.0, adw::LengthUnit::Sp));
+        let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 700.0, adw::LengthUnit::Sp));
         bp.add_setter(&split, "collapsed", Some(&true.to_value()));
         win.add_breakpoint(bp);
         // Half of a small screen in a tiling desktop: the main menu has “Pages from paper…”, and Open is an icon.
