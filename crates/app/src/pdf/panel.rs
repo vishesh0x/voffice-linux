@@ -104,6 +104,8 @@ impl Panel {
         stack.add_titled(&scroll(marks.upcast_ref()), Some("marks"), &t("Marks"));
         let sw = ui::switcher(&stack);
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        col.add_css_class("desk");
+        col.add_css_class("side-list");
         col.append(&sw);
         col.append(&stack);
         let p = Panel { root: col.upcast(), canvas, stack, outline, marks, picked: Default::default(), from: Default::default(), drop: Default::default(), last: Cell::new(usize::MAX), targets: Default::default() };

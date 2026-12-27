@@ -43,6 +43,8 @@ impl Thumbs {
         canvas.set_hexpand(false);
         let scroller = gtk::ScrolledWindow::builder().child(&canvas).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        col.add_css_class("desk");
+        col.add_css_class("side-list");
         col.append(&scroller);
         let add = gtk::Button::builder().action_name("ed.slide-add").tooltip_text(&*t("New slide (Ctrl+M)")).margin_start(10).margin_end(10).margin_top(6).margin_bottom(8).child(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(&*t("New slide")).build()).build();
         add.add_css_class("flat");

@@ -15,6 +15,7 @@
 
 .paper { background: @v_paper; color: @v_ink; }
 .desk { background: @v_desk; }
+.side-list { border-right: 1px solid alpha(@v_rule_strong, .6); }
 canvas { background: @v_desk; }
 canvas:focus-visible { outline: none; }
 

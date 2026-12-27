@@ -51,6 +51,8 @@ impl Panel {
         stack.add_titled(&scroll(comments.upcast_ref()), Some("comments"), &t("Comments"));
         let sw = ui::switcher(&stack);
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        col.add_css_class("desk");
+        col.add_css_class("side-list");
         col.append(&sw);
         col.append(&stack);
         let p = Panel { root: col.upcast(), outline, comments, stack, shown: Default::default(), shown_comments: Default::default() };
