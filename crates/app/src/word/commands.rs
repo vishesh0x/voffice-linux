@@ -24,7 +24,7 @@ pub const STYLES: [(PStyle, &str, &str); 13] = [
     (PStyle::Number, "number", "Numbered list"),
 ];
 
-pub const KEYS: [(&str, &str); 40] = [
+pub const KEYS: [(&str, &str); 44] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>x", "ed.cut"),
@@ -38,7 +38,8 @@ pub const KEYS: [(&str, &str); 40] = [
     ("<Control>u", "ed.underline"),
     ("<Control><Shift>x", "ed.strike"),
     ("<Control>period", "ed.superscript"),
-    ("<Control>comma", "ed.subscript"),
+    ("<Control><Shift>p", "ed.superscript"),
+    ("<Control><Shift>b", "ed.subscript"),
     ("<Control><Shift>k", "ed.small-caps"),
     ("<Control>backslash", "ed.clear"),
     ("<Control>space", "ed.clear"),
@@ -65,6 +66,9 @@ pub const KEYS: [(&str, &str); 40] = [
     ("<Control><Shift>w", "ed.count"),
     ("<Control>m", "ed.indent"),
     ("<Control><Shift>m", "ed.outdent"),
+    ("<Control>g", "win.find-next"),
+    ("<Control><Shift>g", "win.find-previous"),
+    ("<Control>h", "win.replace"),
 ];
 
 fn on(v: &Rc<WordView>, name: &str, f: impl Fn(&Rc<WordView>) + 'static) {

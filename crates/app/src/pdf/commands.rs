@@ -6,7 +6,7 @@ use crate::ui::{self, Acts};
 use gtk::prelude::*;
 use std::rc::Rc;
 
-const KEYS: [(&str, &str); 10] = [
+const KEYS: [(&str, &str); 13] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>a", "ed.select-all"),
@@ -17,6 +17,9 @@ const KEYS: [(&str, &str); 10] = [
     ("<Control><Alt>m", "ed.tool::note"),
     ("<Control><Alt>p", "ed.tool::pen"),
     ("<Control><Alt>t", "ed.tool::text"),
+    ("<Control>g", "win.find-next"),
+    ("<Control><Shift>g", "win.find-previous"),
+    ("<Shift>F3", "win.find-previous"),
 ];
 
 fn mark(v: &Rc<PdfView>, kind: &str, rgb: u32) {

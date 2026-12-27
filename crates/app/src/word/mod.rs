@@ -1025,7 +1025,9 @@ impl WordView {
         glib::spawn_future_local(async move {
             let f = clip.formats();
             if clip.is_local() && !plain {
-                if let Some((_, ps)) = CLIP.with(|c| c.borrow().clone()) {
+                // A sheet or a presentation can have copied something since.
+                let now = clip.read_text_future().await.ok().flatten().unwrap_or_default();
+                if let Some((_, ps)) = CLIP.with(|c| c.borrow().clone()).filter(|c| c.0 == now.as_str()) {
                     me.edit(|e| e.insert_paras(ps, Kind::Other));
                     return;
                 }

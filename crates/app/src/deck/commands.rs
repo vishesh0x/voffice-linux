@@ -10,7 +10,7 @@ use documents_core::slides::style::{Line, DASHES};
 use gtk::prelude::WidgetExt;
 use std::rc::Rc;
 
-const KEYS: [(&str, &str); 43] = [
+const KEYS: [(&str, &str); 45] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>x", "ed.cut"),
@@ -54,6 +54,8 @@ const KEYS: [(&str, &str); 43] = [
     ("<Alt>n", "ed.slide-add"),
     ("<Control><Alt>a", "ed.animate"),
     ("<Control><Alt>t", "ed.transition"),
+    ("<Control>h", "win.replace"),
+    ("<Shift>F3", "win.find-previous"),
 ];
 
 /// 0 left, 1 centre, 2 right: the line's own alignment, or that of its shape.

@@ -11,7 +11,7 @@ use std::rc::Rc;
 use voffice_draw::sheet;
 
 /// Keys that work while the grid has the keyboard.
-const KEYS: [(&str, &str); 38] = [
+const KEYS: [(&str, &str); 39] = [
     ("<Control>c", "ed.copy"),
     ("<Control>Insert", "ed.copy"),
     ("<Control>x", "ed.cut"),
@@ -33,7 +33,6 @@ const KEYS: [(&str, &str); 38] = [
     ("<Control>colon", "ed.time"),
     ("<Alt>equal", "ed.sum::SUM"),
     ("<Control><Shift>l", "ed.filter"),
-    ("<Control>plus", "win.zoom::in"),
     ("<Control><Shift>1", "ed.number::4"),
     ("<Control>exclam", "ed.number::4"),
     ("<Control><Shift>5", "ed.number::2"),
@@ -44,12 +43,14 @@ const KEYS: [(&str, &str); 38] = [
     ("<Control>8", "ed.cols-hide"),
     ("<Control><Shift>9", "ed.rows-show"),
     ("<Control><Shift>8", "ed.cols-show"),
-    ("<Control>KP_Add", "ed.row-insert"),
     ("<Control><Alt>equal", "ed.row-insert"),
     ("<Control><Alt>minus", "ed.row-delete"),
     ("<Shift>F2", "ed.note"),
     ("<Shift>F3", "ed.functions"),
     ("<Shift>F11", "ed.sheet-add"),
+    ("<Control>g", "win.find-next"),
+    ("<Control><Shift>g", "win.find-previous"),
+    ("<Control>h", "win.replace"),
 ];
 
 pub fn sort(v: &SheetView, g: Range, head: bool, c: u32, up: bool) {

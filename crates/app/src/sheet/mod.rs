@@ -1206,7 +1206,11 @@ impl SheetView {
             self.copied.set(Some((e.wb.current, e.used(), e.revision())));
             e.copy(cut)
         };
-        self.canvas.clipboard().set_text(&clip.text);
+        let mut provide = vec![gdk::ContentProvider::for_value(&clip.text.to_value())];
+        if let Some(html) = clip.html() {
+            provide.push(gdk::ContentProvider::for_bytes("text/html", &glib::Bytes::from_owned(html.into_bytes())));
+        }
+        let _ = self.canvas.clipboard().set_content(Some(&gdk::ContentProvider::new_union(&provide)));
         CLIP.with(|c| c.replace(Some(clip)));
         self.canvas.queue_draw();
     }

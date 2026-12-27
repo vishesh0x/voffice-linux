@@ -1211,6 +1211,7 @@ impl FindBar {
         let c = gtk::ShortcutController::new();
         c.add_shortcut(gtk::Shortcut::new(gtk::ShortcutTrigger::parse_string("Escape"), Some(gtk::NamedAction::new("win.find-close"))));
         root.add_controller(c);
+        ui::keys(&root, &[("<Shift>F3", "win.find-previous"), ("<Control>g", "win.find-next"), ("<Control><Shift>g", "win.find-previous"), ("<Control>h", "win.replace")]);
         FindBar { root, row, entry, count, case, whole, replace_row, with }
     }
 }
@@ -1302,6 +1303,7 @@ pub fn app_actions(app: &adw::Application) {
         };
         new_file(&app, family, id, &t(name));
     });
+    // These win over the keys of a view, so a key that means something else in one view belongs to the lists of the views.
     for (action, keys) in [
         ("app.library", &["<Control><Shift>n"][..]),
         ("app.new::doc", &["<Control>n"]),
@@ -1314,9 +1316,7 @@ pub fn app_actions(app: &adw::Application) {
         ("win.save-as", &["<Control><Shift>s"]),
         ("win.print", &["<Control>p"]),
         ("win.find", &["<Control>f"]),
-        ("win.replace", &["<Control>h"]),
-        ("win.find-next", &["F3", "<Control>g"]),
-        ("win.find-previous", &["<Control><Shift>g"]),
+        ("win.find-next", &["F3"]),
         ("win.close", &["<Control>w"]),
         ("win.sidebar", &["F9"]),
         ("win.fullscreen", &["F11"]),

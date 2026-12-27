@@ -77,6 +77,16 @@ The release workflow takes the notes for a version from its section here.
   GTK_THEME. When a start on Wayland fails, the next start uses X11.
 - Sheets: the square at the corner of the selection fills down and to
   the side in one drag. It filled in one direction only before.
+- A file that was cut off, for example by a bad download, says that it
+  is damaged and asks for a new name at a save. Voffice opened it with
+  no warning before.
+- Cells that go from a sheet into a document or another program are a
+  table with colours, not only words. A document no longer pastes its
+  own older copy after a copy in a sheet or a presentation.
+- The spell check leaves words in a script that no dictionary has, for
+  example Hindi words when only English is there.
+- Shortcuts that did nothing work: subscript is now Ctrl+Shift+B, and
+  Ctrl+G and Ctrl+Shift+G group and ungroup objects on a slide.
 - Letters from a mail merge and text from scanned pages ask before they
   close without a save.
 - Dialogs for files start in the folder of the document.
