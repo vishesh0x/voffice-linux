@@ -1730,6 +1730,7 @@ msgid "Grid lines"
 msgstr "Gitterlinien"
 
 #: crates/app/src/deck/tools.rs
+#: crates/app/src/settings.rs
 msgid "Group"
 msgstr "Gruppieren"
 
@@ -5290,6 +5291,7 @@ msgid "Undo"
 msgstr "Rückgängig"
 
 #: crates/app/src/deck/tools.rs
+#: crates/app/src/settings.rs
 msgid "Ungroup"
 msgstr "Gruppierung aufheben"
 

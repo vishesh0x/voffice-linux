@@ -1730,6 +1730,7 @@ msgid "Grid lines"
 msgstr "Linhas de grade"
 
 #: crates/app/src/deck/tools.rs
+#: crates/app/src/settings.rs
 msgid "Group"
 msgstr "Agrupar"
 
@@ -5290,6 +5291,7 @@ msgid "Undo"
 msgstr "Desfazer"
 
 #: crates/app/src/deck/tools.rs
+#: crates/app/src/settings.rs
 msgid "Ungroup"
 msgstr "Desagrupar"
 
