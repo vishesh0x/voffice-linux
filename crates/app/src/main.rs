@@ -28,7 +28,11 @@ fn main() -> gtk::glib::ExitCode {
         Ok(Action::Gui) => {
             // GTK takes text only: a name that is no text goes in as the address of the file.
             let shown: Vec<String> = args.iter().map(|a| a.to_str().map_or_else(|| gtk::gio::File::for_path(a).uri().to_string(), str::to_string)).collect();
-            voffice_app::app(Default::default()).run_with_args(&shown)
+            // A theme for other GTK programs takes the style of libadwaita away.
+            std::env::remove_var("GTK_THEME");
+            let code = voffice_app::app(Default::default()).run_with_args(&shown);
+            voffice_app::started();
+            code
         }
         Err(e) => {
             eprint!("{e}");

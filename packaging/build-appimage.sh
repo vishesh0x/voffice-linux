@@ -74,7 +74,19 @@ mkdir -p target
     --executable "$appdir/usr/bin/voffice" \
     --desktop-file "$appdir/$id.desktop" \
     --icon-file "$appdir/$id.svg" \
-    --plugin gtk --output appimage )
+    --plugin gtk )
+# The start script of the plugin is for GTK 3 programs: it forces X11, where
+# GDK_SCALE of the desktop makes everything two times too large, and it sets
+# GTK_THEME, which takes the style of libadwaita away (dialogs with no
+# padding, blue buttons). Take both out, and put our own lines after it.
+hook=$appdir/apprun-hooks/linuxdeploy-plugin-gtk.sh
+sed -i -E '/^export (GTK_THEME|GDK_BACKEND)=/d; /^COLOR_SCHEME=/,/^APPIMAGE_GTK_THEME=/d' "$hook"
+if grep -nE 'GTK_THEME|GDK_BACKEND|COLOR_SCHEME' "$hook"; then
+  echo "AppImage: the start script of the GTK plugin is not as expected" >&2
+  exit 1
+fi
+cp packaging/appimage-start.sh "$appdir/apprun-hooks/voffice.sh"
+( cd "$work" && "$linuxdeploy" --appdir "$appdir" --output appimage )
 mv "$work"/Voffice*.AppImage "$out"
 chmod +x "$out"
 echo "$out"
