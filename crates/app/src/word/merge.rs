@@ -228,7 +228,7 @@ fn files(v: &Rc<WordView>) {
     glib::spawn_future_local(async move {
         let group = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         let combo = |title: &str, all: &[String]| {
-            let r = adw::ComboRow::builder().title(&*t(title)).model(&gtk::StringList::new(&all.iter().map(String::as_str).collect::<Vec<_>>())).build();
+            let r = adw::ComboRow::builder().title(&*t(title)).model(&ui::texts(&all.iter().map(String::as_str).collect::<Vec<_>>())).build();
             group.append(&r);
             r
         };

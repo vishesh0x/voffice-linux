@@ -1,6 +1,7 @@
 //! The side list of a document: headings, comments and notes.
 
 use super::{dialogs, WordView};
+use crate::i18n::t;
 use crate::ui;
 use documents_core::doc::threads;
 use gtk::prelude::*;
@@ -46,9 +47,9 @@ impl Panel {
         let comments = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_top(8).margin_bottom(8).margin_start(8).margin_end(8).build();
         let scroll = |w: &gtk::Widget| gtk::ScrolledWindow::builder().child(w).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
         let stack = gtk::Stack::new();
-        stack.add_titled(&scroll(outline.upcast_ref()), Some("outline"), "Headings");
-        stack.add_titled(&scroll(comments.upcast_ref()), Some("comments"), "Comments");
-        let sw = gtk::StackSwitcher::builder().stack(&stack).margin_top(6).margin_bottom(6).margin_start(8).margin_end(8).build();
+        stack.add_titled(&scroll(outline.upcast_ref()), Some("outline"), &t("Headings"));
+        stack.add_titled(&scroll(comments.upcast_ref()), Some("comments"), &t("Comments"));
+        let sw = ui::switcher(&stack);
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
         col.append(&sw);
         col.append(&stack);
@@ -120,7 +121,7 @@ impl Panel {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
             let me = v.me.clone();
             let add = |label: &str, f: Box<dyn Fn(&Rc<WordView>)>| {
-                let b = gtk::Button::with_label(label);
+                let b = gtk::Button::with_label(&crate::i18n::t(label));
                 b.add_css_class("flat");
                 b.add_css_class("caption");
                 let me = me.clone();

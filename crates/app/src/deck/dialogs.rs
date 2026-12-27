@@ -1,5 +1,7 @@
 //! The questions that the slides view asks.
 
+use crate::tf;
+use crate::i18n::t;
 use super::DeckView;
 use crate::ui::{self, Field};
 use adw::prelude::*;
@@ -185,7 +187,7 @@ impl Cells {
             let mut line = Vec::new();
             for (c, t) in l.iter().enumerate() {
                 let e = gtk::Entry::builder().text(t.replace('\n', " ⏎ ")).width_chars(12).hexpand(true).build();
-                ui::name(&e, &format!("Row {}, column {}", r + 1, c + 1));
+                ui::name(&e, &tf!("Row {a}, column {b}", a = r + 1, b = c + 1));
                 self.grid.attach(&e, c as i32, r as i32, 1, 1);
                 line.push(e);
             }
@@ -255,8 +257,8 @@ async fn cells_dialog(parent: &impl IsA<gtk::Widget>, title: &str, top: Option<&
     }));
     col.append(&tools);
     col.append(&gtk::ScrolledWindow::builder().child(&c.grid).min_content_height(220).min_content_width(480).propagate_natural_height(true).max_content_height(420).build());
-    let d = adw::AlertDialog::builder().heading(title).close_response("cancel").build();
-    d.add_responses(&[("cancel", "Cancel"), ("ok", ok)]);
+    let d = adw::AlertDialog::builder().heading(&*t(title)).close_response("cancel").build();
+    d.add_responses(&[("cancel", &t("Cancel")), ("ok", &t(ok))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     d.set_extra_child(Some(&col));
     let r = d.choose_future(Some(parent)).await;
@@ -306,7 +308,7 @@ pub fn new_chart(v: &Rc<DeckView>, kind: i32) {
     go(async move {
         let sample: Numbers = (words(&["Spring", "Summer", "Autumn", "Winter"]), vec![("This year".into(), vec![4.0, 7.0, 5.0, 9.0]), ("Last year".into(), vec![3.0, 5.0, 6.0, 6.0])]);
         let sample = if kind == 3 { (sample.0, sample.1.into_iter().take(1).collect()) } else { sample };
-        let title = adw::EntryRow::builder().title("Title").build();
+        let title = adw::EntryRow::builder().title(&*t("Title")).build();
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
         list.append(&title);
@@ -329,7 +331,7 @@ pub fn chart(v: &Rc<DeckView>, id: Option<i32>) {
             v.host.say("Voffice shows this chart, but it cannot change its numbers.");
             return;
         };
-        let title = adw::EntryRow::builder().title("Title").text(&old.title).build();
+        let title = adw::EntryRow::builder().title(&*t("Title")).text(&old.title).build();
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
         list.append(&title);
@@ -362,7 +364,7 @@ pub fn layout(v: &Rc<DeckView>) {
 
 /// All built-in themes as small pictures.
 pub fn theme(v: &Rc<DeckView>) {
-    let d = adw::Dialog::builder().title("Theme").content_width(560).content_height(480).build();
+    let d = adw::Dialog::builder().title(&*t("Theme")).content_width(560).content_height(480).build();
     let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).max_children_per_line(4).min_children_per_line(2).row_spacing(10).column_spacing(10).margin_start(14).margin_end(14).margin_top(6).margin_bottom(14).homogeneous(true).build();
     for t in themes::builtin() {
         let area = gtk::DrawingArea::builder().content_width(116).content_height(66).accessible_role(gtk::AccessibleRole::Presentation).build();
@@ -373,7 +375,7 @@ pub fn theme(v: &Rc<DeckView>) {
             let (w, h) = (f64::from(w), f64::from(h));
             let o = |c: u32| 0xFF00_0000 | c;
             cr.fill_rect(0.0, 0.0, w, h, o(c.lt1));
-            let l = voffice_draw::fonts::layout("Title", &voffice_draw::fonts::desc(Some(&font), 14.0, true, false));
+            let l = voffice_draw::fonts::layout(&crate::i18n::t("Title"), &voffice_draw::fonts::desc(Some(&font), 14.0, true, false));
             cr.color(o(c.dk2));
             cr.text(8.0, 6.0, &l);
             for (i, a) in c.accent.iter().enumerate() {
@@ -407,7 +409,7 @@ pub fn background(v: &Rc<DeckView>) {
         let old = v.ed.borrow().this().bg.map_or(0xFFFF_FFFF, |c| c as u32);
         let win = v.host.window();
         let start = crate::brand::rgba(old);
-        let Ok(c) = gtk::ColorDialog::builder().title("Background colour").with_alpha(false).build().choose_rgba_future(win.as_ref(), Some(&start)).await else { return };
+        let Ok(c) = gtk::ColorDialog::builder().title(&*t("Background colour")).with_alpha(false).build().choose_rgba_future(win.as_ref(), Some(&start)).await else { return };
         let f = |x: f32| (x * 255.0).round() as u32;
         let argb = (0xFF00_0000 | f(c.red()) << 16 | f(c.green()) << 8 | f(c.blue())) as i32;
         let all = ui::choose(&v.canvas, "Where does the colour go?", "", &[("one", "This slide", adw::ResponseAppearance::Default), ("all", "All slides", adw::ResponseAppearance::Suggested)]).await;
@@ -514,7 +516,7 @@ fn effect_name(a: &Anim) -> &'static str {
 
 /// The animations of the slide, in their order, and a row to add one to the selected objects.
 pub fn animate(v: &Rc<DeckView>) {
-    let d = adw::Dialog::builder().title("Animations").content_width(460).content_height(520).build();
+    let d = adw::Dialog::builder().title(&*t("Animations")).content_width(460).content_height(520).build();
     let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).margin_start(14).margin_end(14).margin_top(4).margin_bottom(14).build();
     let keys: Vec<u32> = {
         let mut e = v.ed.borrow_mut();
@@ -551,18 +553,18 @@ pub fn animate(v: &Rc<DeckView>) {
                         let k = Some(a.key as i32);
                         let text = e.this().shapes.iter().find(|s| s.key == k).map(documents_core::edit::deck::shape_words).unwrap_or_default();
                         let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
-                        if text.is_empty() { keys.iter().find(|x| x.0 == k).map_or("Object".into(), |x| x.1.clone()) } else { text }
+                        if text.is_empty() { keys.iter().find(|x| x.0 == k).map_or_else(|| t("Object").into_owned(), |x| x.1.clone()) } else { text }
                     })
                     .collect();
                 (l, names)
             };
             if anims.is_empty() {
-                let r = adw::ActionRow::builder().title("Nothing moves on this slide yet").build();
+                let r = adw::ActionRow::builder().title(&*t("Nothing moves on this slide yet")).build();
                 list.append(&r);
             }
             for (i, a) in anims.iter().enumerate() {
                 let when = match a.trigger { Trigger::OnClick => "on a click", Trigger::WithPrevious => "with the one before", Trigger::AfterPrevious => "after the one before" };
-                let r = adw::ActionRow::builder().title(glib::markup_escape_text(&names[i])).subtitle(format!("{}, {when}", effect_name(a))).build();
+                let r = adw::ActionRow::builder().title(glib::markup_escape_text(&names[i])).subtitle(format!("{}, {}", t(effect_name(a)), t(when))).build();
                 let act = |icon: &str, tip: &str, f: Box<dyn Fn(&mut Vec<Anim>)>| {
                     let b = ui::icon_button(icon, tip, "");
                     b.set_valign(gtk::Align::Center);
@@ -590,7 +592,7 @@ pub fn animate(v: &Rc<DeckView>) {
     col.append(&list);
 
     if keys.is_empty() {
-        let l = gtk::Label::builder().label("Select an object on the slide to add an animation to it.").wrap(true).build();
+        let l = gtk::Label::builder().label(&*t("Select an object on the slide to add an animation to it.")).wrap(true).build();
         l.add_css_class("words");
         col.append(&l);
     } else {
@@ -601,16 +603,16 @@ pub fn animate(v: &Rc<DeckView>) {
             .flat_map(|(c, l)| l.iter().enumerate().filter(move |(i, _)| (*i as u16) < effect_count(c)).map(move |(i, n)| (c, i as u16, *n)))
             .collect();
         let names: Vec<&str> = all.iter().map(|a| a.2).collect();
-        let what = adw::ComboRow::builder().title("New animation").model(&gtk::StringList::new(&names)).build();
-        let when = adw::ComboRow::builder().title("It starts").model(&gtk::StringList::new(&["On a click", "With the one before", "After the one before"])).build();
+        let what = adw::ComboRow::builder().title(&*t("New animation")).model(&ui::texts(&names)).build();
+        let when = adw::ComboRow::builder().title(&*t("It starts")).model(&ui::texts(&["On a click", "With the one before", "After the one before"])).build();
         let long = adw::SpinRow::with_range(0.0, 20.0, 0.1);
-        long.set_title("Seconds (0: the usual time)");
+        long.set_title(&*t("Seconds (0: the usual time)"));
         long.set_digits(1);
         form.append(&what);
         form.append(&when);
         form.append(&long);
         col.append(&form);
-        let b = gtk::Button::builder().label("Add").halign(gtk::Align::End).build();
+        let b = gtk::Button::builder().label(&*t("Add")).halign(gtk::Align::End).build();
         b.add_css_class("suggested-action");
         let (me, fill) = (v.me.clone(), fill.clone());
         b.connect_clicked(move |_| {

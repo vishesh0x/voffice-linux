@@ -2,16 +2,12 @@
 """Regenerate po/voffice.pot and po/POTFILES.in from the sources of the app.
 
 There is no xgettext step in the cargo build, so this script does the
-extraction. It finds, in order of importance:
+extraction. It takes each text in the sources that looks like words. The
+app gives each one to `t()`: most calls go through a helper in ui.rs that
+does it. What is a name, or never shows, is in NAMES and NEVER below.
 
-  t("...")                    explicit marks (crates/app/src/i18n.rs)
-  ui::name(&w, "...")         accessible names, translated inside name()
-  Canvas::new(role, "...")    canvas labels, translated inside Canvas::new
-  .head("...")                library headings, translated inside head()
-  ("Label", "win.x"/"app.x")  menu items, translated inside ui::menu()
-  TEMPLATES names and words   translated where the tiles are drawn
-  KEYS titles                 shortcut names, translated in settings.rs
-  sidebar labels              translated where the sidebar is built
+A tip such as "Bold (Ctrl+B)" goes in without its keys; `t()` knows that,
+and it translates the names of the keys one by one.
 
 Run it after adding or changing interface strings. It also puts the new
 entries into each po/<lang>.po, empty, and takes out those that no source
@@ -51,47 +47,60 @@ msgstr ""
 
 
 def unescape(s):
-    return s.replace('\\"', '"').replace("\\\\", "\\")
+    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), s)
 
 
 def sources():
-    return sorted(str(p.relative_to(ROOT)) for p in (ROOT / "crates/app/src").rglob("*.rs"))
+    app = [p for p in (ROOT / "crates/app/src").rglob("*.rs") if p.name != "i18n.rs"]
+    return sorted(str(p.relative_to(ROOT)) for p in [*app, *(ROOT / "crates/files/src" / n for n in ("disk.rs", "devices.rs"))])
+
+
+# Texts that look like words but are names, or never show.
+NAMES = set("""Voffice|Paper Mono|Helvetica|Calibri|Arial|Vishesh Raghuvanshi|Paper Mono 600 19|Atkinson Hyperlegible Next|Aa|“ab”|Deutsch|Español|Français
+Português|Português (Brasil)|Bahasa Indonesia|Italiano|Nederlands|Polski|Svenska|Dansk|Norsk bokmål|Norsk nynorsk|Suomi|Čeština|Slovenčina|Magyar|Română|Türkçe
+Tiếng Việt|Català|Hrvatski|StrikeOut|FreeText|FreeTextCallout|PolyLine|Widget|Popup|Creator|Return|Left|Escape|Multi_key|VofficeCanvas|SIL Open Font License 1.1|GIF
+© The Paper Mono Project Authors|© Braille Institute of America, Inc.|{PAGE}|{PAGES}|a display|the resources are part of the program|unknown command|sane-utils|{name}, part {i}|ƒx|“ab”|pt_BR|C
+Pages.pdf|Picture.{ext}|ab, cd|English (US)|Color|C.UTF-8""".replace("\n", "|").split("|"))
+NEVER = re.compile(
+    r"^[<=\\@.#]|^--|^\.\./|^/|^ed\.|^\^|\.pdf$|\.(ttf|po|rs|jpeg|png)\b|https?://|mailto:|:: |;\s*}|^msg(id|str) |viewBox|^(app|win)\.|^x\.\{|VofficeCustom|^voffice[: ]|^\{\w*\}\.\w+$"
+    r"|^[A-Z][A-Z0-9]*_[A-Z0-9_]+$|^_[A-Z]{2}$|^(PATH|HOME|LANG|LANGUAGE|POSIX|DICPATH)$|^[a-z]+[A-Z]\w*$|^in\.vishesh|^%"
+)
+KEYS = re.compile(r"^(.+?) \(((?:(?:Ctrl|Shift|Alt)\+)*(?:F\d+|Esc|Escape|Enter|\S)(?:, or [^()]+)?)\)$")
+
+
+def wanted(text):
+    plain = re.sub(r"\{\w*\}", "", text)
+    if text in NAMES or NEVER.search(text) or not re.search(r"[A-Za-z]{2}|[A-Z]$", plain):
+        return False
+    # Names of actions, icons and fields: small letters, with no space.
+    return not re.fullmatch(r"[a-z0-9_:./@%{}?#*+=,;|^~$-]+", text) or " " in text
 
 
 def collect():
     found = {}  # msgid -> set of source files
 
     def add(text, where):
-        text = unescape(text)
-        if text and any(c.isalpha() for c in text) and not text.startswith("<"):
-            found.setdefault(text, set()).add(where)
+        m = KEYS.match(text)
+        found.setdefault(m.group(1) if m else text, set()).add(where)
 
-    files = sources()
-    for rel in files:
+    for key in ("Ctrl", "Shift", "Alt", "Esc", "Enter"):
+        add(key, "crates/app/src/i18n.rs")
+    for rel in sources():
         text = (ROOT / rel).read_text()
-        for m in re.finditer(r'\bt\("((?:[^"\\]|\\.)*)"\)', text):
-            add(m.group(1), rel)
-        for m in re.finditer(r'(?:ui::)?name\(&[^,]+,\s*"((?:[^"\\]|\\.)*)"\)', text):
-            add(m.group(1), rel)
-        for m in re.finditer(r'Canvas::new\(gtk::AccessibleRole::\w+,\s*"([^"]+)"\)', text):
-            add(m.group(1), rel)
-        for m in re.finditer(r'\.head\("([^"]+)"\)', text):
-            add(m.group(1), rel)
-        for m in re.finditer(r'\("([^"]+)",\s*"(?:win|app|ed)\.', text):
-            add(m.group(1), rel)
-        if rel.endswith("library.rs"):
-            for m in re.finditer(r'\("[^"]+", Family::\w+, "([^"]+)", "([^"]+)"\)', text):
-                add(m.group(1), rel)
-                add(m.group(2), rel)
-            for m in re.finditer(r'\("[\w-]+-symbolic", "([^"]+)"\)', text):
-                add(m.group(1), rel)
-        if rel.endswith("settings.rs") and "const KEYS" in text:
-            keys = text[text.index("const KEYS"):text.index("pub fn shortcuts")]
-            for m in re.finditer(r'"([^"]+)"', keys):
-                v = m.group(1)
-                if not v.startswith("<") and not re.fullmatch(r"(Shift\+)?F\d+", v) \
-                        and v not in ("Left", "Return"):
-                    add(v, rel)
+        # The tests stand at the end of a file.
+        text = re.split(r"(?m)^#\[cfg\(test\)\]\n(?:pub )?mod ", text)[0]
+        # What one marks with t() is always a text of the interface.
+        for m in re.finditer(r'\b(?:t|tf!|words)\(\s*"((?:[^"\\]|\\.)*)"', text):
+            if re.search(r"[^\W\d_]", m.group(1)) and unescape(m.group(1)) not in NAMES and "%" not in m.group(1)[:1]:
+                add(unescape(m.group(1)), rel)
+        for line in text.splitlines():
+            if line.lstrip().startswith(("//", "#[")) or "eprintln!" in line or "/* no words */" in line:
+                continue
+            line = re.sub(r'\s//[ /][^"]*$', "", line)
+            for m in re.finditer(r"'(?:\\.|[^'\\])'|\"((?:[^\"\\]|\\.)*)\"", line):
+                s = unescape(m.group(1) or "")
+                if wanted(s):
+                    add(s, rel)
     return found
 
 

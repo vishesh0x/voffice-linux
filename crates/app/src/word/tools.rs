@@ -1,5 +1,6 @@
 //! The row of tools over a document.
 
+use crate::i18n::t;
 use super::commands::{self, STYLES};
 use super::WordView;
 use crate::ui;
@@ -46,7 +47,7 @@ pub struct Tools {
     align: gtk::MenuButton,
     table: gtk::Box,
     picture: gtk::MenuButton,
-    review: gtk::ScrolledWindow,
+    review: gtk::Box,
 }
 
 impl Tools {
@@ -60,7 +61,7 @@ impl Tools {
             items.extend(own.iter().map(|n| (n.as_str(), format!("ed.style::own:VofficeCustom:{n}"))));
         }
         let refs: Vec<(&str, &str)> = items.iter().map(|(a, b)| (*a, b.as_str())).collect();
-        let style = gtk::MenuButton::builder().label("Body text").tooltip_text("Paragraph style").menu_model(&ui::menu(&refs)).focus_on_click(false).width_request(120).build();
+        let style = gtk::MenuButton::builder().label(&*t("Body text")).tooltip_text(&*t("Paragraph style")).menu_model(&ui::menu(&refs)).focus_on_click(false).width_request(120).build();
         style.add_css_class("flat");
         ui::name(&style, "Paragraph style");
 
@@ -167,7 +168,7 @@ impl Tools {
         });
         let table = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         table.append(&ui::separator());
-        let tm = gtk::MenuButton::builder().label("Table").menu_model(&ui::menu(&TABLE)).focus_on_click(false).build();
+        let tm = gtk::MenuButton::builder().label(&*t("Table")).menu_model(&ui::menu(&TABLE)).focus_on_click(false).build();
         tm.add_css_class("flat");
         table.append(&tm);
         let me = Rc::downgrade(v);
@@ -178,7 +179,7 @@ impl Tools {
             }
         }));
         let picture = gtk::MenuButton::builder()
-            .label("Picture")
+            .label(&*t("Picture"))
             .focus_on_click(false)
             .menu_model(&ui::menu(&[
                 ("Width", ""),
@@ -196,7 +197,7 @@ impl Tools {
         // The review tools have a row of their own, which shows only when there is something to review.
         let review = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         review.add_css_class("format-bar");
-        let l = gtk::Label::builder().label("Recorded changes").margin_start(8).margin_end(6).build();
+        let l = gtk::Label::builder().label(&*t("Recorded changes")).margin_start(8).margin_end(6).build();
         l.add_css_class("words");
         review.append(&l);
         review.append(&ui::icon_button("go-previous-symbolic", "Previous change", "ed.change-previous"));
@@ -205,7 +206,7 @@ impl Tools {
         review.append(&ui::text_button("Reject", "Reject this change", "ed.change-reject"));
         review.append(&ui::text_button("Accept all", "Accept all changes", "ed.change-accept-all"));
         review.append(&ui::text_button("Reject all", "Reject all changes", "ed.change-reject-all"));
-        let show = gtk::CheckButton::builder().label("Show them").action_name("ed.show-changes").margin_start(6).build();
+        let show = gtk::CheckButton::builder().label(&*t("Show them")).action_name("ed.show-changes").margin_start(6).build();
         review.append(&show);
         let review = ui::sideways(&review, "Recorded changes");
 
@@ -260,7 +261,8 @@ impl Tools {
         let p = e.para(&e.range().0.at).unwrap_or_default();
         let look = e.doc.looks.of(&p);
         let own = p.style_id.as_deref().and_then(|i| i.strip_prefix("VofficeCustom:"));
-        let name = own.unwrap_or(STYLES.iter().find(|s| s.0 == p.style).map_or("Body text", |s| s.2));
+        let name = own.map_or_else(|| t(STYLES.iter().find(|s| s.0 == p.style).map_or("Body text", |s| s.2)), Into::into);
+        let name = &*name;
         if self.style.label().as_deref() != Some(name) {
             self.style.set_label(name);
         }

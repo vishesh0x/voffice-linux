@@ -49,6 +49,13 @@ impl Origin {
     }
 }
 
+/// The app puts its translator here. Without it, as on the command line, the messages are in English.
+pub static TRANSLATE: std::sync::OnceLock<fn(&str) -> String> = std::sync::OnceLock::new();
+
+pub(crate) fn words(text: &str) -> String {
+    TRANSLATE.get().map_or_else(|| text.to_string(), |t| t(text))
+}
+
 /// Reads a file from the disk.
 pub fn open(path: &Path, password: Option<&str>) -> Result<(Content, Origin), Problem> {
     let (bytes, stamp) = disk::read(path)?;

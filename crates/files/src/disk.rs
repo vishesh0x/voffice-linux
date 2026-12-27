@@ -1,6 +1,7 @@
 //! Reading and writing on the disk. A save writes a new file next to the old one, makes sure that it is on the disk,
 //! and then puts it in the place of the old one in one step. Until that step the old file is untouched.
 
+use crate::words;
 use documents_core::file::{short_hash, Problem, MAX_BYTES};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
@@ -29,9 +30,11 @@ pub fn io_problem(e: &io::Error, path: &Path, doing: &str) -> Problem {
         io::ErrorKind::PermissionDenied => "You do not have permission.",
         io::ErrorKind::StorageFull => "The disk is full.",
         io::ErrorKind::ReadOnlyFilesystem => "The disk is read-only.",
-        _ => return Problem::Message(format!("Voffice cannot {doing} “{name}”. {e}.")),
+        _ => &e.to_string(),
     };
-    Problem::Message(format!("Voffice cannot {doing} “{name}”. {why}"))
+    // The words of the operating system have no full stop.
+    let why = words(why).trim_end_matches('.').to_string() + ".";
+    Problem::Message(words("Voffice cannot {doing} “{name}”. {why}").replace("{doing}", &words(doing)).replace("{why}", &why).replace("{name}", &name))
 }
 
 /// The bytes of a file and its state.

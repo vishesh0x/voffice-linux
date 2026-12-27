@@ -116,6 +116,15 @@ pub fn first_zoom() -> crate::strip::Zoom {
     }
 }
 
+/// The same, but a page (`page` points wide) that is wider than the view (`view` pixels) gets the width of the view.
+pub fn first_zoom_in(page: f64, view: f64) -> crate::strip::Zoom {
+    use crate::strip::{Zoom, PAD, PX};
+    match first_zoom() {
+        Zoom::Percent(p) if page * PX * p / 100.0 + 2.0 * PAD > view => Zoom::Width,
+        z => z,
+    }
+}
+
 pub fn apply() {
     adw::StyleManager::default().set_color_scheme(match get("look").as_deref() {
         Some("light") => adw::ColorScheme::ForceLight,
@@ -125,7 +134,7 @@ pub fn apply() {
 }
 
 fn combo(title: &str, labels: &[String], selected: u32, f: impl Fn(u32) + 'static) -> adw::ComboRow {
-    let row = adw::ComboRow::builder().title(title).model(&gtk::StringList::new(&labels.iter().map(String::as_str).collect::<Vec<_>>())).build();
+    let row = adw::ComboRow::builder().title(&*t(title)).model(&ui::texts(&labels.iter().map(String::as_str).collect::<Vec<_>>())).build();
     row.set_selected(selected);
     row.connect_selected_notify(move |r| f(r.selected()));
     row

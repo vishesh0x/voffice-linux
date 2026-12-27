@@ -1,5 +1,7 @@
 //! The questions that the PDF view asks, and the tools for the whole file.
 
+use crate::tf;
+use crate::i18n::t;
 use super::{panel, PdfView, Tool};
 use crate::ui::{self, Field};
 use adw::prelude::*;
@@ -99,9 +101,9 @@ pub fn edit_mark(v: &Rc<PdfView>, m: &AnnotInfo) {
     let (v, m) = (v.clone(), m.clone());
     go(async move {
         let title = match m.kind.as_str() {
-            "Text" => "Note".into(),
-            "FreeText" | "FreeTextCallout" => "Text on the page".into(),
-            _ => format!("Comment on: {}", panel::kind(&m)),
+            "Text" => t("Note").into_owned(),
+            "FreeText" | "FreeTextCallout" => t("Text on the page").into_owned(),
+            _ => tf!("Comment on: {a}", a = t(panel::kind(&m))),
         };
         let Some(t) = ui::ask_words(&v.canvas, &title, &m.contents, "Save").await else { return };
         if t != m.contents {
@@ -116,8 +118,8 @@ pub fn edit_mark(v: &Rc<PdfView>, m: &AnnotInfo) {
 pub fn sign(v: &Rc<PdfView>) {
     let (v, win) = (v.clone(), v.host.window());
     go(async move {
-        let d = adw::AlertDialog::builder().heading("Your signature").body("Draw it with the mouse, a pen or a finger. Then click on the page where it goes.").close_response("cancel").default_response("ok").build();
-        d.add_responses(&[("cancel", "Cancel"), ("picture", "Use a picture…"), ("clear", "Start again"), ("ok", "Use")]);
+        let d = adw::AlertDialog::builder().heading(&*t("Your signature")).body(&*t("Draw it with the mouse, a pen or a finger. Then click on the page where it goes.")).close_response("cancel").default_response("ok").build();
+        d.add_responses(&[("cancel", &t("Cancel")), ("picture", &t("Use a picture…")), ("clear", &t("Start again")), ("ok", &t("Use"))]);
         d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
         let strokes: Rc<RefCell<Vec<Vec<(f64, f64)>>>> = Default::default();
         let pad = gtk::DrawingArea::builder().accessible_role(gtk::AccessibleRole::Img).content_width(460).content_height(170).cursor(&gtk::gdk::Cursor::from_name("crosshair", None).unwrap_or_else(|| unreachable!())).build();
@@ -230,7 +232,7 @@ fn stem(v: &PdfView) -> String {
 pub fn insert_file(v: &Rc<PdfView>, at: usize) {
     let v = v.clone();
     go(async move {
-        let d = gtk::FileDialog::builder().title("Add pages from a PDF").filters(&ui::filters(&[("PDF document", &["pdf"])])).build();
+        let d = gtk::FileDialog::builder().title(&*t("Add pages from a PDF")).filters(&ui::filters(&[("PDF document", &["pdf"])])).build();
         let Ok(f) = d.open_future(v.host.window().as_ref()).await else { return };
         let Some(path) = f.path() else { return };
         let n = v.ed.borrow().pages();
@@ -267,9 +269,9 @@ pub fn split(v: &Rc<PdfView>) {
         if n < 2 {
             return v.host.say("This file has only one page.");
         }
-        let Some(a) = ui::form(&v.canvas, "Split into files", &format!("The file has {n} pages. It stays as it is, and Voffice makes new files next to each other in a folder."), &[Field::Number("Pages in each file", 1.0, 1.0, (n - 1) as f64, 0)], "Pick a folder…").await else { return };
+        let Some(a) = ui::form(&v.canvas, "Split into files", &tf!("The file has {n} pages. It stays as it is, and Voffice makes new files next to each other in a folder.", n = n), &[Field::Number("Pages in each file", 1.0, 1.0, (n - 1) as f64, 0)], "Pick a folder…").await else { return };
         let every = a[0].parse::<f64>().unwrap_or(1.0) as usize;
-        let d = gtk::FileDialog::builder().title("Folder for the new files").build();
+        let d = gtk::FileDialog::builder().title(&*t("Folder for the new files")).build();
         let Ok(f) = d.select_folder_future(v.host.window().as_ref()).await else { return };
         let Some(dir) = f.path() else { return };
         let name = stem(&v);
@@ -277,7 +279,7 @@ pub fn split(v: &Rc<PdfView>) {
             let l = pdf::split_every(b, every)?;
             let paths: Vec<_> = (1..=l.len()).map(|i| dir.join(format!("{name}, part {i}.pdf"))).collect();
             if let Some(p) = paths.iter().find(|p| p.exists()) {
-                return Err(format!("“{}” is already in this folder. Pick another folder.", p.file_name().unwrap_or_default().to_string_lossy()));
+                return Err(tf!("“{a}” is already in this folder. Pick another folder.", a = p.file_name().unwrap_or_default().to_string_lossy()));
             }
             for (p, b) in paths.iter().zip(&l) {
                 voffice_files::disk::write(p, b).map_err(|e| e.to_string())?;
@@ -286,7 +288,7 @@ pub fn split(v: &Rc<PdfView>) {
         });
         if let Some(n) = r.await {
             v.host.stamp("SPLIT");
-            v.host.say(&format!("{n} files are ready."));
+            v.host.say(&tf!("{n} files are ready.", n = n));
         }
     });
 }
@@ -296,9 +298,9 @@ pub fn crop(v: &Rc<PdfView>, l: Vec<usize>) {
     go(async move {
         let f = |t| Field::Number(t, 0.0, 0.0, 90.0, 0);
         let n = v.ed.borrow().pages();
-        let on = if l.len() == 1 { format!("Page {}.", l[0] + 1) } else { format!("{} pages.", l.len()) };
+        let on = if l.len() == 1 { tf!("Page {a}.", a = l[0] + 1) } else { tf!("{a} pages.", a = l.len()) };
         let fields = [f("From the left, %"), f("From the top, %"), f("From the right, %"), f("From the bottom, %"), Field::Switch("All pages of the file", false)];
-        let Some(a) = ui::form(&v.canvas, "Crop", &format!("{on} The cut parts are hidden, but they stay in the file. Someone else can bring them back."), &fields, "Crop").await else { return };
+        let Some(a) = ui::form(&v.canvas, "Crop", &tf!("{on} The cut parts are hidden, but they stay in the file. Someone else can bring them back.", on = on), &fields, "Crop").await else { return };
         let c: Vec<f32> = a[..4].iter().map(|x| x.parse::<f32>().unwrap_or(0.0) / 100.0).collect();
         let l = if a[4].is_empty() { l } else { (0..n).collect() };
         if c.iter().any(|c| *c > 0.0) {
@@ -368,7 +370,7 @@ pub fn optimise(v: &Rc<PdfView>) {
         v.ed.borrow_mut().set(b);
         v.changed(false);
         v.host.stamp("SMALLER");
-        v.host.say(&format!("{} instead of {}. Save the file to keep this.", glib::format_size(after as u64), glib::format_size(before as u64)));
+        v.host.say(&tf!("{a} instead of {b}. Save the file to keep this.", a = glib::format_size(after as u64), b = glib::format_size(before as u64)));
     });
 }
 
@@ -396,7 +398,7 @@ pub fn archive(v: &Rc<PdfView>) {
         if !r.compliant {
             let mut why = r.issues.iter().take(6).map(|i| format!("• {i}")).collect::<Vec<_>>().join("\n");
             if !r.unembedded_fonts.is_empty() {
-                why = format!("{why}\n\nFonts that are not in the file: {}.", r.unembedded_fonts.join(", "));
+                why = tf!("{why}\n\nFonts that are not in the file: {a}.", why = why, a = r.unembedded_fonts.join(", "));
             }
             return ui::tell(&v.canvas, "This file cannot become PDF/A", &why).await;
         }
@@ -411,7 +413,7 @@ pub fn metadata(v: &Rc<PdfView>) {
         let m = pdf_edit::metadata(&bytes).unwrap_or_default();
         let get = |k: &str| m.iter().find(|x| x.0 == k).map(|x| x.1.clone()).unwrap_or_default();
         let fields = [Field::Text("Title", get("Title")), Field::Text("Author", get("Author")), Field::Text("Subject", get("Subject")), Field::Text("Keywords", get("Keywords"))];
-        let program = Some(get("Creator")).filter(|c| !c.is_empty()).map(|c| format!("Made with {c}.")).unwrap_or_default();
+        let program = Some(get("Creator")).filter(|c| !c.is_empty()).map(|c| tf!("Made with {c}.", c = c)).unwrap_or_default();
         let Some(a) = ui::form(&v.canvas, "Title and author", &program, &fields, "Save").await else { return };
         v.edit(|e| e.apply(|b| pdf_edit::set_metadata(b, &a[0], &a[1], &a[2], &a[3])));
     });
@@ -427,24 +429,24 @@ pub fn verify(v: &Rc<PdfView>) {
         if l.is_empty() {
             return ui::tell(&v.canvas, "No digital signature", "This file has no digital signature. A drawn signature is only a picture, so Voffice cannot check it.").await;
         }
-        let d = adw::Dialog::builder().title("Signatures").content_width(460).build();
+        let d = adw::Dialog::builder().title(&*t("Signatures")).content_width(460).build();
         let page = adw::PreferencesPage::new();
         for s in &l {
             let good = s.digest_ok && s.signature_ok;
-            let g = adw::PreferencesGroup::builder().title(glib::markup_escape_text(if s.signer_cn.is_empty() { "Signature" } else { &s.signer_cn })).build();
+            let g = adw::PreferencesGroup::builder().title(glib::markup_escape_text(&if s.signer_cn.is_empty() { t("Signature") } else { s.signer_cn.as_str().into() })).build();
             let what = match (good, s.later_changes) {
                 (false, _) => "This part of the file was changed after the signature, or the signature is damaged.",
                 (true, true) => "The signed part is unchanged. Something was added to the file later.",
                 (true, false) => "The file is unchanged since the signature.",
             };
-            let mut rows = vec![(if good { "Not changed" } else { "Do not trust this" }, what.to_string())];
+            let mut rows = vec![(if good { "Not changed" } else { "Do not trust this" }, t(what).into_owned())];
             rows.push(("Signed on", s.signing_time.clone()));
             rows.push(("Mail", s.signer_email.clone()));
             rows.push(("Reason", s.reason.clone()));
             rows.push(("Place", s.location.clone()));
-            rows.push(("Certificate from", if s.self_signed { "The signer made it. Nobody else confirms the name.".into() } else { format!("{} (Voffice does not check this authority)", s.cert.issuer_cn) }));
-            for (i, (t, x)) in rows.iter().filter(|r| !r.1.trim().is_empty()).enumerate() {
-                let r = adw::ActionRow::builder().title(*t).subtitle(glib::markup_escape_text(x)).build();
+            rows.push(("Certificate from", if s.self_signed { t("The signer made it. Nobody else confirms the name.").into_owned() } else { tf!("{a} (Voffice does not check this authority)", a = s.cert.issuer_cn) }));
+            for (i, (name, x)) in rows.iter().filter(|r| !r.1.trim().is_empty()).enumerate() {
+                let r = adw::ActionRow::builder().title(&*t(name)).subtitle(glib::markup_escape_text(x)).build();
                 if i == 0 {
                     let m = gtk::Image::from_icon_name(if good { "emblem-ok-symbolic" } else { "dialog-warning-symbolic" });
                     m.add_css_class(if good { "success" } else { "error" });

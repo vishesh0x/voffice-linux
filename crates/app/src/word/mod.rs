@@ -10,6 +10,8 @@ mod tools;
 
 pub use dialogs::clean_link;
 
+use crate::i18n::t;
+use crate::tf;
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};
@@ -38,6 +40,8 @@ pub struct WordView {
     scroller: gtk::ScrolledWindow,
     pub actions: gio::SimpleActionGroup,
     mode: Cell<Zoom>,
+    /// Nobody picked a zoom in this window yet.
+    auto: Cell<bool>,
     /// Goes up when something changes that every page shows (headers, the page colour).
     chrome: Cell<u64>,
     /// The x that Up and Down keep to.
@@ -94,6 +98,7 @@ impl WordView {
             scroller,
             actions: gio::SimpleActionGroup::new(),
             mode: Cell::new(crate::settings::first_zoom()),
+            auto: Cell::new(true),
             chrome: Cell::new(0),
             goal: Cell::new(None),
             caret_on: Cell::new(true),
@@ -169,6 +174,11 @@ impl WordView {
 
     fn layout(&self) -> Rc<DocLayout> {
         self.layout.borrow().clone()
+    }
+
+    fn first_mode(&self, w: f64) -> Zoom {
+        let l = self.layout();
+        crate::settings::first_zoom_in(strip::usual(&(0..l.pages.len()).map(|p| l.size(p)).collect::<Vec<_>>()).0, w)
     }
 
     fn percent(&self) -> f64 {
@@ -812,12 +822,15 @@ impl WordView {
             }
         });
         let me = self.weak();
-        let first = Cell::new(true);
         c.on_resize(move |w, _| {
             if let Some(v) = me.upgrade() {
-                // A page that is wider than the window starts at the width of the window.
-                if first.replace(false) && v.strip.borrow().width > w {
-                    v.mode.set(Zoom::Width);
+                // Until the person picks a zoom, a page that is wider than the window takes the width of the window.
+                // A tiling desktop makes the window narrow after it opened.
+                if v.auto.get() {
+                    v.mode.set(v.first_mode(w));
+                    v.set_strip();
+                    let me = v.weak();
+                    glib::idle_add_local_once(ui::weak(&me, |v| v.host.folio()));
                 }
                 if matches!(v.mode.get(), Zoom::Width | Zoom::Page) {
                     v.set_strip();
@@ -935,7 +948,7 @@ impl WordView {
                 "text"
             };
             v.canvas.set_cursor_from_name(Some(name));
-            v.canvas.set_tooltip_text(link.map(|l| format!("{l}\nCtrl+click to open")).as_deref());
+            v.canvas.set_tooltip_text(link.map(|l| tf!("{l}\nCtrl+click to open", l = l)).as_deref());
         });
         c.add_controller(mv);
     }
@@ -966,6 +979,7 @@ impl WordView {
         let (sx, sy) = self.canvas.scroll();
         let narrow = self.strip.borrow().width <= f64::from(self.canvas.width());
         self.mode.set(z);
+        self.auto.set(false);
         self.set_strip();
         let k = self.strip.borrow().zoom / old;
         // Pages that did fill no more than the window stay in the middle.
@@ -1124,7 +1138,7 @@ impl WordView {
                     }
                 }
             } else if p.image.is_some() {
-                add(Addr::body(i), "Picture");
+                add(Addr::body(i), &t("Picture"));
             } else if let Some(b) = &p.text_box {
                 add(Addr::body(i), &b.text);
             } else {
@@ -1193,12 +1207,12 @@ impl Editor for WordView {
         let more = if l.done { "" } else { "+" };
         let words = if e.has_selection() {
             let n = documents_core::core_more::doc_word_count(&e.copy().iter().map(Para::text).collect::<Vec<_>>());
-            format!("{n} of {} words", e.words())
+            tf!("{n} of {a} words", n = n, a = e.words())
         } else {
             let n = e.words();
-            format!("{n} word{}", if n == 1 { "" } else { "s" })
+            if n == 1 { t("1 word").into_owned() } else { tf!("{n} words", n = n) }
         };
-        Folio { place: format!("Page {} of {}{more}", self.page_now() + 1, l.pages.len()), count: words, zoom: self.percent() }
+        Folio { place: tf!("Page {a} of {b}{more}", a = self.page_now() + 1, b = l.pages.len(), more = more), count: words, zoom: self.percent() }
     }
     fn go(&self, place: &str) {
         let Ok(n) = place.trim().parse::<usize>() else { return };

@@ -35,6 +35,7 @@ canvas:focus-visible { outline: none; }
 .format-bar { padding: 4px 8px; }
 .format-bar button, .format-bar menubutton > button, .format-bar dropdown > button, .format-bar entry, .format-bar spinbutton { min-height: 30px; }
 .format-bar separator { margin: 6px 4px; }
+.more-tools { min-width: 26px; min-height: 30px; padding: 0 2px; margin: 0 3px; color: @v_red_text; }
 
 .letters { background: @v_desk; }
 .letter { filter: drop-shadow(0 1px 4px alpha(black, .25)); }
@@ -42,6 +43,9 @@ canvas:focus-visible { outline: none; }
 .math-button { font-family: "Caladea", "Cambria", serif; font-size: 1.1em; min-width: 30px; min-height: 30px; padding: 2px 4px; }
 
 .help-row { padding: 8px 14px; }
+.left-bar { padding: 4px 12px; background: @v_red_wash; color: @v_ink; border-bottom: 1px solid alpha(@v_rule, .7); }
+.left-bar > flowboxchild { padding: 2px 0; }
+.left-bar > flowboxchild:hover { background: none; }
 
 .floating-bar { background: @v_card; color: @v_ink; border: 1px solid @v_rule; border-radius: 10px; padding: 10px 14px; box-shadow: 0 4px 16px alpha(black, .22); }
 
@@ -49,6 +53,18 @@ canvas:focus-visible { outline: none; }
 
 .sheet-tab { border-radius: 0; padding: 3px 12px; }
 .sheet-tab.current { font-weight: 700; box-shadow: inset 0 -2px @v_red; }
+/* A low window: a quarter of a small screen in a tiling desktop. */
+.low headerbar { min-height: 38px; }
+.low headerbar > windowhandle > box { padding: 1px 6px; }
+.low headerbar button { min-height: 28px; }
+.low .format-bar { padding: 1px 8px 2px; }
+.low .format-bar button, .low .format-bar menubutton > button, .low .format-bar dropdown > button, .low .format-bar entry, .low .format-bar spinbutton { min-height: 26px; }
+.low .formula-bar { padding: 2px 8px; }
+.low .formula-box { padding: 2px 8px; }
+.low .cell-name, .low .fx, .low .formula-bar button { min-height: 24px; }
+.low .sheet-tabs button { min-height: 22px; }
+.low .folio-bar { padding: 0 8px; min-height: 26px; }
+.low .folio-bar button { min-height: 20px; }
 .formula-bar { padding: 4px 8px; border-bottom: 1px solid alpha(@v_rule, .7); }
 .cell-name { font-family: "Paper Mono", monospace; min-height: 28px; }
 .fx { font-family: "Paper Mono", monospace; font-style: italic; min-height: 28px; padding: 0 10px; }
@@ -94,3 +110,4 @@ canvas:focus-visible { outline: none; }
 .on > button { background: @v_red_wash; }
 .tile-desk { background: @v_desk; border-radius: 4px; }
 .tile-page { background: #FFFFFF; box-shadow: 0 1px 4px alpha(black, .18); }
+stackswitcher > button { min-width: 0; padding-left: 8px; padding-right: 8px; }

@@ -1,5 +1,6 @@
 //! The questions that the document view asks.
 
+use crate::tf;
 use super::panel::author;
 use super::WordView;
 use crate::i18n::t;
@@ -116,7 +117,7 @@ pub fn note(v: &Rc<WordView>, end: bool, k: usize) {
             (if end { &e.doc.endnotes } else { &e.doc.footnotes }).get(k - 1).cloned()
         };
         let Some(old) = old else { return };
-        let title = format!("{} {k}", if end { "Endnote" } else { "Footnote" });
+        let title = format!("{} {k}", t(if end { "Endnote" } else { "Footnote" }));
         if let Some(t) = ui::ask_words(&v.canvas, &title, &old, "Save").await {
             v.edit(|e| if t.trim().is_empty() { e.remove_note(end, k) } else { e.set_note(end, k, t.trim()) });
         }
@@ -168,10 +169,10 @@ pub fn reply(v: &Rc<WordView>, k: usize) {
 
 /// A dialog with settings, a title and an Apply button.
 fn sheet(title: &str, width: i32, page: &adw::PreferencesPage) -> (adw::Dialog, gtk::Button) {
-    let d = adw::Dialog::builder().title(title).content_width(width).build();
+    let d = adw::Dialog::builder().title(&*t(title)).content_width(width).build();
     let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
-    let cancel = gtk::Button::with_label("Cancel");
-    let ok = gtk::Button::with_label("Apply");
+    let cancel = gtk::Button::with_label(&t("Cancel"));
+    let ok = gtk::Button::with_label(&t("Apply"));
     ok.add_css_class("suggested-action");
     bar.pack_start(&cancel);
     bar.pack_end(&ok);
@@ -189,7 +190,7 @@ fn sheet(title: &str, width: i32, page: &adw::PreferencesPage) -> (adw::Dialog, 
 
 fn spin(title: &str, v: f64, lo: f64, hi: f64, step: f64, digits: u32) -> adw::SpinRow {
     let r = adw::SpinRow::with_range(lo, hi, step);
-    r.set_title(title);
+    r.set_title(&t(title));
     r.set_digits(digits);
     r.set_value(v);
     r
@@ -205,15 +206,15 @@ pub fn headers(v: &Rc<WordView>) {
         let e = v.ed.borrow();
         (e.doc.first_page, e.doc.even_odd)
     };
-    let row = |title: &str, t: &str| adw::EntryRow::builder().title(title).text(t.replace('\t', " | ")).build();
-    let g = adw::PreferencesGroup::builder().title("Every page").description("Write {PAGE} for the page number and {PAGES} for the number of pages. A | divides left, centre and right.").build();
+    let row = |title: &str, text: &str| adw::EntryRow::builder().title(&*t(title)).text(text.replace('\t', " | ")).build();
+    let g = adw::PreferencesGroup::builder().title(&*t("Every page")).description(&*t("Write {PAGE} for the page number and {PAGES} for the number of pages. A | divides left, centre and right.")).build();
     let rows: Vec<adw::EntryRow> = ["Header", "Footer", "First header", "First footer", "Even header", "Even footer", "Watermark"].iter().zip(&d0).map(|(t, x)| row(t, x)).collect();
     g.add(&rows[0]);
     g.add(&rows[1]);
     page.add(&g);
     let own = |title: &str, on: bool, a: &adw::EntryRow, b: &adw::EntryRow| {
         let g = adw::PreferencesGroup::new();
-        let x = adw::ExpanderRow::builder().title(title).show_enable_switch(true).enable_expansion(on).expanded(on).build();
+        let x = adw::ExpanderRow::builder().title(&*t(title)).show_enable_switch(true).enable_expansion(on).expanded(on).build();
         x.add_row(a);
         x.add_row(b);
         g.add(&x);
@@ -261,14 +262,14 @@ pub fn page_setup(v: &Rc<WordView>) {
     let mut names: Vec<String> = PAPERS.iter().map(|p| p.0.to_string()).collect();
     let mut at = PAPERS.iter().position(|p| (p.1 - pw).abs() < 3.0 && (p.2 - ph).abs() < 3.0);
     if at.is_none() {
-        names.push(format!("This file: {:.1} × {:.1} {}", crate::settings::from_pt(pw), crate::settings::from_pt(ph), crate::settings::units()));
+        names.push(tf!("This file: {a} × {b} {c}", a = format!("{:.1}", crate::settings::from_pt(pw)), b = format!("{:.1}", crate::settings::from_pt(ph)), c = crate::settings::units()));
         at = Some(PAPERS.len());
     }
     let page = adw::PreferencesPage::new();
     let g = adw::PreferencesGroup::new();
     let list = gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>());
-    let paper = adw::ComboRow::builder().title("Paper").model(&list).selected(at.unwrap_or(0) as u32).build();
-    let turn = adw::ComboRow::builder().title("Direction").model(&gtk::StringList::new(&["Upright", "Wide"])).selected(u32::from(wide)).build();
+    let paper = adw::ComboRow::builder().title(&*t("Paper")).model(&list).selected(at.unwrap_or(0) as u32).build();
+    let turn = adw::ComboRow::builder().title(&*t("Direction")).model(&ui::texts(&["Upright", "Wide"])).selected(u32::from(wide)).build();
     g.add(&paper);
     g.add(&turn);
     page.add(&g);
@@ -276,19 +277,19 @@ pub fn page_setup(v: &Rc<WordView>) {
     let mm = crate::settings::from_pt;
     let step = if unit == "in" { 0.05 } else if unit == "cm" { 0.1 } else { 1.0 };
     let digits = if unit == "mm" { 1 } else { 2 };
-    let g = adw::PreferencesGroup::builder().title(format!("Margins in {unit}")).build();
+    let g = adw::PreferencesGroup::builder().title(tf!("Margins in {unit}", unit = unit)).build();
     let m: Vec<adw::SpinRow> = [("Top", p0.top), ("Bottom", p0.bottom), ("Left", p0.left), ("Right", p0.right)].iter().map(|(t, x)| spin(t, mm(*x), 0.0, crate::settings::margin_max(), step, digits)).collect();
     m.iter().for_each(|r| g.add(r));
     page.add(&g);
     let g = adw::PreferencesGroup::new();
     let cols = spin("Columns", f64::from(p0.cols.max(1)), 1.0, 4.0, 1.0, 0);
-    let gap = spin(&format!("Space between columns in {unit}"), mm(p0.col_gap), 0.0, crate::settings::margin_max() * 0.4, step, digits);
-    let nums = adw::SwitchRow::builder().title("Line numbers").active(p0.line_numbers).build();
+    let gap = spin(&tf!("Space between columns in {unit}", unit = unit), mm(p0.col_gap), 0.0, crate::settings::margin_max() * 0.4, step, digits);
+    let nums = adw::SwitchRow::builder().title(&*t("Line numbers")).active(p0.line_numbers).build();
     g.add(&cols);
     g.add(&gap);
     g.add(&nums);
     page.add(&g);
-    let whole = adw::SwitchRow::builder().title("Use for the whole document").subtitle("Otherwise only for the section with the caret").active(!more).build();
+    let whole = adw::SwitchRow::builder().title(&*t("Use for the whole document")).subtitle(&*t("Otherwise only for the section with the caret")).active(!more).build();
     if more {
         let g = adw::PreferencesGroup::new();
         g.add(&whole);
@@ -323,21 +324,21 @@ pub fn paragraph(v: &Rc<WordView>) {
         (p, look)
     };
     let page = adw::PreferencesPage::new();
-    let g = adw::PreferencesGroup::builder().title("Space in points").build();
+    let g = adw::PreferencesGroup::builder().title(&*t("Space in points")).build();
     let before = spin("Before", f64::from(p.before.unwrap_or(look.before)), 0.0, 200.0, 1.0, 1);
     let after = spin("After", f64::from(p.after.unwrap_or(look.after)), 0.0, 200.0, 1.0, 1);
     let line = spin("Line spacing", f64::from(p.line.unwrap_or(look.line)), 0.5, 5.0, 0.05, 2);
     [&before, &after, &line].iter().for_each(|r| g.add(*r));
     page.add(&g);
-    let g = adw::PreferencesGroup::builder().title("Indent in points").build();
+    let g = adw::PreferencesGroup::builder().title(&*t("Indent in points")).build();
     let left = spin("Left", f64::from(p.indent), 0.0, 400.0, 6.0, 1);
     let first = spin("First line (below zero: a hanging indent)", f64::from(p.first_line), -200.0, 200.0, 6.0, 1);
     g.add(&left);
     g.add(&first);
     page.add(&g);
-    let g = adw::PreferencesGroup::builder().title("Pages").build();
+    let g = adw::PreferencesGroup::builder().title(&*t("Pages")).build();
     let (kn, kl, _) = p.keeps(&look);
-    let sw = |t: &str, on: bool| adw::SwitchRow::builder().title(t).active(on).build();
+    let sw = |name: &str, on: bool| adw::SwitchRow::builder().title(&*t(name)).active(on).build();
     let brk = sw("Start on a new page", p.page_break);
     let next = sw("Keep with the next paragraph", kn);
     let lines = sw("Keep all lines on one page", kl);

@@ -1,5 +1,6 @@
 //! The slide show: one slide on the whole screen, with transitions and animations.
 
+use crate::tf;
 use super::presenter::{self, Presenter};
 use super::DeckView;
 use crate::canvas::Canvas;
@@ -68,7 +69,7 @@ pub fn start(v: &Rc<DeckView>, from: usize, notes: Notes) {
         deck.slides.iter_mut().for_each(|s| s.hidden = false);
     }
     let i = (from..deck.slides.len()).chain(0..from).find(|i| !deck.slides[*i].hidden).unwrap_or(0);
-    let win = gtk::Window::builder().title("Slide show").decorated(false).default_width(1280).default_height(720).build();
+    let win = gtk::Window::builder().title(&*t("Slide show")).decorated(false).default_width(1280).default_height(720).build();
     win.set_transient_for(v.host.window().as_ref());
     win.set_application(v.host.window().and_then(|w| w.application()).as_ref());
     win.add_css_class("show");
@@ -220,7 +221,7 @@ impl Show {
         self.tick();
         self.refresh();
         let words: Vec<String> = self.deck.slides[i].shapes.iter().map(documents_core::edit::deck::shape_words).filter(|t| !t.is_empty()).collect();
-        self.canvas.update_property(&[gtk::accessible::Property::Label(&format!("Slide {}. {}", i + 1, words.join(". ")))]);
+        self.canvas.update_property(&[gtk::accessible::Property::Label(&tf!("Slide {a}. {b}", a = i + 1, b = words.join(". ")))]);
         self.canvas.announce(&words.join(". "), gtk::AccessibleAnnouncementPriority::Medium);
     }
 
@@ -375,7 +376,7 @@ impl Show {
             1 => return,
             3 => {
                 let cr = snap.append_cairo(&whole);
-                let l = voffice_draw::fonts::layout("The end. Click or press Escape to leave.", &voffice_draw::fonts::desc(Some("Paper Mono"), 14.0, false, false));
+                let l = voffice_draw::fonts::layout(&t("The end. Click or press Escape to leave."), &voffice_draw::fonts::desc(Some("Paper Mono"), 14.0, false, false));
                 let (tw, _) = voffice_draw::fonts::size(&l);
                 cr.color(0xFFB3_AEA4);
                 cr.text((w - tw) / 2.0, 28.0, &l);
@@ -438,7 +439,7 @@ impl Show {
         }
         if !self.typed.borrow().is_empty() {
             let cr = snap.append_cairo(&whole);
-            let l = voffice_draw::fonts::layout(&format!("Slide {} ↵", self.typed.borrow()), &voffice_draw::fonts::desc(Some("Paper Mono"), 16.0, true, false));
+            let l = voffice_draw::fonts::layout(&tf!("Slide {a} ↵", a = self.typed.borrow()), &voffice_draw::fonts::desc(Some("Paper Mono"), 16.0, true, false));
             let (tw, th) = voffice_draw::fonts::size(&l);
             cr.fill_rect(20.0, h - th - 36.0, tw + 24.0, th + 16.0, 0xE0F7_F5F0);
             cr.color(0xFF1A_1917);

@@ -1,5 +1,7 @@
 //! The questions that the sheet view asks.
 
+use crate::tf;
+use crate::i18n::t;
 use super::{filter, typing, Object, SheetView};
 use crate::ui::{self, Field};
 use adw::prelude::*;
@@ -58,8 +60,8 @@ pub fn choices(v: &Rc<SheetView>) {
 /// All functions with a search. A press puts the function into the cell.
 pub fn functions(v: &Rc<SheetView>) {
     let v = v.clone();
-    let d = adw::Dialog::builder().title("Functions").content_width(520).content_height(560).build();
-    let find = gtk::SearchEntry::builder().placeholder_text("Name or what it does").hexpand(true).margin_start(12).margin_end(12).margin_bottom(6).build();
+    let d = adw::Dialog::builder().title(&*t("Functions")).content_width(520).content_height(560).build();
+    let find = gtk::SearchEntry::builder().placeholder_text(&*t("Name or what it does")).hexpand(true).margin_start(12).margin_end(12).margin_bottom(6).build();
     ui::name(&find, "Find a function");
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     ui::name(&list, "Functions");
@@ -102,7 +104,7 @@ pub fn go_to(v: &SheetView, t: &GoTo) {
         match i {
             Some(i) => v.show_sheet(i),
             None => {
-                v.host.say(&format!("There is no sheet “{n}”."));
+                v.host.say(&tf!("There is no sheet “{n}”.", n = n));
                 return;
             }
         }
@@ -155,7 +157,7 @@ pub fn merge(v: &Rc<SheetView>) {
     go(async move {
         let n = v.ed.borrow().merge_loses();
         if n > 0 {
-            let t = format!("Only the first text stays. {n} other cell{} will be empty.", if n == 1 { "" } else { "s" });
+            let t = tf!("Only the first text stays. Other cells that become empty: {n}.", n = n);
             if ui::choose(&v.canvas, "Merge these cells?", &t, &[("cancel", "Cancel", adw::ResponseAppearance::Default), ("ok", "Merge", adw::ResponseAppearance::Destructive)]).await != "ok" {
                 return;
             }
@@ -200,7 +202,7 @@ fn heads(v: &SheetView, g: Range, head: bool) -> Vec<String> {
     (g.c1..=g.c2.min(g.c1 + 200))
         .map(|c| {
             let t = e.wb.shown(e.wb.current, g.r1, c);
-            if head && !t.trim().is_empty() { t } else { format!("Column {}", col_name(c)) }
+            if head && !t.trim().is_empty() { t } else { tf!("Column {a}", a = col_name(c)) }
         })
         .collect()
 }
@@ -218,7 +220,7 @@ pub fn sort(v: &Rc<SheetView>) {
             Field::Pick("Order", words(&["A to Z, smallest first", "Z to A, largest first"]), 0),
             Field::Switch("The first row has titles", head),
         ];
-        if let Some(a) = ui::form(&v.canvas, "Sort", &format!("The rows of {} move.", g.name()), &f, "Sort").await {
+        if let Some(a) = ui::form(&v.canvas, "Sort", &tf!("The rows of {a} move.", a = g.name()), &f, "Sort").await {
             super::commands::sort(&v, g, a[2] == "1", g.c1 + pick(&a[0]) as u32, a[1] == "0");
         }
     });
@@ -314,7 +316,7 @@ pub fn cond(v: &Rc<SheetView>) {
             Field::Pick("Look", words(&["Red", "Yellow", "Green", "Blue", "Bold text only"]), 0),
         ];
         let g = v.ed.borrow().used();
-        let Some(a) = ui::form(&v.canvas, "Highlight cells", &format!("For {}.", g.name()), &f, "Apply").await else { return };
+        let Some(a) = ui::form(&v.canvas, "Highlight cells", &tf!("For {a}.", a = g.name()), &f, "Apply").await else { return };
         let (fill, color, bold) = [(0xFFF9_DCD0, 0xFF8A_2A0C, false), (0xFFFF_F2CC, 0xFF6B_4E00, false), (0xFFD9_EAD3, 0xFF1E_5B2E, false), (0xFFD3_E1F7, 0xFF1C_3F78, false), (0, 0, true)][pick(&a[3]).min(4)];
         let op = pick(&a[0]) as u8;
         if op < 9 && a[1].trim().is_empty() {
@@ -333,7 +335,7 @@ pub fn note(v: &Rc<SheetView>) {
             let e = v.ed.borrow();
             (documents_core::ref_name(e.active.0, e.active.1), e.sheet().comments.get(&e.active).cloned().unwrap_or_default())
         };
-        if let Some(t) = ui::ask_words(&v.canvas, &format!("Note on {name}"), &old, "Save").await {
+        if let Some(t) = ui::ask_words(&v.canvas, &tf!("Note on {name}", name = name), &old, "Save").await {
             v.edit(|e| e.set_note(&t));
         }
     });
@@ -416,7 +418,7 @@ pub fn delete_sheet(v: &Rc<SheetView>) {
             v.host.say("One sheet must stay in view.");
             return;
         }
-        if full && ui::choose(&v.canvas, &format!("Delete “{name}”?"), "Its cells go with it. You can undo this until you close the file.", &[("cancel", "Cancel", adw::ResponseAppearance::Default), ("ok", "Delete", adw::ResponseAppearance::Destructive)]).await != "ok" {
+        if full && ui::choose(&v.canvas, &tf!("Delete “{name}”?", name = name), "Its cells go with it. You can undo this until you close the file.", &[("cancel", "Cancel", adw::ResponseAppearance::Default), ("ok", "Delete", adw::ResponseAppearance::Destructive)]).await != "ok" {
             return;
         }
         v.force(|e| e.delete_sheet(i));

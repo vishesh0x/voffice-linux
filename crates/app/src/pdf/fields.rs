@@ -1,5 +1,6 @@
 //! Filling in the form fields of a PDF, in place on the page.
 
+use crate::i18n::t;
 use super::PdfView;
 use crate::ui;
 use documents_core::pdf_forms::FieldKind;
@@ -206,7 +207,7 @@ pub fn next(v: &Rc<PdfView>, forward: bool) -> bool {
         FieldKind::Radio => if f.value == w.on { "radio button, on" } else { "radio button, off" },
         FieldKind::Choice => "list of choices",
     };
-    v.canvas.announce(&format!("{}, {kind}", if f.alt_name.is_empty() { &f.name } else { &f.alt_name }), gtk::AccessibleAnnouncementPriority::Medium);
+    v.canvas.announce(&format!("{}, {}", if f.alt_name.is_empty() { &f.name } else { &f.alt_name }, t(kind)), gtk::AccessibleAnnouncementPriority::Medium);
     if f.kind == FieldKind::Text {
         open(v, i, k);
     }

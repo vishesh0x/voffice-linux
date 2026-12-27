@@ -1,5 +1,7 @@
 //! The picture view.
 
+use crate::i18n::t;
+use crate::tf;
 use crate::brand;
 use crate::canvas::Canvas;
 use crate::editor::{Ed, Editor, Folio, Host};
@@ -108,7 +110,7 @@ pub fn view(bytes: Vec<u8>, host: Rc<Host>) -> Ed {
         match r {
             Some(i) => {
                 let t = gdk::MemoryTexture::new(i.width() as i32, i.height() as i32, gdk::MemoryFormat::R8g8b8a8, &glib::Bytes::from(i.as_raw()), i.width() as usize * 4);
-                v.canvas.update_property(&[gtk::accessible::Property::Description(&format!("{} by {} pixels", i.width(), i.height()))]);
+                v.canvas.update_property(&[gtk::accessible::Property::Description(&tf!("{a} by {b} pixels", a = i.width(), b = i.height()))]);
                 v.picture.replace(Some((t.upcast(), Rc::new(i))));
             }
             None => {
@@ -272,8 +274,8 @@ impl Editor for PictureView {
     }
     fn folio(&self) -> Folio {
         let place = match self.pixels() {
-            Some((w, h)) => format!("{w} × {h} pixels"),
-            None if self.failed.get() => "No picture".into(),
+            Some((w, h)) => tf!("{w} × {h} pixels", w = w, h = h),
+            None if self.failed.get() => t("No picture").into_owned(),
             None => String::new(),
         };
         Folio { place, count: String::new(), zoom: self.percent() }

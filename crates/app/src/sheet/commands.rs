@@ -1,5 +1,6 @@
 //! Every command of the sheet view, as actions with the prefix "ed".
 
+use crate::tf;
 use super::{dialogs, typing, Object, SheetView};
 use crate::ui::{self, Acts};
 use documents_core::edit::sheet::{Paste, Range, SheetEdit};
@@ -186,7 +187,7 @@ pub fn add(v: &Rc<SheetView>) {
             v.host.say(&match n {
                 0 => "No two rows are the same.".into(),
                 1 => "1 duplicate row is gone.".into(),
-                n => format!("{n} duplicate rows are gone."),
+                n => tf!("{n} duplicate rows are gone.", n = n),
             });
         }
     });

@@ -1,5 +1,6 @@
 //! The list of slides at the side.
 
+use crate::i18n::t;
 use super::DeckView;
 use crate::brand;
 use crate::canvas::Canvas;
@@ -43,7 +44,7 @@ impl Thumbs {
         let scroller = gtk::ScrolledWindow::builder().child(&canvas).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
         col.append(&scroller);
-        let add = gtk::Button::builder().action_name("ed.slide-add").tooltip_text("New slide (Ctrl+M)").margin_start(10).margin_end(10).margin_top(6).margin_bottom(8).child(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label("New slide").build()).build();
+        let add = gtk::Button::builder().action_name("ed.slide-add").tooltip_text(&*t("New slide (Ctrl+M)")).margin_start(10).margin_end(10).margin_top(6).margin_bottom(8).child(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(&*t("New slide")).build()).build();
         add.add_css_class("flat");
         col.append(&add);
         let t = Thumbs { root: col.upcast(), canvas: canvas.clone(), tiles: Default::default(), shown: Rc::new(RefCell::new(v.stamps.borrow().clone())), later: Later::default(), drop: Default::default(), last: Cell::new(usize::MAX) };

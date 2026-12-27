@@ -104,13 +104,13 @@ impl Kind {
         }
     }
 
-    pub fn words(self) -> &'static str {
-        self.tag().2
+    pub fn words(self) -> std::borrow::Cow<'static, str> {
+        crate::i18n::t(self.tag().2)
     }
 
     /// The label that is stuck on a file of this kind. The words for a screen reader are in the row that holds it.
     pub fn sticker(self) -> gtk::Label {
-        let l = gtk::Label::builder().label(self.tag().0).accessible_role(gtk::AccessibleRole::Presentation).build();
+        let l = gtk::Label::builder().label(&*crate::i18n::t(self.tag().0)).accessible_role(gtk::AccessibleRole::Presentation).build();
         l.add_css_class("sticker");
         l.add_css_class(self.tag().1);
         l

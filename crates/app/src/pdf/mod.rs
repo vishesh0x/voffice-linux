@@ -8,6 +8,8 @@ mod redact;
 pub mod render;
 mod tools;
 
+use crate::i18n::t;
+use crate::tf;
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};
@@ -56,6 +58,8 @@ pub struct PdfView {
     strip: RefCell<Strip>,
     pub sizes: RefCell<Vec<(f64, f64)>>,
     mode: Cell<Zoom>,
+    /// Nobody picked a zoom in this window yet.
+    auto: Cell<bool>,
     worker: RefCell<Option<Worker>>,
     /// The number of the file that the worker draws, and of the newest one.
     file: Cell<u64>,
@@ -98,6 +102,7 @@ impl PdfView {
             strip: Default::default(),
             sizes: RefCell::new(sizes),
             mode: Cell::new(crate::settings::first_zoom()),
+            auto: Cell::new(true),
             worker: RefCell::new(None),
             file: Cell::new(1),
             tiles: Default::default(),
@@ -733,11 +738,11 @@ impl PdfView {
             }
         });
         let me = self.me.clone();
-        let first = Cell::new(true);
         c.on_resize(move |w, _| {
             if let Some(v) = me.upgrade() {
-                if first.replace(false) && v.strip.borrow().width > w {
-                    v.mode.set(Zoom::Width);
+                if v.auto.get() {
+                    v.mode.set(crate::settings::first_zoom_in(strip::usual(&v.sizes.borrow()).0, w));
+                    v.set_strip();
                 }
                 if matches!(v.mode.get(), Zoom::Width | Zoom::Page) {
                     v.set_strip();
@@ -825,7 +830,7 @@ impl PdfView {
                     let kind = matches!(f.kind, documents_core::pdf_forms::FieldKind::Text);
                     (if kind { "text" } else { "pointer" }, Some(f.alt_name.clone()))
                 }
-                Hit::Link(l) => ("pointer", Some(if l.uri.is_empty() { format!("Page {}", l.target + 1) } else { l.uri.clone() })),
+                Hit::Link(l) => ("pointer", Some(if l.uri.is_empty() { tf!("Page {a}", a = l.target + 1) } else { l.uri.clone() })),
                 Hit::Mark(m) => ("pointer", (!m.contents.is_empty()).then(|| if m.author.is_empty() { m.contents.clone() } else { format!("{}: {}", m.author, m.contents) })),
                 Hit::Text(_) => ("text", None),
                 Hit::Nothing => ("default", None),
@@ -854,6 +859,7 @@ impl PdfView {
         let (sx, sy) = self.canvas.scroll();
         let narrow = self.strip.borrow().width <= f64::from(self.canvas.width());
         self.mode.set(z);
+        self.auto.set(false);
         self.set_strip();
         let k = self.strip.borrow().zoom / old;
         // Pages that did fill no more than the window stay in the middle.
@@ -1021,7 +1027,7 @@ impl Editor for PdfView {
         self.zoom_at(z, f64::from(self.canvas.width()) / 2.0, f64::from(self.canvas.height()) / 3.0);
     }
     fn folio(&self) -> Folio {
-        Folio { place: format!("Page {} of {}", self.page_now() + 1, self.ed.borrow().pages()), count: String::new(), zoom: self.percent() }
+        Folio { place: tf!("Page {a} of {b}", a = self.page_now() + 1, b = self.ed.borrow().pages()), count: String::new(), zoom: self.percent() }
     }
     fn go(&self, place: &str) {
         if let Ok(n) = place.trim().parse::<usize>() {
@@ -1082,7 +1088,7 @@ impl Editor for PdfView {
         let b = self.ed.borrow().bytes().clone();
         let mut out = Vec::new();
         if documents_core::pdf_forms::has_xfa(&b).unwrap_or(false) && self.ed.borrow_mut().form().0.is_empty() {
-            out.push(("This file has a form of an old kind (XFA) that Voffice cannot fill in.".into(), None));
+            out.push((t("This file has a form of an old kind (XFA) that Voffice cannot fill in.").into_owned(), None));
         }
         out
     }

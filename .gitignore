@@ -2,3 +2,4 @@
 /dist
 *.swp
 packaging/flatpak/cargo-sources.json
+__pycache__/

@@ -1,5 +1,6 @@
 //! The start window: recent and starred files, and templates for new ones.
 
+use crate::tf;
 use crate::brand::{self, Kind};
 use crate::i18n::t;
 use crate::ui::{self, Later};
@@ -146,7 +147,7 @@ fn day(ts: i64) -> (String, String) {
 
 impl Library {
     fn new(app: &adw::Application) -> Rc<Library> {
-        let win = adw::ApplicationWindow::builder().application(app).title("Voffice").default_width(980).default_height(700).width_request(360).height_request(400).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("Voffice").default_width(980).default_height(700).width_request(280).height_request(200).build();
         let side = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::Browse).build();
         side.add_css_class("navigation-sidebar");
         ui::name(&side, &t("Sections"));
@@ -168,11 +169,14 @@ impl Library {
         let stv = adw::ToolbarView::builder().content(&sbox).build();
         stv.add_top_bar(&sbar);
 
-        let search = gtk::SearchEntry::builder().placeholder_text(&*t("Find a file by name")).hexpand(true).max_width_chars(36).build();
+        let search = gtk::SearchEntry::builder().placeholder_text(&*t("Find a file by name")).hexpand(true).width_chars(8).max_width_chars(36).build();
         ui::name(&search, &t("Find a file by name"));
         let bar = adw::HeaderBar::builder().title_widget(&adw::Clamp::builder().maximum_size(360).child(&search).build()).build();
         let open = gtk::Button::builder().label(&*t("Open…")).action_name("app.open").tooltip_text(&*t("Open a file (Ctrl+O)")).build();
         bar.pack_start(&open);
+        let open_small = ui::icon_button("document-open-symbolic", "Open a file (Ctrl+O)", "app.open");
+        open_small.set_visible(false);
+        bar.pack_start(&open_small);
         let paper = gtk::Button::builder().label(&*t("Scan…")).action_name("app.scan").tooltip_text(&*t("Make a PDF from photos of paper, or with a scanner")).build();
         bar.pack_start(&paper);
         let menu = gtk::MenuButton::builder()
@@ -208,6 +212,13 @@ impl Library {
         let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 560.0, adw::LengthUnit::Sp));
         bp.add_setter(&split, "collapsed", Some(&true.to_value()));
         win.add_breakpoint(bp);
+        // Half of a small screen in a tiling desktop: the main menu has “Pages from paper…”, and Open is an icon.
+        let small = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 460.0, adw::LengthUnit::Sp));
+        small.add_setter(&split, "collapsed", Some(&true.to_value()));
+        small.add_setter(&paper, "visible", Some(&false.to_value()));
+        small.add_setter(&open, "visible", Some(&false.to_value()));
+        small.add_setter(&open_small, "visible", Some(&true.to_value()));
+        win.add_breakpoint(small);
         split.set_show_content(true);
 
         let l = Rc::new(Library { win: win.clone(), split: split.clone(), list, search, side, busy, busy_text, left, title, later: Later::default() });
@@ -245,13 +256,19 @@ impl Library {
         if left.is_empty() {
             return;
         }
-        let text = if left.len() == 1 { format!("Voffice closed before “{}” was saved.", left[0].1) } else { format!("Voffice closed before {} files were saved.", left.len()) };
-        let row = gtk::Box::builder().spacing(8).margin_top(6).margin_bottom(6).margin_start(12).margin_end(12).build();
-        row.append(&gtk::Label::builder().label(text).hexpand(true).xalign(0.0).wrap(true).build());
+        let text = if left.len() == 1 { tf!("Voffice closed before “{a}” was saved.", a = left[0].1) } else { tf!("Voffice closed before {a} files were saved.", a = left.len()) };
+        // In a narrow window the buttons go under the words.
+        let row = gtk::Box::builder().spacing(8).build();
+        row.add_css_class("left-bar");
+        let words = gtk::Label::builder().label(text).hexpand(true).xalign(0.0).wrap(true).width_chars(24).build();
         let (no, yes) = (gtk::Button::with_label(&t("Throw away")), gtk::Button::with_label(&t("Get it back")));
         yes.add_css_class("suggested-action");
-        row.append(&no);
-        row.append(&yes);
+        let both = gtk::Box::builder().spacing(8).halign(gtk::Align::End).valign(gtk::Align::Center).build();
+        both.append(&no);
+        both.append(&yes);
+        row.append(&words);
+        row.append(&both);
+        self.split.bind_property("collapsed", &row, "orientation").transform_to(|_, narrow: bool| Some(if narrow { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal })).sync_create().build();
         self.left.append(&row);
         let (win, bar, files) = (self.win.clone(), row.clone(), left.clone());
         no.connect_clicked(move |_| {
@@ -390,7 +407,7 @@ impl Library {
         let n = gtk::Label::builder().label(&name).xalign(0.0).ellipsize(pango::EllipsizeMode::Middle).build();
         n.add_css_class("name");
         let folder = e.path.parent().map(short_folder).unwrap_or_default();
-        let f = gtk::Label::builder().label(if there { folder.clone() } else { format!("Not found in {folder}") }).xalign(0.0).ellipsize(pango::EllipsizeMode::Middle).build();
+        let f = gtk::Label::builder().label(if there { folder.clone() } else { tf!("Not found in {folder}", folder = folder) }).xalign(0.0).ellipsize(pango::EllipsizeMode::Middle).build();
         f.add_css_class("words");
         f.add_css_class("caption");
         col.append(&n);
@@ -430,7 +447,7 @@ impl Library {
             let (p, win) = (p.clone(), win.clone());
             glib::spawn_future_local(async move {
                 let a = [("cancel", "Cancel", adw::ResponseAppearance::Default), ("ok", "Move to Trash", adw::ResponseAppearance::Destructive)];
-                if ui::choose(&win, &format!("Move “{}” to the Trash?", file_name(&p)), "You can get it back from the Trash.", &a).await != "ok" {
+                if ui::choose(&win, &tf!("Move “{a}” to the Trash?", a = file_name(&p)), "You can get it back from the Trash.", &a).await != "ok" {
                     return;
                 }
                 match gio::File::for_path(&p).trash_future(glib::Priority::DEFAULT).await {
@@ -455,7 +472,7 @@ impl Library {
     }
 
     fn draw_templates(&self, list: &[(&'static str, Family, &'static str, &'static str)]) {
-        let f = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(12).row_spacing(14).max_children_per_line(4).min_children_per_line(2).homogeneous(true).margin_start(10).margin_end(10).margin_top(8).margin_bottom(4).build();
+        let f = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(12).row_spacing(14).max_children_per_line(4).min_children_per_line(1).homogeneous(true).margin_start(10).margin_end(10).margin_top(8).margin_bottom(4).build();
         let small = list.len() == 3;
         if small {
             f.set_max_children_per_line(3);

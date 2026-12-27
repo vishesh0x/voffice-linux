@@ -1,5 +1,6 @@
 //! The text that is being typed in a cell. The box in the cell and the formula bar show the same text buffer.
 
+use crate::i18n::t;
 use super::{SheetView, REF_INKS};
 use crate::ui;
 use documents_core::edit::sheet::{Range, SheetEdit};
@@ -98,7 +99,7 @@ impl Typing {
             buffer,
             cell,
             bar,
-            name: gtk::Entry::builder().width_chars(9).max_width_chars(12).tooltip_text("The active cell. Type a cell or a name and press Enter to go to it.").valign(gtk::Align::Start).build(),
+            name: gtk::Entry::builder().width_chars(9).max_width_chars(12).tooltip_text(&*t("The active cell. Type a cell or a name and press Enter to go to it.")).valign(gtk::Align::Start).build(),
             ends: gtk::Box::new(gtk::Orientation::Horizontal, 0),
             hint,
             list,

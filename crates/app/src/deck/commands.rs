@@ -7,6 +7,7 @@ use documents_core::slides::arrange::Align;
 use documents_core::slides::model::{LineFmt, SLine};
 use documents_core::slides::paint;
 use documents_core::slides::style::{Line, DASHES};
+use gtk::prelude::WidgetExt;
 use std::rc::Rc;
 
 const KEYS: [(&str, &str); 43] = [
@@ -240,6 +241,15 @@ pub fn add(v: &Rc<DeckView>) {
     a.on("background-picture", dialogs::background_picture);
     a.on("size", dialogs::size);
     a.on("transition", dialogs::transition);
+    a.switch("notes", |v| {
+        let on = v.root.end_child().is_some_and(|w| w.is_visible());
+        v.notes_show(!on);
+        if on {
+            v.canvas.grab_focus();
+        } else {
+            v.notes.grab_focus();
+        }
+    });
     a.switch("hide", |v| {
         let on = !v.ed.borrow().this().hidden;
         v.edit(|e| e.step(0, documents_core::edit::deck::Touch::Slide, |e, i| e.set_hidden(i as i32, on)));

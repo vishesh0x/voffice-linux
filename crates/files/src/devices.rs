@@ -1,5 +1,6 @@
 //! Programs of the system that Voffice uses when they are there: SANE's `scanimage` for scanners, and Tesseract for text in pictures.
 
+use crate::words;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -32,7 +33,7 @@ fn run(cmd: &mut Command, limit: Duration) -> Result<Vec<u8>, String> {
             None if Instant::now() > end => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("The program did not answer.".into());
+                return Err(words("The program did not answer."));
             }
             None => std::thread::sleep(Duration::from_millis(30)),
         }
@@ -43,7 +44,7 @@ fn run(cmd: &mut Command, limit: Duration) -> Result<Vec<u8>, String> {
     }
     let text = String::from_utf8_lossy(&err);
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    Err(lines.last().copied().unwrap_or("The program failed.").chars().take(300).collect())
+    Err(lines.last().map_or_else(|| words("The program failed."), |l| l.chars().take(300).collect()))
 }
 
 /// The scanners of this computer: (the name for `scanimage`, the name for a person).

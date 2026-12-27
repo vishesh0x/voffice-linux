@@ -7,6 +7,8 @@ mod tabs;
 mod tools;
 mod typing;
 
+use crate::i18n::t;
+use crate::tf;
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};
@@ -234,16 +236,16 @@ impl SheetView {
         let (r, c) = e.active;
         let shown = e.wb.shown(e.wb.current, r, c);
         let g = e.range();
-        let mut t = if g.one() { refs::ref_name(r, c) } else { format!("{} to {}", refs::ref_name(g.r1, g.c1), refs::ref_name(g.r2, g.c2)) };
-        t.push_str(", ");
-        t.push_str(if shown.is_empty() { "empty" } else { &shown });
+        let mut words = if g.one() { refs::ref_name(r, c) } else { tf!("{a} to {b}", a = refs::ref_name(g.r1, g.c1), b = refs::ref_name(g.r2, g.c2)) };
+        words.push_str(", ");
+        words.push_str(&if shown.is_empty() { t("empty") } else { shown.as_str().into() });
         if e.sheet().raw(r, c).starts_with('=') {
-            t.push_str(", formula");
+            words.push_str(&format!(", {}", t("formula")));
         }
         if e.sheet().comments.contains_key(&(r, c)) {
-            t.push_str(", has a note");
+            words.push_str(&format!(", {}", t("has a note")));
         }
-        t
+        words
     }
 
     pub fn sync(&self) {
@@ -331,7 +333,7 @@ impl SheetView {
         self.sync();
         self.host.folio();
         let name = self.ed.borrow().sheet().name.clone();
-        self.canvas.announce(&format!("Sheet {name}"), gtk::AccessibleAnnouncementPriority::Medium);
+        self.canvas.announce(&tf!("Sheet {name}", name = name), gtk::AccessibleAnnouncementPriority::Medium);
     }
 
     /// The next or previous sheet that is not hidden.
@@ -711,23 +713,20 @@ impl SheetView {
             Drag::Width(c, w, x0) => {
                 let px = (w + (x - x0) / v.zoom).max(0.0);
                 self.now(|e| if px < 3.0 { e.set_width(c, Some(0.0), 40 + c) } else { e.set_width(c, Some(px_col(e.sheet(), px)), 40 + c) });
-                self.host.say(&format!("Width {} pixels", px.round()));
+                self.host.say(&tf!("Width {a} pixels", a = px.round()));
             }
             Drag::Height(r, h, y0) => {
                 let px = (h + (y - y0) / v.zoom).max(0.0);
                 self.now(|e| e.set_height(r, Some((px * 0.75) as f32), 100_000 + r));
-                self.host.say(&format!("Height {} pixels", px.round()));
+                self.host.say(&tf!("Height {a} pixels", a = px.round()));
             }
             Drag::Fill(q, old) => {
-                // The block grows down or to the side, whichever the pointer went further.
-                let (dr, dc) = (at.0 as i64 - i64::from(if at.0 > q.r2 { q.r2 } else { q.r1.min(at.0) }), at.1 as i64 - i64::from(if at.1 > q.c2 { q.c2 } else { q.c1.min(at.1) }));
-                let to = if at.0 >= q.r1 && at.0 <= q.r2 && at.1 >= q.c1 && at.1 <= q.c2 {
-                    (q.r2, q.c2)
-                } else if dr.abs() > dc.abs() || (at.0 < q.r1 && dc == 0) {
-                    (at.0, q.c2)
-                } else {
-                    (q.r2, at.1)
-                };
+                // The block grows down and to the side together. The square stands on the line between two cells, so the
+                // pointer must go a little way into the next one: a hand does not move straight.
+                let b = v.rect(&self.grid(), self.ed.borrow().sheet(), q.r1, q.c1, q.r2, q.c2);
+                let calm = |p: f64, from: f64, long: f64, slack: f64| if p > from + long { (p - slack).max(from + long - 1.0) } else if p < from { (p + slack).min(from + 1.0) } else { p };
+                let at = self.cell_at(calm(x, b.0, b.2, 16.0).clamp(0.0, v.w - 1.0), calm(y, b.1, b.3, 9.0).clamp(0.0, v.h - 1.0));
+                let to = (if at.0 < q.r1 || at.0 > q.r2 { at.0 } else { q.r2 }, if at.1 < q.c1 || at.1 > q.c2 { at.1 } else { q.c2 });
                 if to != old {
                     self.drag.replace(Drag::Fill(q, to));
                     self.canvas.queue_draw();
@@ -1254,14 +1253,14 @@ impl SheetView {
             return String::new();
         }
         if n == 0 {
-            return format!("Count {full}");
+            return tf!("Count {full}", full = full);
         }
         let f = |v: f64| {
             // As the cells show them: money stays money.
             let k = e.sheet().fmt_of(e.active.0, e.active.1).num;
             if matches!(k, 1 | 3 | 4 | 6 | 7 | 14 | 15) { numfmt::fmt_num(v, i32::from(k)) } else { numfmt::fmt((v * 1e9).round() / 1e9) }
         };
-        format!("Sum {}   Average {}   Min {}   Max {}   Count {full}", f(sum), f(sum / n as f64), f(lo), f(hi))
+        tf!("Sum {a}   Average {b}   Min {c}   Max {d}   Count {full}", a = f(sum), b = f(sum / n as f64), c = f(lo), d = f(hi), full = full)
     }
 }
 
@@ -1396,7 +1395,7 @@ impl Editor for SheetView {
             documents_core::core_more::resolve_go_to(place.trim(), &k, &v)
         };
         let Some(t) = to else {
-            self.host.say(&format!("“{}” is not a cell or a name.", place.trim()));
+            self.host.say(&tf!("“{a}” is not a cell or a name.", a = place.trim()));
             return;
         };
         dialogs::go_to(self, &t);

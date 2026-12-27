@@ -1,5 +1,6 @@
 //! Small pieces of user interface that all windows use.
 
+use crate::tf;
 use crate::brand;
 use crate::i18n::t;
 use adw::prelude::*;
@@ -9,7 +10,7 @@ use std::rc::Rc;
 
 /// A button with an icon, a name for screen readers and a tip.
 pub fn icon_button(icon: &str, tip: &str, action: &str) -> gtk::Button {
-    let b = gtk::Button::builder().icon_name(icon).tooltip_text(tip).focus_on_click(false).build();
+    let b = gtk::Button::builder().icon_name(icon).tooltip_text(&*t(tip)).focus_on_click(false).build();
     b.add_css_class("flat");
     if !action.is_empty() {
         b.set_detailed_action_name(action);
@@ -19,7 +20,7 @@ pub fn icon_button(icon: &str, tip: &str, action: &str) -> gtk::Button {
 }
 
 pub fn text_button(label: &str, tip: &str, action: &str) -> gtk::Button {
-    let b = gtk::Button::builder().label(label).tooltip_text(tip).focus_on_click(false).build();
+    let b = gtk::Button::builder().label(&*t(label)).tooltip_text(&*t(tip)).focus_on_click(false).build();
     b.add_css_class("flat");
     if !action.is_empty() {
         b.set_detailed_action_name(action);
@@ -30,7 +31,7 @@ pub fn text_button(label: &str, tip: &str, action: &str) -> gtk::Button {
 
 /// A button that stays down while its action is on.
 pub fn toggle(icon: &str, tip: &str, action: &str) -> gtk::ToggleButton {
-    let b = gtk::ToggleButton::builder().icon_name(icon).tooltip_text(tip).focus_on_click(false).build();
+    let b = gtk::ToggleButton::builder().icon_name(icon).tooltip_text(&*t(tip)).focus_on_click(false).build();
     b.add_css_class("flat");
     b.set_detailed_action_name(action);
     name(&b, tip);
@@ -46,7 +47,7 @@ pub fn name(w: &impl IsA<gtk::Accessible>, tip: &str) {
 /// A button that opens a menu. Lines are (label, action); an empty label starts a new part, and an empty action makes
 /// the label the title of the next part.
 pub fn menu_button(icon: &str, tip: &str, items: &[(&str, &str)]) -> gtk::MenuButton {
-    let b = gtk::MenuButton::builder().icon_name(icon).tooltip_text(tip).menu_model(&menu(items)).focus_on_click(false).build();
+    let b = gtk::MenuButton::builder().icon_name(icon).tooltip_text(&*t(tip)).menu_model(&menu(items)).focus_on_click(false).build();
     b.add_css_class("flat");
     name(&b, tip);
     b
@@ -83,21 +84,38 @@ pub fn on_click<V: 'static>(b: &gtk::Button, me: &std::rc::Weak<V>, f: impl Fn(&
     });
 }
 
+/// The row of names over the lists at the side.
+pub fn switcher(stack: &gtk::Stack) -> gtk::StackSwitcher {
+    let sw = gtk::StackSwitcher::builder().stack(stack).margin_top(6).margin_bottom(6).margin_start(8).margin_end(8).build();
+    // Long words (German has some) must not make the whole window wider.
+    let mut b = sw.first_child();
+    while let Some(x) = b {
+        if let Some(l) = x.first_child().and_downcast::<gtk::Label>() {
+            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            x.set_tooltip_text(Some(&l.label()));
+        }
+        x.set_hexpand(true);
+        b = x.next_sibling();
+    }
+    sw
+}
+
 pub fn separator() -> gtk::Separator {
     gtk::Separator::new(gtk::Orientation::Vertical)
 }
 
 /// A row of tools that scrolls to the side in a narrow window.
-pub fn bar(items: &[&gtk::Widget]) -> gtk::ScrolledWindow {
+pub fn bar(items: &[&gtk::Widget]) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     b.add_css_class("format-bar");
     items.iter().for_each(|w| b.append(*w));
     sideways(&b, "Format")
 }
 
-/// A row that scrolls to the side when it is wider than the window. The wheel moves it too.
-pub fn sideways(row: &gtk::Box, name: &str) -> gtk::ScrolledWindow {
-    let s = gtk::ScrolledWindow::builder().child(row).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).build();
+/// A row that scrolls to the side when it is wider than the window. The wheel moves it too, and a small arrow
+/// shows at each end that has more, so no tool looks cut off.
+pub fn sideways(row: &gtk::Box, name: &str) -> gtk::Box {
+    let s = gtk::ScrolledWindow::builder().child(row).vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).hexpand(true).build();
     s.add_css_class("undershoot-start");
     s.add_css_class("undershoot-end");
     let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
@@ -110,8 +128,46 @@ pub fn sideways(row: &gtk::Box, name: &str) -> gtk::ScrolledWindow {
         glib::Propagation::Stop
     });
     s.add_controller(wheel);
-    s.update_property(&[gtk::accessible::Property::Label(name)]);
-    s
+    s.update_property(&[gtk::accessible::Property::Label(&t(name))]);
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let end = |icon: &str, tip: &str, way: f64| {
+        let b = icon_button(icon, tip, "");
+        b.set_visible(false);
+        b.set_focusable(false);
+        b.add_css_class("more-tools");
+        b.set_valign(gtk::Align::Center);
+        let s = s.clone();
+        b.connect_clicked(move |_| {
+            let a = s.hadjustment();
+            let to = (a.value() + way * (a.page_size() - 60.0).max(60.0)).clamp(0.0, (a.upper() - a.page_size()).max(0.0));
+            let target = adw::CallbackAnimationTarget::new(move |v| a.set_value(v));
+            adw::TimedAnimation::builder().widget(&s).value_from(s.hadjustment().value()).value_to(to).duration(180).easing(adw::Easing::EaseOutCubic).target(&target).build().play();
+        });
+        b
+    };
+    let (back, on) = (end("go-previous-symbolic", "Tools on the left", -1.0), end("go-next-symbolic", "More tools", 1.0));
+    line.append(&back);
+    line.append(&s);
+    line.append(&on);
+    // The size changes while GTK gives out the space, so the arrows wait until that is over.
+    let wait = std::rc::Rc::new(std::cell::Cell::new(false));
+    let (b1, b2) = (back.downgrade(), on.downgrade());
+    let look = move |a: &gtk::Adjustment| {
+        if wait.replace(true) {
+            return;
+        }
+        let (a, wait, b1, b2) = (a.clone(), wait.clone(), b1.clone(), b2.clone());
+        glib::idle_add_local_once(move || {
+            wait.set(false);
+            if let (Some(b1), Some(b2)) = (b1.upgrade(), b2.upgrade()) {
+                b1.set_visible(a.value() > a.lower() + 1.0);
+                b2.set_visible(a.value() + a.page_size() < a.upper() - 1.0);
+            }
+        });
+    };
+    s.hadjustment().connect_changed(look.clone());
+    s.hadjustment().connect_value_changed(look);
+    line
 }
 
 const SWATCHES: [u32; 30] = [
@@ -124,7 +180,7 @@ fn color_name(c: u32) -> String {
         (0x000000, "Black"), (0xFFFFFF, "White"), (0x7F7F7F, "Grey"), (0xFF0000, "Red"), (0xFF9900, "Orange"), (0xFFFF00, "Yellow"),
         (0x00B050, "Green"), (0x00B0F0, "Light blue"), (0x0070C0, "Blue"), (0x002060, "Dark blue"), (0x7030A0, "Purple"), (0xC4421A, "Vermilion"),
     ];
-    NAMES.iter().find(|n| n.0 == c).map_or_else(|| format!("Colour {c:06X}"), |n| n.1.into())
+    NAMES.iter().find(|n| n.0 == c).map_or_else(|| tf!("Colour {c}", c = format!("{:06X}", c)), |n| t(n.1).into_owned())
 }
 
 /// A button that opens a page of colours. `none` names the choice for no colour. `pick` gets RGB, or None.
@@ -152,7 +208,7 @@ pub fn color_button(icon: &str, tip: &str, none: Option<&str>, pick: impl Fn(Opt
         grid.attach(&b, (i % 10) as i32, (i / 10) as i32, 1, 1);
     }
     if let Some(n) = none {
-        let b = gtk::Button::with_label(n);
+        let b = gtk::Button::with_label(&t(n));
         b.add_css_class("flat");
         let (p, pop) = (pick.clone(), pop.clone());
         b.connect_clicked(move |_| {
@@ -162,7 +218,7 @@ pub fn color_button(icon: &str, tip: &str, none: Option<&str>, pick: impl Fn(Opt
         col.append(&b);
     }
     col.append(&grid);
-    let more = gtk::Button::with_label("More colours…");
+    let more = gtk::Button::with_label(&t("More colours…"));
     more.add_css_class("flat");
     let (p, pop2) = (pick.clone(), pop.clone());
     more.connect_clicked(move |b| {
@@ -178,7 +234,7 @@ pub fn color_button(icon: &str, tip: &str, none: Option<&str>, pick: impl Fn(Opt
     });
     col.append(&more);
     pop.set_child(Some(&col));
-    let b = gtk::MenuButton::builder().icon_name(icon).tooltip_text(tip).popover(&pop).focus_on_click(false).build();
+    let b = gtk::MenuButton::builder().icon_name(icon).tooltip_text(&*t(tip)).popover(&pop).focus_on_click(false).build();
     b.add_css_class("flat");
     name(&b, tip);
     b
@@ -186,15 +242,15 @@ pub fn color_button(icon: &str, tip: &str, none: Option<&str>, pick: impl Fn(Opt
 
 /// Asks for one or more texts. `fields` are (label, first value). None when the user cancels.
 pub async fn ask(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, fields: &[(&str, &str)], ok: &str) -> Option<Vec<String>> {
-    let d = adw::AlertDialog::builder().heading(title).body(body).default_response("ok").close_response("cancel").build();
-    d.add_responses(&[("cancel", "Cancel"), ("ok", ok)]);
+    let d = adw::AlertDialog::builder().heading(&*t(title)).body(&*t(body)).default_response("ok").close_response("cancel").build();
+    d.add_responses(&[("cancel", &t("Cancel")), ("ok", &t(ok))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     list.add_css_class("boxed-list");
     let rows: Vec<adw::EntryRow> = fields
         .iter()
         .map(|(label, v)| {
-            let r = adw::EntryRow::builder().title(*label).text(*v).activates_default(true).build();
+            let r = adw::EntryRow::builder().title(&*t(label)).text(*v).activates_default(true).build();
             list.append(&r);
             r
         })
@@ -209,26 +265,26 @@ pub async fn ask(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, fields
 
 /// Asks for a longer text.
 pub async fn ask_words(parent: &impl IsA<gtk::Widget>, title: &str, first: &str, ok: &str) -> Option<String> {
-    let d = adw::AlertDialog::builder().heading(title).close_response("cancel").build();
-    d.add_responses(&[("cancel", "Cancel"), ("ok", ok)]);
+    let d = adw::AlertDialog::builder().heading(&*t(title)).close_response("cancel").build();
+    d.add_responses(&[("cancel", &t("Cancel")), ("ok", &t(ok))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
-    let t = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).top_margin(8).bottom_margin(8).left_margin(8).right_margin(8).accepts_tab(false).build();
-    name(&t, title);
-    t.buffer().set_text(first);
-    let s = gtk::ScrolledWindow::builder().child(&t).min_content_height(110).build();
+    let area = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).top_margin(8).bottom_margin(8).left_margin(8).right_margin(8).accepts_tab(false).build();
+    name(&area, title);
+    area.buffer().set_text(first);
+    let s = gtk::ScrolledWindow::builder().child(&area).min_content_height(110).build();
     s.add_css_class("card");
     d.set_extra_child(Some(&s));
-    d.set_focus(Some(&t));
+    d.set_focus(Some(&area));
     let r = d.choose_future(Some(parent)).await;
-    let b = t.buffer();
+    let b = area.buffer();
     (r == "ok").then(|| b.text(&b.start_iter(), &b.end_iter(), false).to_string())
 }
 
 /// A question with buttons: (id, label, how it looks). The answer is the id; "cancel" when the user closes it.
 pub async fn choose(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, answers: &[(&str, &str, adw::ResponseAppearance)]) -> String {
-    let d = adw::AlertDialog::builder().heading(title).body(body).close_response("cancel").build();
+    let d = adw::AlertDialog::builder().heading(&*t(title)).body(&*t(body)).close_response("cancel").build();
     for (id, label, look) in answers {
-        d.add_response(id, label);
+        d.add_response(id, &t(label));
         d.set_response_appearance(id, *look);
         if *look == adw::ResponseAppearance::Suggested {
             d.set_default_response(Some(id));
@@ -383,7 +439,7 @@ impl Later {
 
 pub fn filter(name: &str, exts: &[&str]) -> gtk::FileFilter {
     let f = gtk::FileFilter::new();
-    f.set_name(Some(name));
+    f.set_name(Some(&t(name)));
     exts.iter().for_each(|e| f.add_suffix(e));
     f
 }
@@ -398,7 +454,7 @@ pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif
 
 /// Lets the user pick a picture, and reads it.
 pub async fn pick_picture(win: Option<gtk::Window>) -> Option<Vec<u8>> {
-    let d = gtk::FileDialog::builder().title("Pick a picture").filters(&filters(&[("Pictures", PICTURES)])).build();
+    let d = gtk::FileDialog::builder().title(&*t("Pick a picture")).filters(&filters(&[("Pictures", PICTURES)])).build();
     let f = d.open_future(win.as_ref()).await.ok()?;
     let path = f.path()?;
     gio::spawn_blocking(move || std::fs::read(path)).await.ok()?.ok()
@@ -440,7 +496,7 @@ pub struct FontButton {
 impl FontButton {
     pub fn new(pick: impl Fn(&str) + 'static) -> FontButton {
         let pop = gtk::Popover::new();
-        let root = gtk::MenuButton::builder().label("Font").tooltip_text("Font").popover(&pop).focus_on_click(false).width_request(130).build();
+        let root = gtk::MenuButton::builder().label(&*t("Font")).tooltip_text(&*t("Font")).popover(&pop).focus_on_click(false).width_request(130).build();
         root.add_css_class("flat");
         name(&root, "Font");
         if let Some(l) = root.first_child().and_then(|b| b.first_child()).and_then(|b| b.first_child()).and_downcast::<gtk::Label>() {
@@ -455,7 +511,7 @@ impl FontButton {
                 return;
             }
             let list = gtk::StringList::new(&families().iter().map(String::as_str).collect::<Vec<_>>());
-            let entry = gtk::SearchEntry::builder().placeholder_text("Find a font").build();
+            let entry = gtk::SearchEntry::builder().placeholder_text(&*t("Find a font")).build();
             let f = gtk::StringFilter::builder().ignore_case(true).match_mode(gtk::StringFilterMatchMode::Substring).expression(gtk::PropertyExpression::new(gtk::StringObject::static_type(), gtk::Expression::NONE, "string")).build();
             entry.bind_property("text", &f, "search").build();
             let model = gtk::SingleSelection::builder().model(&gtk::FilterListModel::new(Some(list), Some(f))).autoselect(true).build();
@@ -501,9 +557,9 @@ impl FontButton {
     }
 
     pub fn show(&self, font: &str) {
-        let t = if font.is_empty() { "Several fonts" } else { font };
-        if self.root.label().as_deref() != Some(t) {
-            self.root.set_label(t);
+        let own = if font.is_empty() { t("Several fonts") } else { font.into() };
+        if self.root.label().as_deref() != Some(&*own) {
+            self.root.set_label(&own);
         }
     }
 }
@@ -519,7 +575,7 @@ impl SizeBox {
         let pick = Rc::new(pick);
         let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         root.add_css_class("linked");
-        let entry = gtk::Entry::builder().width_chars(4).max_width_chars(4).tooltip_text("Text size in points").input_purpose(gtk::InputPurpose::Number).build();
+        let entry = gtk::Entry::builder().width_chars(4).max_width_chars(4).tooltip_text(&*t("Text size in points")).input_purpose(gtk::InputPurpose::Number).build();
         name(&entry, "Text size");
         entry.add_css_class("mono");
         let p = pick.clone();
@@ -563,7 +619,7 @@ pub fn table_button(pick: impl Fn(usize, usize) + 'static) -> gtk::MenuButton {
     const C: usize = 8;
     let pop = gtk::Popover::new();
     let col = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let label = gtk::Label::new(Some("Pick the size"));
+    let label = gtk::Label::new(Some(&t("Pick the size")));
     label.add_css_class("mono");
     let area = gtk::DrawingArea::builder().accessible_role(gtk::AccessibleRole::Grid).content_width(C as i32 * 24).content_height(R as i32 * 24).focusable(true).build();
     name(&area, "Table size. Use the arrow keys and Enter.");
@@ -632,7 +688,7 @@ pub fn table_button(pick: impl Fn(usize, usize) + 'static) -> gtk::MenuButton {
     pop.connect_show(move |_| {
         a.grab_focus();
     });
-    let b = gtk::MenuButton::builder().icon_name("voffice-table-symbolic").tooltip_text("Insert table").popover(&pop).focus_on_click(false).build();
+    let b = gtk::MenuButton::builder().icon_name("voffice-table-symbolic").tooltip_text(&*t("Insert table")).popover(&pop).focus_on_click(false).build();
     b.add_css_class("flat");
     name(&b, "Insert table");
     b
@@ -695,10 +751,16 @@ pub fn weak<V: 'static>(me: &std::rc::Weak<V>, f: impl Fn(&Rc<V>) + 'static) -> 
 
 /// A button with a word that opens a menu.
 pub fn word_menu(label: &str, tip: &str, items: &[(&str, &str)]) -> gtk::MenuButton {
-    let b = gtk::MenuButton::builder().label(label).tooltip_text(tip).menu_model(&menu(items)).focus_on_click(false).build();
+    let b = gtk::MenuButton::builder().label(&*t(label)).tooltip_text(&*t(tip)).menu_model(&menu(items)).focus_on_click(false).build();
     b.add_css_class("flat");
     name(&b, tip);
     b
+}
+
+/// A list of texts to pick from, in the language of the person.
+pub fn texts(l: &[&str]) -> gtk::StringList {
+    let l: Vec<_> = l.iter().map(|x| t(x)).collect();
+    gtk::StringList::new(&l.iter().map(|x| &**x).collect::<Vec<_>>())
 }
 
 /// A line of a form.
@@ -713,36 +775,37 @@ pub enum Field<'a> {
 
 /// Asks for several things at once. A choice gives its number, a switch gives "1" or "".
 pub async fn form(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, fields: &[Field<'_>], ok: &str) -> Option<Vec<String>> {
-    let d = adw::AlertDialog::builder().heading(title).body(body).default_response("ok").close_response("cancel").build();
-    d.add_responses(&[("cancel", "Cancel"), ("ok", ok)]);
+    let d = adw::AlertDialog::builder().heading(&*t(title)).body(&*t(body)).default_response("ok").close_response("cancel").build();
+    d.add_responses(&[("cancel", &t("Cancel")), ("ok", &t(ok))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
     list.add_css_class("boxed-list");
     let mut read: Vec<Box<dyn Fn() -> String>> = Vec::new();
     for (i, f) in fields.iter().enumerate() {
         let row: gtk::Widget = match f {
-            Field::Text(t, v) => {
-                let r = adw::EntryRow::builder().title(*t).text(v).activates_default(true).build();
+            Field::Text(name, v) => {
+                let r = adw::EntryRow::builder().title(&*t(name)).text(v).activates_default(true).build();
                 let x = r.clone();
                 read.push(Box::new(move || x.text().to_string()));
                 r.upcast()
             }
-            Field::Pick(t, l, at) => {
-                let l: Vec<&str> = l.iter().map(String::as_str).collect();
-                let r = adw::ComboRow::builder().title(*t).model(&gtk::StringList::new(&l)).selected(*at as u32).build();
+            Field::Pick(name, l, at) => {
+                let l: Vec<_> = l.iter().map(|x| t(x)).collect();
+                let l: Vec<&str> = l.iter().map(|x| &**x).collect();
+                let r = adw::ComboRow::builder().title(&*t(name)).model(&gtk::StringList::new(&l)).selected(*at as u32).build();
                 let x = r.clone();
                 read.push(Box::new(move || x.selected().to_string()));
                 r.upcast()
             }
-            Field::Switch(t, on) => {
-                let r = adw::SwitchRow::builder().title(*t).active(*on).build();
+            Field::Switch(name, on) => {
+                let r = adw::SwitchRow::builder().title(&*t(name)).active(*on).build();
                 let x = r.clone();
                 read.push(Box::new(move || if x.is_active() { "1".into() } else { String::new() }));
                 r.upcast()
             }
-            Field::Number(t, v, lo, hi, digits) => {
+            Field::Number(name, v, lo, hi, digits) => {
                 let r = adw::SpinRow::with_range(*lo, *hi, 1.0);
-                r.set_title(t);
+                r.set_title(&t(name));
                 r.set_digits(*digits);
                 r.set_value(*v);
                 let x = r.clone();
@@ -765,11 +828,11 @@ pub async fn form(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, field
 
 /// Asks for a place and writes bytes there.
 pub async fn save_bytes(win: Option<gtk::Window>, name: &str, bytes: Vec<u8>, host: &crate::editor::Host) {
-    let d = gtk::FileDialog::builder().title("Save").initial_name(name.replace(".jpeg", ".jpg")).build();
+    let d = gtk::FileDialog::builder().title(&*t("Save")).initial_name(name.replace(".jpeg", ".jpg")).build();
     let Ok(f) = d.save_future(win.as_ref()).await else { return };
     let Some(p) = f.path() else { return };
     match voffice_files::disk::write(&p, &bytes) {
-        Ok(_) => host.say(&format!("Saved as {}.", p.file_name().unwrap_or_default().to_string_lossy())),
+        Ok(_) => host.say(&tf!("Saved as {a}.", a = p.file_name().unwrap_or_default().to_string_lossy())),
         Err(e) => host.say(&e.to_string()),
     }
 }

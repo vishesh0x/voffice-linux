@@ -1,5 +1,7 @@
 //! The window of an open document: tools, find bar, saving, printing.
 
+use crate::i18n::t;
+use crate::tf;
 use crate::brand;
 use crate::editor::{Ed, Folio, Host, Query};
 use crate::strip::Zoom;
@@ -89,7 +91,7 @@ pub fn is_open(path: &Path) -> bool {
 
 async fn open_file(app: &adw::Application, path: PathBuf) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    library::busy(Some(&format!("Opening {name}…")));
+    library::busy(Some(&tf!("Opening {name}…", name = name)));
     let mut password: Option<String> = None;
     let r = loop {
         let (p, pw) = (path.clone(), password.clone());
@@ -131,12 +133,12 @@ async fn open_file(app: &adw::Application, path: PathBuf) {
                     w.win.present();
                     library::opened();
                 }
-                Err(e) => ui::tell(&library::parent(app), &format!("“{name}” did not open"), &e).await,
+                Err(e) => ui::tell(&library::parent(app), &tf!("“{name}” did not open", name = name), &e).await,
             }
         }
         Err(e) => {
             let parent = library::parent(app);
-            ui::tell(&parent, &format!("“{name}” did not open"), &e.to_string()).await;
+            ui::tell(&parent, &tf!("“{name}” did not open", name = name), &e.to_string()).await;
             library::refresh();
         }
     }
@@ -144,12 +146,12 @@ async fn open_file(app: &adw::Application, path: PathBuf) {
 
 async fn ask_password(parent: &gtk::Window, name: &str, wrong: bool) -> Option<String> {
     let d = adw::AlertDialog::builder()
-        .heading(format!("“{name}” has a password"))
-        .body(if wrong { "This password is not right. Try it again." } else { "Type the password of the file." })
+        .heading(tf!("“{name}” has a password", name = name))
+        .body(&*t(if wrong { "This password is not right. Try it again." } else { "Type the password of the file." }))
         .close_response("cancel")
         .default_response("ok")
         .build();
-    d.add_responses(&[("cancel", "Cancel"), ("ok", "Open")]);
+    d.add_responses(&[("cancel", &t("Cancel")), ("ok", &t("Open"))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     let e = gtk::PasswordEntry::builder().show_peek_icon(true).activates_default(true).build();
     ui::name(&e, "Password");
@@ -203,7 +205,7 @@ pub fn open_link(win: Option<&adw::ApplicationWindow>, link: &str) {
     let link = link.to_string();
     glib::spawn_future_local(async move {
         if !safe {
-            ui::tell(&win, "Voffice does not open this link", &format!("The link goes to “{link}”. Only web and mail addresses open from a document.")).await;
+            ui::tell(&win, "Voffice does not open this link", &tf!("The link goes to “{link}”. Only web and mail addresses open from a document.", link = link)).await;
         } else if gtk::UriLauncher::new(&link).launch_future(Some(&win)).await.is_err() {
             ui::tell(&win, "The link did not open", &link).await;
         }
@@ -217,7 +219,7 @@ fn is_simple(ext: &str) -> bool {
 
 impl DocWin {
     fn new(app: &adw::Application, ed: Ed, family: Family, origin: Origin, name: &str, host: &Rc<Host>) -> Rc<DocWin> {
-        let win = adw::ApplicationWindow::builder().application(app).default_width(1120).default_height(780).width_request(440).height_request(360).build();
+        let win = adw::ApplicationWindow::builder().application(app).default_width(1120).default_height(780).width_request(280).height_request(200).build();
         let title = adw::WindowTitle::new(name, "");
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         // What goes away in a narrow window. Each has another place: the main menu, or the keys.
@@ -236,8 +238,8 @@ impl DocWin {
             wide.push(redo.upcast());
         }
         let first = gio::Menu::new();
-        first.append(Some("New window"), Some("app.library"));
-        first.append(Some("Open…"), Some("app.open"));
+        first.append(Some(&t("New window")), Some("app.library"));
+        first.append(Some(&t("Open…")), Some("app.open"));
         let file = ui::menu(&[
             ("Save", "win.save"),
             ("Save as…", "win.save-as"),
@@ -256,7 +258,7 @@ impl DocWin {
             ("About Voffice", "app.about"),
         ]);
         file.prepend_section(None, &first);
-        let menu = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&file).tooltip_text("Main menu (F10)").primary(true).build();
+        let menu = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&file).tooltip_text(&*t("Main menu (F10)")).primary(true).build();
         ui::name(&menu, "Main menu");
         header.pack_end(&menu);
         if family != Family::Picture {
@@ -265,7 +267,7 @@ impl DocWin {
             wide.push(find.upcast());
         }
         if family != Family::Picture {
-            let save = gtk::Button::builder().label("Save").tooltip_text("Save (Ctrl+S)").action_name("win.save").build();
+            let save = gtk::Button::builder().label(&*t("Save")).tooltip_text(&*t("Save (Ctrl+S)")).action_name("win.save").build();
             header.pack_end(&save);
             // In a narrow window Save is in the main menu and on Ctrl+S.
             // Its label made the content need 434 px in a 430 px window.
@@ -273,9 +275,9 @@ impl DocWin {
         }
         if family == Family::Slides {
             let ways = ui::menu(&[("From the first slide", "ed.present"), ("From this slide", "ed.present-here"), ("", ""), ("With notes, in two windows", "ed.present-notes")]);
-            let p = adw::SplitButton::builder().tooltip_text("Start the slide show (F5)").dropdown_tooltip("Ways to present").action_name("ed.present").menu_model(&ways).build();
+            let p = adw::SplitButton::builder().tooltip_text(&*t("Start the slide show (F5)")).dropdown_tooltip(&*t("Ways to present")).action_name("ed.present").menu_model(&ways).build();
             let icon = gtk::Image::from_icon_name("media-playback-start-symbolic");
-            let word = gtk::Label::new(Some("Present"));
+            let word = gtk::Label::new(Some(&t("Present")));
             let both = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             both.append(&icon);
             both.append(&word);
@@ -297,7 +299,7 @@ impl DocWin {
 
         let folio = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         folio.add_css_class("folio-bar");
-        let place = gtk::MenuButton::builder().label("").always_show_arrow(false).tooltip_text("Go to a page").direction(gtk::ArrowType::Up).build();
+        let place = gtk::MenuButton::builder().label("").always_show_arrow(false).tooltip_text(&*t("Go to a page")).direction(gtk::ArrowType::Up).build();
         ui::name(&place, "Place in the document. Go to another one.");
         place.add_css_class("flat");
         place.add_css_class("folio");
@@ -309,7 +311,7 @@ impl DocWin {
         let zoom = gtk::MenuButton::builder()
             .label("100 %")
             .direction(gtk::ArrowType::Up)
-            .tooltip_text("Zoom")
+            .tooltip_text(&*t("Zoom"))
             .menu_model(&ui::menu(&[
                 ("Whole page", "win.zoom::page"),
                 ("Page width", "win.zoom::width"),
@@ -347,18 +349,49 @@ impl DocWin {
         tv.set_top_bar_style(adw::ToolbarStyle::Raised);
         win.set_content(Some(&tv));
         // In a narrow window the side list lies over the document.
-        let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 720.0, adw::LengthUnit::Sp));
-        b.add_setter(&split, "collapsed", Some(&true.to_value()));
-        win.add_breakpoint(b);
-        let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 600.0, adw::LengthUnit::Sp));
-        b.add_setter(&split, "collapsed", Some(&true.to_value()));
-        for w in &wide {
-            b.add_setter(w, "visible", Some(&false.to_value()));
+        // GTK uses the last one that fits, so each width comes again for a low window (a quarter of a small screen).
+        for low in [false, true] {
+            for most in [f64::MAX, 720.0, 600.0] {
+                if !low && most == f64::MAX {
+                    continue;
+                }
+                let sp = adw::LengthUnit::Sp;
+                let width = adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, most.min(9999.0), sp);
+                let height = adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxHeight, 460.0, sp);
+                let b = adw::Breakpoint::new(if low { adw::BreakpointCondition::new_and(width, height) } else { width });
+                if most <= 720.0 {
+                    b.add_setter(&split, "collapsed", Some(&true.to_value()));
+                }
+                if most <= 600.0 {
+                    for w in &wide {
+                        b.add_setter(w, "visible", Some(&false.to_value()));
+                    }
+                    // The find bar has two lines.
+                    b.add_setter(&find.row, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
+                }
+                if low {
+                    for on in [true, false] {
+                        let (tv, ed) = (tv.downgrade(), Rc::downgrade(&ed));
+                        let f = move |_: &adw::Breakpoint| {
+                            if let (Some(tv), Some(ed)) = (tv.upgrade(), ed.upgrade()) {
+                                if on {
+                                    tv.add_css_class("low");
+                                } else {
+                                    tv.remove_css_class("low");
+                                }
+                                ed.short(on);
+                            }
+                        };
+                        if on {
+                            b.connect_apply(f);
+                        } else {
+                            b.connect_unapply(f);
+                        }
+                    }
+                }
+                win.add_breakpoint(b);
+            }
         }
-        // The find bar has two lines.
-        b.add_setter(&find.row, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
-        b.add_setter(&find.with, "width-chars", Some(&14.to_value()));
-        win.add_breakpoint(b);
 
         let saved = ed.revision();
         let w = Rc::new_cyclic(|me| DocWin {
@@ -441,8 +474,8 @@ impl DocWin {
         self.title.set_title(&if dirty { format!("• {name}") } else { name.clone() });
         let folder = o.path.as_ref().and_then(|p| crate::remote::shown_folder(p).or_else(|| p.parent().map(library::short_folder)));
         self.title.set_subtitle(&match (&folder, dirty) {
-            (None, _) => "Not saved yet".into(),
-            (Some(f), true) => format!("{f} · edited"),
+            (None, _) => t("Not saved yet").into_owned(),
+            (Some(f), true) => tf!("{f} · edited", f = f),
             (Some(f), false) => f.clone(),
         });
         self.win.set_title(Some(&name));
@@ -520,9 +553,10 @@ impl DocWin {
         self.shown.replace(f);
     }
 
-    fn say(&self, t: &str) {
-        self.message.set_label(t);
-        self.message.set_tooltip_text(Some(t));
+    fn say(&self, text: &str) {
+        let text = t(text);
+        self.message.set_label(&text);
+        self.message.set_tooltip_text(Some(&text));
         let m = self.message.downgrade();
         self.quiet.run(6000, move || {
             if let Some(m) = m.upgrade() {
@@ -553,9 +587,9 @@ impl DocWin {
         let mut notes = self.ed.notes();
         let o = self.origin.borrow();
         if o.damaged {
-            notes.insert(0, ("This file is damaged. Here is what Voffice could read. Save it under a new name to keep it.".into(), Some(("Save as…".into(), "win.save-as".into()))));
+            notes.insert(0, (t("This file is damaged. Here is what Voffice could read. Save it under a new name to keep it.").into_owned(), Some((t("Save as…").into_owned(), "win.save-as".into()))));
         } else if o.as_copy && o.path.is_some() {
-            notes.insert(0, (format!("This is a copy: Voffice cannot write .{} files. A save makes a new file.", documents_core::office_logic::format_ext(&self.name())), None));
+            notes.insert(0, (tf!("This is a copy: Voffice cannot write .{a} files. A save makes a new file.", a = documents_core::office_logic::format_ext(&self.name())), None));
         }
         for (text, button) in notes {
             let b = adw::Banner::builder().title(&text).revealed(true).build();
@@ -761,12 +795,12 @@ impl DocWin {
             w.say(&match n {
                 0 => "Nothing to replace.".into(),
                 1 => "1 replacement made.".into(),
-                n => format!("{n} replacements made."),
+                n => tf!("{n} replacements made.", n = n),
             });
             w.find_step(0);
         });
         // Go to a page.
-        let e = gtk::Entry::builder().placeholder_text("Page").width_chars(10).build();
+        let e = gtk::Entry::builder().placeholder_text(&*t("Page")).width_chars(10).build();
         ui::name(&e, "Go to");
         let pop = gtk::Popover::builder().child(&e).build();
         self.place.set_popover(Some(&pop));
@@ -809,8 +843,8 @@ impl DocWin {
         let (k, n) = self.ed.find(&q, step);
         self.find.count.set_label(&match (q.text.is_empty(), n) {
             (true, _) => String::new(),
-            (_, 0) => "Nothing".into(),
-            _ => format!("{k} of {n}"),
+            (_, 0) => t("Nothing").into_owned(),
+            _ => tf!("{k} of {n}", k = k, n = n),
         });
         if !q.text.is_empty() && n == 0 {
             self.find.entry.add_css_class("error");
@@ -855,7 +889,7 @@ impl DocWin {
             }
             list.append(&f);
         }
-        let d = gtk::FileDialog::builder().title("Save as").filters(&list).initial_name(format!("{stem}.{first}")).build();
+        let d = gtk::FileDialog::builder().title(&*t("Save as")).filters(&list).initial_name(format!("{stem}.{first}")).build();
         d.set_default_filter(chosen.as_ref());
         if let Some(p) = self.origin.borrow().path.as_ref().and_then(|p| p.parent()) {
             d.set_initial_folder(Some(&gio::File::for_path(p)));
@@ -896,8 +930,8 @@ impl DocWin {
                 "md" => "A Markdown file keeps headings, lists, links and simple formats only.",
                 _ => "This format does not keep the pages and every format of the document.",
             };
-            let more = if copy { " Voffice makes a copy, and this window stays with the document." } else { "" };
-            if ui::choose(&self.win, "Save in a simpler format?", &format!("{what}{more}"), &[("cancel", "Cancel", A::Default), ("ok", "Save", A::Suggested)]).await != "ok" {
+            let more = if copy { "Voffice makes a copy, and this window stays with the document." } else { "" };
+            if ui::choose(&self.win, "Save in a simpler format?", &format!("{}{}{}", t(what), if copy { " " } else { "" }, t(more)), &[("cancel", "Cancel", A::Default), ("ok", "Save", A::Suggested)]).await != "ok" {
                 return false;
             }
         }
@@ -920,7 +954,7 @@ impl DocWin {
         let lines = voffice_files::loss_lines(&made.losses, 8);
         if !lines.is_empty() && *self.accepted.borrow() != lines {
             let list: String = lines.iter().map(|l| format!("\n•  {l}")).collect();
-            let body = format!("Voffice cannot keep these parts of the file:\n{list}\n\nSave a copy to keep the first file as it is.");
+            let body = tf!("Voffice cannot keep these parts of the file:\n{list}\n\nSave a copy to keep the first file as it is.", list = list);
             match ui::choose(&self.win, "This save leaves something out", &body, &[("cancel", "Cancel", A::Default), ("over", "Save anyway", A::Destructive), ("copy", "Save a copy…", A::Suggested)]).await.as_str() {
                 "over" => {
                     self.accepted.replace(lines);
@@ -953,7 +987,7 @@ impl DocWin {
         let r = gio::spawn_blocking(move || voffice_files::disk::write(&p, &b)).await.unwrap_or_else(|_| Err(Problem::new("The file could not be written.")));
         match r {
             Err(e) => {
-                ui::tell(&self.win, "The file was not saved", &format!("{e}\n\nYour changes are still open in this window.")).await;
+                ui::tell(&self.win, "The file was not saved", &tf!("{e}\n\nYour changes are still open in this window.", e = e)).await;
                 false
             }
             Ok(stamp) => {
@@ -967,7 +1001,7 @@ impl DocWin {
                 crate::desktop::note_recent(&path);
                 library::refresh();
                 if copy {
-                    self.say(&format!("Saved a copy: {name}"));
+                    self.say(&tf!("Saved a copy: {name}", name = name));
                     return true;
                 }
                 {
@@ -989,7 +1023,7 @@ impl DocWin {
                 if new {
                     self.stamp("SAVED");
                 }
-                self.say(&format!("Saved in {}.", self.title.subtitle()));
+                self.say(&tf!("Saved in {a}.", a = self.title.subtitle()));
                 if self.dirty() {
                     // Something was typed while the file was written.
                     self.changed();
@@ -1021,18 +1055,18 @@ impl DocWin {
     /// Sets, changes or takes away the password of the file. It is in the file after the next save.
     async fn password(self: &Rc<DocWin>) {
         let had = self.origin.borrow().password.is_some();
-        let d = adw::AlertDialog::builder().heading(if had { "Change the password" } else { "Set a password" }).body("Without the password, nobody can open the file. Voffice cannot find a lost password.").close_response("cancel").default_response("ok").build();
-        d.add_response("cancel", "Cancel");
+        let d = adw::AlertDialog::builder().heading(&*t(if had { "Change the password" } else { "Set a password" })).body(&*t("Without the password, nobody can open the file. Voffice cannot find a lost password.")).close_response("cancel").default_response("ok").build();
+        d.add_response("cancel", &t("Cancel"));
         if had {
-            d.add_response("none", "Remove the password");
+            d.add_response("none", &t("Remove the password"));
             d.set_response_appearance("none", adw::ResponseAppearance::Destructive);
         }
-        d.add_response("ok", if had { "Change" } else { "Set" });
+        d.add_response("ok", &t(if had { "Change" } else { "Set" }));
         d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
         d.set_response_enabled("ok", false);
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
-        let row = |t: &str| adw::PasswordEntryRow::builder().title(t).activates_default(true).build();
+        let row = |name: &str| adw::PasswordEntryRow::builder().title(&*t(name)).activates_default(true).build();
         let (a, b) = (row("New password"), row("The same password again"));
         list.append(&a);
         list.append(&b);
@@ -1082,7 +1116,7 @@ impl DocWin {
         use adw::ResponseAppearance as A;
         self.win.present();
         let body = if self.origin.borrow().path.is_some() { "The changes since the last save are lost if you do not save them." } else { "This document is lost if you do not save it." };
-        match ui::choose(&self.win, &format!("Save “{}”?", self.name()), body, &[("cancel", "Cancel", A::Default), ("no", "Do not save", A::Destructive), ("save", "Save", A::Suggested)]).await.as_str() {
+        match ui::choose(&self.win, &tf!("Save “{a}”?", a = self.name()), body, &[("cancel", "Cancel", A::Default), ("no", "Do not save", A::Destructive), ("save", "Save", A::Suggested)]).await.as_str() {
             "no" => true,
             "save" => self.save().await && !self.dirty(),
             _ => false,
@@ -1093,7 +1127,7 @@ impl DocWin {
         self.ed.commit();
         let name = self.name();
         let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let d = gtk::FileDialog::builder().title("Export as PDF").filters(&ui::filters(&[("PDF document", &["pdf"])])).initial_name(format!("{stem}.pdf")).build();
+        let d = gtk::FileDialog::builder().title(&*t("Export as PDF")).filters(&ui::filters(&[("PDF document", &["pdf"])])).initial_name(format!("{stem}.pdf")).build();
         if let Some(p) = self.origin.borrow().path.as_ref().and_then(|p| p.parent()) {
             d.set_initial_folder(Some(&gio::File::for_path(p)));
         }
@@ -1117,7 +1151,7 @@ impl DocWin {
         match r {
             Ok(_) => {
                 self.stamp("EXPORTED");
-                self.say(&format!("{} is ready.", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+                self.say(&tf!("{a} is ready.", a = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
                 voffice_files::recent::Recent::load().add(&path, voffice_files::recent::now());
                 crate::desktop::note_recent(&path);
                 library::refresh();
@@ -1129,17 +1163,17 @@ impl DocWin {
 
 impl FindBar {
     fn new(replace: bool) -> FindBar {
-        let entry = gtk::SearchEntry::builder().placeholder_text("Find").width_chars(26).build();
+        let entry = gtk::SearchEntry::builder().placeholder_text(&*t("Find")).width_chars(6).max_width_chars(26).build();
         ui::name(&entry, "Find");
         let count = gtk::Label::builder().width_chars(10).xalign(0.0).accessible_role(gtk::AccessibleRole::Status).build();
         count.add_css_class("data");
-        let t = |label: &str, tip: &str| {
-            let b = gtk::ToggleButton::builder().label(label).tooltip_text(tip).focus_on_click(false).build();
+        let sign = |label: &str, tip: &str| {
+            let b = gtk::ToggleButton::builder().label(label).tooltip_text(&*t(tip)).focus_on_click(false).build();
             b.add_css_class("flat");
             ui::name(&b, tip);
             b
         };
-        let (case, whole) = (t("Aa", "Match capital letters"), t("“ab”", "Whole words only"));
+        let (case, whole) = (sign("Aa", "Match capital letters"), sign("“ab”", "Whole words only"));
         let row = gtk::Box::builder().spacing(4).halign(gtk::Align::Center).build();
         let (what, how) = (gtk::Box::builder().spacing(4).build(), gtk::Box::builder().spacing(4).build());
         row.append(&what);
@@ -1154,7 +1188,7 @@ impl FindBar {
             how.append(&ui::icon_button("edit-find-replace-symbolic", "Replace (Ctrl+H)", "win.replace"));
         }
         how.append(&ui::icon_button("window-close-symbolic", "Close (Esc)", "win.find-close"));
-        let with = gtk::Entry::builder().placeholder_text("Replace with").width_chars(26).build();
+        let with = gtk::Entry::builder().placeholder_text(&*t("Replace with")).width_chars(6).max_width_chars(26).build();
         ui::name(&with, "Replace with");
         let replace_row = gtk::Box::builder().spacing(4).halign(gtk::Align::Center).visible(false).build();
         replace_row.append(&with);
@@ -1215,7 +1249,7 @@ pub fn app_actions(app: &adw::Application) {
     on("open", |app| {
         let app = app.clone();
         glib::spawn_future_local(async move {
-            let d = gtk::FileDialog::builder().title("Open").filters(&ui::filters(&open_filters())).build();
+            let d = gtk::FileDialog::builder().title(&*t("Open")).filters(&ui::filters(&open_filters())).build();
             let win = app.active_window();
             if let Ok(l) = d.open_multiple_future(win.as_ref()).await {
                 for f in l.iter::<gio::File>().flatten() {
@@ -1230,7 +1264,7 @@ pub fn app_actions(app: &adw::Application) {
             .application_icon(crate::APP_ID)
             .developer_name("Vishesh Raghuvanshi")
             .version(env!("CARGO_PKG_VERSION"))
-            .comments("Made for paper people. No account, no cloud, no ads.")
+            .comments(&*t("Made for paper people. No account, no cloud, no ads."))
             .license_type(gtk::License::Apache20)
             .build();
         d.add_legal_section("Paper Mono", Some("© The Paper Mono Project Authors"), gtk::License::Custom, Some("SIL Open Font License 1.1"));

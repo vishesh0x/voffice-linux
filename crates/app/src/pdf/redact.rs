@@ -1,6 +1,7 @@
 //! Blacking out: areas that go for good. The person marks areas or words first; then each page with an area becomes a picture,
 //! and the core takes out of the file all that the page had, and all other places where its words can be.
 
+use crate::tf;
 use super::{render, PdfView, Tool};
 use crate::i18n::t;
 use crate::ui;
@@ -160,7 +161,7 @@ pub fn clear(v: &PdfView) {
 
 /// A page as a JPEG of 200 dots per inch, with the areas black.
 fn burned(bytes: &std::sync::Arc<Vec<u8>>, page: usize, size: (f64, f64), areas: &[Rect]) -> Result<Vec<u8>, String> {
-    let fail = || format!("The picture of page {} could not be made.", page + 1);
+    let fail = || tf!("The picture of page {a} could not be made.", a = page + 1);
     let k = (200.0f64 / 72.0).min(5000.0 / size.0.max(size.1));
     let mut s = render::picture(bytes, page, size, k).ok_or_else(fail)?;
     let (w, h) = (s.width() as usize, s.height() as usize);

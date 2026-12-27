@@ -1,5 +1,7 @@
 //! The page of a filter arrow: sort, search, and which values show.
 
+use crate::tf;
+use crate::i18n::t;
 use super::SheetView;
 use crate::ui;
 use gtk::prelude::*;
@@ -43,10 +45,10 @@ pub fn open(v: &Rc<SheetView>, c: u32) {
         b.child().and_downcast::<gtk::Label>().inspect(|l| l.set_xalign(0.0));
         col.append(b);
     }
-    let find = gtk::SearchEntry::builder().placeholder_text("Find a value").build();
+    let find = gtk::SearchEntry::builder().placeholder_text(&*t("Find a value")).build();
     ui::name(&find, "Find a value");
     col.append(&find);
-    let all = gtk::CheckButton::with_label("All values");
+    let all = gtk::CheckButton::with_label(&t("All values"));
     col.append(&all);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.append(&gtk::ScrolledWindow::builder().child(&list).min_content_height(180).max_content_height(260).hscrollbar_policy(gtk::PolicyType::Never).build());
@@ -54,8 +56,8 @@ pub fn open(v: &Rc<SheetView>, c: u32) {
     more.add_css_class("words");
     col.append(&more);
     let row_b = gtk::Box::builder().spacing(6).homogeneous(true).build();
-    let clear = gtk::Button::with_label("Clear");
-    let ok = gtk::Button::with_label("Apply");
+    let clear = gtk::Button::with_label(&t("Clear"));
+    let ok = gtk::Button::with_label(&t("Apply"));
     ok.add_css_class("suggested-action");
     row_b.append(&clear);
     row_b.append(&ok);
@@ -82,7 +84,7 @@ pub fn open(v: &Rc<SheetView>, c: u32) {
             let hits: Vec<usize> = on.borrow().iter().enumerate().filter(|(_, x)| q.is_empty() || x.0.to_lowercase().contains(&q)).map(|x| x.0).collect();
             for i in hits.iter().take(300) {
                 let (t, n, k) = on.borrow()[*i].clone();
-                let l = gtk::Label::builder().label(format!("{}  ({n})", if t.is_empty() { "Empty" } else { &t })).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(30).xalign(0.0).build();
+                let l = gtk::Label::builder().label(format!("{}  ({n})", if t.is_empty() { crate::i18n::t("Empty") } else { t.as_str().into() })).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(30).xalign(0.0).build();
                 let b = gtk::CheckButton::builder().active(k).child(&l).build();
                 ui::name(&b, if t.is_empty() { "Empty" } else { &t });
                 let (on, i, show_all) = (on.clone(), *i, show_all.clone());
@@ -93,7 +95,7 @@ pub fn open(v: &Rc<SheetView>, c: u32) {
                 list.append(&b);
             }
             more.set_visible(hits.len() > 300);
-            more.set_text(&format!("{} more. Search to find them.", hits.len().saturating_sub(300)));
+            more.set_text(&tf!("{a} more. Search to find them.", a = hits.len().saturating_sub(300)));
             show_all();
         })
     };
@@ -148,7 +150,7 @@ pub fn open(v: &Rc<SheetView>, c: u32) {
                 let s = e.sheet();
                 ((row + 1..s.rows()).filter(|r| s.row_visible(*r)).count(), s.rows().saturating_sub(row + 1))
             };
-            v.host.say(&format!("{n} of {of} rows show."));
+            v.host.say(&tf!("{n} of {of} rows show.", n = n, of = of));
         });
     };
     set(&clear, true);

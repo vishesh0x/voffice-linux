@@ -1,5 +1,6 @@
 //! Every command of the PDF view, as actions with the prefix "ed".
 
+use crate::tf;
 use super::{dialogs, render, tools, PdfView, Tool};
 use crate::ui::{self, Acts};
 use gtk::prelude::*;
@@ -90,8 +91,8 @@ pub fn add(v: &Rc<PdfView>) {
                 p.pick([]);
             }
             v.host.say(&match l.len() {
-                1 => format!("Page {} is deleted. Ctrl+Z brings it back.", l[0] + 1),
-                n => format!("{n} pages are deleted. Ctrl+Z brings them back."),
+                1 => tf!("Page {a} is deleted. Ctrl+Z brings it back.", a = l[0] + 1),
+                n => tf!("{n} pages are deleted. Ctrl+Z brings them back.", n = n),
             });
         }
     });
@@ -112,7 +113,7 @@ pub fn add(v: &Rc<PdfView>) {
         match t {
             Some(t) => {
                 v.canvas.clipboard().set_texture(&t);
-                v.host.say(&format!("Page {} is on the clipboard as a picture.", p + 1));
+                v.host.say(&tf!("Page {a} is on the clipboard as a picture.", a = p + 1));
             }
             None => v.host.say("The picture of this page could not be made."),
         }

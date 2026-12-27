@@ -43,14 +43,14 @@ impl Host {
     /// A short message in the bar at the bottom.
     pub fn say(&self, t: &str) {
         if let Some(f) = &*self.say.borrow() {
-            f(t);
+            f(&crate::i18n::t(t));
         }
     }
 
     /// The rubber stamp: only for a first save, an export, and a PDF tool that is done.
     pub fn stamp(&self, t: &str) {
         if let Some(f) = &*self.stamp.borrow() {
-            f(t);
+            f(&crate::i18n::t(t));
         }
     }
 
@@ -93,6 +93,8 @@ pub trait Editor {
     fn side_first(&self) -> bool {
         false
     }
+    /// The window became very low, or high again: the parts beside the document give their space to it.
+    fn short(&self, _low: bool) {}
     /// The commands, with the prefix "ed".
     fn actions(&self) -> gio::SimpleActionGroup;
     /// Takes over what is still being typed (a cell, a slide's text).

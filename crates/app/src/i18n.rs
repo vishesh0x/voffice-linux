@@ -86,10 +86,60 @@ pub fn code() -> &'static str {
 /// as a string literal, so `po/update-pot.py` can find it; the menu and
 /// heading helpers pass their labels through here too.
 pub fn t<'a>(text: &'a str) -> Cow<'a, str> {
+    // For a test: a text without these marks on the screen does not go through here.
+    if cfg!(debug_assertions) && !text.is_empty() && std::env::var_os("VOFFICE_TEST_WORDS").is_some() {
+        return if text.starts_with('⟦') { Cow::Borrowed(text) } else { Cow::Owned(format!("⟦{text}⟧")) };
+    }
     match lang().map.get(text) {
         Some(s) if !s.is_empty() => Cow::Owned(s.clone()),
-        _ => Cow::Borrowed(text),
+        // “Bold (Ctrl+B)”: the words are in the list, and the keys stay.
+        _ => match text.split_once(" (").filter(|_| text.ends_with(')')) {
+            Some((words, keys)) => match lang().map.get(words) {
+                Some(s) if !s.is_empty() => Cow::Owned(format!("{s} ({}", key_names(keys))),
+                _ => Cow::Borrowed(text),
+            },
+            None => Cow::Borrowed(text),
+        },
     }
+}
+
+/// “Ctrl+Shift+Z”, with the names that the keyboard of this language has.
+fn key_names(keys: &str) -> String {
+    let map = &lang().map;
+    keys.split_inclusive(['+', ')', ',', ' ']).map(|k| {
+        let word = k.trim_end_matches(['+', ')', ',', ' ']);
+        map.get(word).filter(|s| !s.is_empty()).map_or_else(|| k.to_string(), |s| format!("{s}{}", &k[word.len()..]))
+    }).collect()
+}
+
+/// Puts values in a text: each `{name}` becomes its value.
+pub fn fill(text: &str, values: &[(&str, String)]) -> String {
+    let text = t(text);
+    let (mut out, mut rest) = (String::with_capacity(text.len() + 16), &*text);
+    while let Some(i) = rest.find('{') {
+        let end = rest[i..].find('}').map(|k| i + k);
+        let value = end.and_then(|e| values.iter().find(|v| v.0 == &rest[i + 1..e]));
+        match (value, end) {
+            (Some(v), Some(e)) => {
+                out += &rest[..i];
+                out += &v.1;
+                rest = &rest[e + 1..];
+            }
+            _ => {
+                out += &rest[..=i];
+                rest = &rest[i + 1..];
+            }
+        }
+    }
+    out + rest
+}
+
+/// A text in the language of the person with its values: `tf!("Page {n} of {all}", n = 1, all = 9)`.
+#[macro_export]
+macro_rules! tf {
+    ($text:literal $(, $name:ident = $value:expr)* $(,)?) => {
+        $crate::i18n::fill($text, &[$((stringify!($name), ($value).to_string())),*])
+    };
 }
 
 /// Parse the subset of PO this project writes: `msgid`/`msgstr` pairs with

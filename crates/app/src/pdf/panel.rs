@@ -4,6 +4,8 @@ use super::render::Part;
 use super::{dialogs, tools, PdfView};
 use crate::brand;
 use crate::canvas::Canvas;
+use crate::i18n::t;
+use crate::tf;
 use crate::ui;
 use documents_core::pdf_annot::AnnotInfo;
 use gtk::prelude::*;
@@ -63,7 +65,7 @@ fn at(v: &PdfView, c: &Canvas, y: f64) -> f64 {
 fn empty(title: &str, words: &str) -> gtk::Box {
     let b = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_top(28).margin_start(16).margin_end(16).build();
     for (t, class) in [(title, "heading2"), (words, "words")] {
-        let l = gtk::Label::builder().label(t).wrap(true).justify(gtk::Justification::Center).build();
+        let l = gtk::Label::builder().label(&*crate::i18n::t(t)).wrap(true).justify(gtk::Justification::Center).build();
         l.add_css_class(class);
         b.append(&l);
     }
@@ -97,10 +99,10 @@ impl Panel {
         let marks = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).margin_top(8).margin_bottom(8).margin_start(8).margin_end(8).build();
         let scroll = |w: &gtk::Widget| gtk::ScrolledWindow::builder().child(w).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
         let stack = gtk::Stack::new();
-        stack.add_titled(&scroll(canvas.upcast_ref()), Some("pages"), "Pages");
-        stack.add_titled(&scroll(outline.upcast_ref()), Some("outline"), "Contents");
-        stack.add_titled(&scroll(marks.upcast_ref()), Some("marks"), "Marks");
-        let sw = gtk::StackSwitcher::builder().stack(&stack).margin_top(6).margin_bottom(6).margin_start(8).margin_end(8).build();
+        stack.add_titled(&scroll(canvas.upcast_ref()), Some("pages"), &t("Pages"));
+        stack.add_titled(&scroll(outline.upcast_ref()), Some("outline"), &t("Contents"));
+        stack.add_titled(&scroll(marks.upcast_ref()), Some("marks"), &t("Marks"));
+        let sw = ui::switcher(&stack);
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
         col.append(&sw);
         col.append(&stack);
@@ -191,11 +193,11 @@ impl Panel {
                 let _ = cr.fill();
             });
             top.append(&dot);
-            let who = if m.author.is_empty() { kind(m).to_string() } else { format!("{}, {}", kind(m), m.author) };
+            let who = if m.author.is_empty() { t(kind(m)).into_owned() } else { format!("{}, {}", t(kind(m)), m.author) };
             let who = gtk::Label::builder().label(&who).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).build();
             who.add_css_class("name");
             top.append(&who);
-            let page = gtk::Label::new(Some(&format!("p. {}", m.page + 1)));
+            let page = gtk::Label::new(Some(&tf!("p. {n}", n = m.page + 1)));
             page.add_css_class("data");
             top.append(&page);
             card.append(&top);
@@ -204,7 +206,7 @@ impl Panel {
             }
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
             let add = |label: &str, f: fn(&Rc<PdfView>, &AnnotInfo)| {
-                let b = gtk::Button::with_label(label);
+                let b = gtk::Button::with_label(&t(label));
                 b.add_css_class("flat");
                 b.add_css_class("caption");
                 let (me, m) = (v.me.clone(), (*m).clone());

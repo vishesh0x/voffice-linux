@@ -1,5 +1,6 @@
 //! The row of tools over a sheet.
 
+use crate::i18n::t;
 use super::SheetView;
 use crate::ui;
 use gtk::prelude::*;
@@ -212,6 +213,7 @@ impl Tools {
         ui::set_choice(g, "turn", &f.rotation.to_string());
         ui::set_choice(g, "number", &f.num.to_string());
         let name = NUMBERS.iter().find(|n| n.1 == f.num).map_or("Own format", |n| n.0);
+        let name = &*t(name);
         if self.number.label().as_deref() != Some(name) {
             self.number.set_label(name);
         }

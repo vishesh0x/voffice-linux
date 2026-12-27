@@ -7,6 +7,8 @@ mod show;
 mod thumbs;
 mod tools;
 
+use crate::tf;
+use crate::i18n::t;
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
 use crate::editor::{Editor, Folio, Host, Query};
@@ -116,7 +118,7 @@ impl DeckView {
         ui::name(&notes, "Notes for the speaker");
         notes.add_css_class("slide-notes");
         notes.add_css_class("words");
-        let hint = gtk::Label::builder().label("Notes for the speaker").halign(gtk::Align::Start).valign(gtk::Align::Start).margin_start(14).margin_top(8).can_target(false).build();
+        let hint = gtk::Label::builder().label(&*t("Notes for the speaker")).halign(gtk::Align::Start).valign(gtk::Align::Start).margin_start(14).margin_top(8).can_target(false).build();
         hint.add_css_class("words");
         hint.add_css_class("dim-label");
         let over = gtk::Overlay::builder().child(&gtk::ScrolledWindow::builder().child(&notes).min_content_height(36).build()).build();
@@ -154,6 +156,7 @@ impl DeckView {
         });
         v.connect();
         commands::add(&v);
+        v.notes_show(true);
         v.tools.replace(Some(tools::Tools::new(&v)));
         v.thumbs.replace(Some(thumbs::Thumbs::new(&v)));
         v.show_notes();
@@ -278,8 +281,16 @@ impl DeckView {
         if i != self.ed.borrow().slide() {
             self.im.reset();
             self.edit(|e| e.go(i));
-            self.canvas.announce(&format!("Slide {}: {}", i + 1, self.ed.borrow().slide_words(i).first().cloned().unwrap_or_default()), gtk::AccessibleAnnouncementPriority::Medium);
+            self.canvas.announce(&tf!("Slide {a}: {b}", a = i + 1, b = self.ed.borrow().slide_words(i).first().cloned().unwrap_or_default()), gtk::AccessibleAnnouncementPriority::Medium);
         }
+    }
+
+    /// The box with the notes under the slide.
+    pub fn notes_show(&self, on: bool) {
+        if let Some(w) = self.root.end_child() {
+            w.set_visible(on);
+        }
+        ui::set_on(&self.actions, "notes", on);
     }
 
     pub fn show_notes(&self) {
@@ -399,7 +410,8 @@ impl DeckView {
         // Boxes that wait for text show where they are.
         {
             let e = self.ed.borrow();
-            for sh in e.this().shapes.iter().filter(|s| s.key.is_some() && s.image.is_none() && s.table.is_none() && s.chart.is_none()) {
+            let text = e.text.as_ref().map(|t| t.shape);
+            for (at, sh) in e.this().shapes.iter().enumerate().filter(|(_, s)| s.key.is_some() && s.image.is_none() && s.table.is_none() && s.chart.is_none()) {
                 let empty = sh.lines.iter().all(|l| l.words().trim().is_empty());
                 let bare = sh.fill.is_none() && sh.line.is_none() && sh.look.as_ref().is_none_or(|l| l.fill.is_none() && l.line.is_none());
                 if empty && bare && !sh.lines.is_empty() {
@@ -408,6 +420,18 @@ impl DeckView {
                         cr.set_dash(&[4.0, 4.0], 0.0);
                         let (x, y, w, h) = (p.0 + f64::from(sh.x) * p.2, p.1 + f64::from(sh.y) * p.3, f64::from(sh.w) * p.2, f64::from(sh.h) * p.3);
                         cr.frame_rect(x + 0.5, y + 0.5, w, h, 1.0, 0x9080_7A70);
+                        cr.set_dash(&[], 0.0);
+                        // The words are on the screen only, never in the file.
+                        if text != Some(at) {
+                            let size = (18.0 * k).clamp(7.0, 40.0).min(h * 0.5);
+                            let l = voffice_draw::fonts::layout(&t("Click here and type"), &voffice_draw::fonts::desc(Some("Atkinson Hyperlegible Next"), size, false, false));
+                            let (lw, lh) = l.pixel_size();
+                            if f64::from(lw) < w {
+                                cr.color(0xFF8A_8378);
+                                cr.move_to(x + (w - f64::from(lw)) / 2.0, y + (h - f64::from(lh)) / 2.0);
+                                pangocairo::functions::show_layout(cr, &l);
+                            }
+                        }
                     });
                 }
             }
@@ -1473,6 +1497,11 @@ impl Editor for DeckView {
     fn side(&self) -> Option<gtk::Widget> {
         self.thumbs.borrow().as_ref().map(|t| t.root.clone())
     }
+    fn short(&self, low: bool) {
+        // Notes that are there already stay one command away.
+        self.notes_show(!low);
+    }
+
     fn side_first(&self) -> bool {
         true
     }
@@ -1516,8 +1545,8 @@ impl Editor for DeckView {
     fn folio(&self) -> Folio {
         let e = self.ed.borrow();
         let n = e.selected.len();
-        let count = if n > 1 { format!("{n} objects") } else if e.this().hidden { "Hidden slide".into() } else { String::new() };
-        Folio { place: format!("Slide {} of {}", e.slide() + 1, e.deck().slides.len()), count, zoom: self.scale() / strip::PX * 100.0 }
+        let count = if n > 1 { tf!("{n} objects", n = n) } else if e.this().hidden { "Hidden slide".into() } else { String::new() };
+        Folio { place: tf!("Slide {a} of {b}", a = e.slide() + 1, b = e.deck().slides.len()), count, zoom: self.scale() / strip::PX * 100.0 }
     }
     fn go(&self, place: &str) {
         if let Ok(n) = place.trim().parse::<usize>() {

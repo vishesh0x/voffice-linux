@@ -9,6 +9,26 @@ The release workflow takes the notes for a version from its section here.
 
 ### Added
 
+- Spell check in documents and slides, with the dictionaries of the
+  system and a list of your own words. F7 shows all wrong words.
+- Presenter view (Alt+F5): the notes, the next slide and the time, on
+  one screen or on two.
+- PDF: remove a part of a page for good. The page becomes a picture, so
+  nobody can get the words back.
+- Letters to many people from a sheet or a CSV file, as one document or
+  as one file for each person.
+- Equations in documents, written as in LaTeX, with a preview.
+- "Pages from paper": photos or a scanner become a straight, clean PDF.
+  With Tesseract one can search the text.
+- Files on other computers go back there at each save. Voffice asks when
+  somebody else changed them.
+- Help (F1), and more settings: language, spelling, slide show and the
+  first size of the pages.
+- All texts of the program are in German, Spanish, French, Hindi,
+  Indonesian and Brazilian Portuguese.
+- Sheets: charts can move and change size.
+- Slides: "Notes for the speaker" in the menu "Slide" shows and hides
+  the notes.
 - Source tarball in releases: `voffice-VERSION.tar.gz`, made by
   `packaging/build-tarball.sh`, with the voffice-core submodule
   inside it and a SHA-256 checksum next to it. It builds without
@@ -38,12 +58,25 @@ The release workflow takes the notes for a version from its section here.
 
 ### Changed
 
+- A blank presentation is one title slide with empty boxes, without
+  example words.
+- A page takes the width of a narrow window until you pick a zoom.
+- A row of tools that is wider than the window shows an arrow at each
+  end that has more.
 - Every package is built, installed and started in the same way before a
   release, and all of them from one commit. The tools for the AppImage
   have a fixed version and a checksum.
 
 ### Fixed
 
+- The AppImage starts on Wayland and uses the look of Voffice on each
+  desktop. It used X11 before, so the controls were much too large when
+  GDK_SCALE was set (Omarchy), and it took colours and dialogs from
+  GTK_THEME. When a start on Wayland fails, the next start uses X11.
+- Sheets: the square at the corner of the selection fills down and to
+  the side in one drag. It filled in one direction only before.
+- Windows fit in a half or a quarter of a small screen. The content was
+  cut at the right side before.
 - A file whose name is not UTF-8 opens. It stopped the program before.
 - `--convert-to` names what the new format cannot keep, also when the
   format changes (macros, pivot tables, comment replies and more) and
