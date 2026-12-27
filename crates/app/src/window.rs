@@ -31,7 +31,7 @@ pub struct DocWin {
     title: adw::WindowTitle,
     banners: gtk::Box,
     split: adw::OverlaySplitView,
-    host: Rc<Host>,
+    pub host: Rc<Host>,
     find: FindBar,
     place: gtk::MenuButton,
     message: gtk::Label,
@@ -450,6 +450,8 @@ impl DocWin {
                 }
             },
         );
+        let me = Rc::downgrade(&w);
+        host.on_press(move |p| me.upgrade().is_some_and(|w| crate::macros::pressed(&w, p)));
         w.add_actions();
         w.connect(tools.as_ref());
         w.show_notes();

@@ -11,14 +11,14 @@ use crate::i18n::t;
 use crate::tf;
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
-use crate::editor::{Editor, Folio, Host, Query};
+use crate::editor::{Editor, Folio, Host, Pressed, Query};
 use crate::strip::{self, Zoom};
 use crate::ui::{self, Later};
 use documents_core::macros::cells::Functions;
 use documents_core::macros::remote::Work;
 use documents_core::edit::sheet::{Clip, Paste, Range, SheetEdit};
 use documents_core::file::workbook::Workbook;
-use documents_core::sheet_grid::{box_place, chart_box, picture_box, px_col, Grid, View, COLS, ROWS};
+use documents_core::sheet_grid::{box_place, chart_box, picture_box, place_box, px_col, Grid, View, COLS, ROWS};
 use documents_core::{numfmt, refs};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
@@ -598,6 +598,25 @@ impl SheetView {
         self.part().cell_at(&self.grid(), self.ed.borrow().sheet(), x, y)
     }
 
+    /// A button, a shape or a picture under a point that starts a macro.
+    fn button_at(&self, x: f64, y: f64) -> Option<Pressed> {
+        let v = self.part();
+        let (hw, hh) = v.head();
+        let e = self.ed.borrow();
+        let (s, g) = (e.sheet(), self.grid());
+        let (px, py) = ((x - hw) / v.zoom + v.x, (y - hh) / v.zoom + v.y);
+        let on = |b: (f64, f64, f64, f64)| x > hw && y > hh && px >= b.0 && px <= b.0 + b.2 && py >= b.1 && py <= b.1 + b.3;
+        let top = s.objects.iter().rev().find(|o| o.shows() && on(place_box(&g, &o.place)));
+        let (press, name, text) = match top {
+            Some(o) => {
+                let words: Vec<&str> = o.shapes.iter().flat_map(|s| s.lines.iter().map(|l| l.text.trim())).filter(|t| !t.is_empty()).collect();
+                (o.press.clone()?, o.own_name.clone(), words.join("\n"))
+            }
+            None => (s.pictures.iter().rev().find(|p| on(picture_box(&g, p)))?.file.as_ref()?.press()?.clone(), String::new(), String::new()),
+        };
+        Some(Pressed { press, module: s.code_name.clone(), name, text })
+    }
+
     fn press(self: &Rc<Self>, n: i32, x: f64, y: f64, shift: bool, ctrl: bool) {
         let v = self.part();
         let (hw, hh) = v.head();
@@ -638,6 +657,10 @@ impl SheetView {
                 Arrow::Filter(c) => filter::open(self, c),
                 Arrow::List => dialogs::choices(self),
             }
+            return;
+        }
+        // With Ctrl, a picture that starts a macro can be selected and moved.
+        if n == 1 && !ctrl && self.host.press(|| self.button_at(x, y)) {
             return;
         }
         if let Some((o, corner)) = self.object_at(x, y) {
@@ -1139,6 +1162,7 @@ impl SheetView {
                 Some((false, _)) => "row-resize",
                 None if x < hw || y < hh || v.arrow_at(x, y).is_some() => "default",
                 None if v.on_fill(x, y) => "crosshair",
+                None if v.host.macros.get() && v.button_at(x, y).is_some() => "pointer",
                 None => match v.object_at(x, y) {
                     Some((_, true)) => "nwse-resize",
                     Some(_) => "move",
@@ -1511,6 +1535,12 @@ impl Editor for SheetView {
     }
     fn focus(&self) {
         self.canvas.grab_focus();
+    }
+    fn tap(&self, x: f64, y: f64) {
+        if let Some(v) = self.me.upgrade() {
+            v.press(1, x, y, false, false);
+            v.drag_end();
+        }
     }
     fn restyle(&self) {
         self.canvas.queue_draw();

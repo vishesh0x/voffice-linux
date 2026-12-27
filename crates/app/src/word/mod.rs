@@ -14,9 +14,10 @@ use crate::i18n::t;
 use crate::tf;
 use crate::brand;
 use crate::canvas::{Canvas, Reader};
-use crate::editor::{Editor, Folio, Host, Query};
+use crate::editor::{Editor, Folio, Host, Pressed, Query};
 use crate::strip::{self, Strip, Tiles, Zoom, PX};
 use crate::ui::{self, Later};
+use documents_core::doc::art::Art;
 use documents_core::doc::{Doc, Para};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib, graphene};
@@ -26,6 +27,7 @@ use std::time::Duration;
 use voffice_draw::export::{DocPages, Pages};
 use voffice_draw::word::{paint, Addr, DocLayout, Item, Layouter, Pos, View};
 use documents_core::edit::word::{Kind, WordEdit};
+use documents_core::macros::press::Press;
 use documents_core::macros::remote::Work;
 use voffice_files::Content;
 
@@ -496,9 +498,43 @@ impl WordView {
         (p == q && (px - r.0 - r.2).abs() < near && (py - r.1 - r.3).abs() < near).then_some(i)
     }
 
+    /// A button under a point that starts a macro, or a field that starts one with a double click (`n` is 2).
+    fn button_at(&self, n: i32, x: f64, y: f64) -> Option<Pressed> {
+        let (page, px, py) = self.at(x, y)?;
+        let (l, e) = (self.layout(), self.ed.borrow());
+        let made = |press: Press, art: Option<&Art>, kept: Option<&str>| {
+            let own = match art { Some(Art::Shapes(d)) => d.control.as_ref().map(|c| c.name.clone()), _ => None };
+            let name = own.or_else(|| kept.map(str::to_string)).unwrap_or_default();
+            Pressed { press, module: String::new(), name, text: art.map(Art::text).unwrap_or_default() }
+        };
+        for (para, k) in l.floats_at(page, px, py) {
+            let Some(f) = e.doc.paras.get(para).and_then(|p| p.floats().get(k)) else { continue };
+            if let Some(press) = Press::of_float(f) {
+                let name = if let Press::Control(c) = &press { Some(c.clone()) } else { None };
+                return Some(made(press, Some(&f.art), name.as_deref()));
+            }
+        }
+        let hit = l.hit(page, px, py)?;
+        let mut from = 0;
+        for r in &e.para(&hit.pos.at)?.runs {
+            let end = from + r.text.len();
+            if from <= hit.pos.off && hit.pos.off <= end && (r.art.is_some() || r.object.is_some() || n == 2) {
+                if let Some(press) = Press::of_run(r).filter(|_| l.is_on(page, (px, py), Pos::new(hit.pos.at, from), end)) {
+                    let name = if let Press::Control(c) = &press { Some(c.clone()) } else { None };
+                    return Some(made(press, r.art.as_ref().map(|a| &a.art), name.as_deref()));
+                }
+            }
+            from = end;
+        }
+        None
+    }
+
     fn press(&self, n: i32, x: f64, y: f64, shift: bool, ctrl: bool) {
         self.canvas.grab_focus();
         self.im.reset();
+        if n <= 2 && !ctrl && !shift && self.host.press(|| self.button_at(n, x, y)) {
+            return;
+        }
         if let Some(i) = self.on_corner(x, y) {
             let frac = self.ed.borrow().doc.paras[i].image.as_ref().map_or(1.0, |m| m.frac);
             self.resize.set(Some((i, frac, x)));
@@ -941,7 +977,7 @@ impl WordView {
             let link = hit.as_ref().filter(|h| h.inside).and_then(|h| v.link_at(h.pos));
             let name = if v.on_corner(x, y).is_some() {
                 "nwse-resize"
-            } else if ctrl && link.is_some() {
+            } else if ctrl && link.is_some() || v.host.macros.get() && v.button_at(1, x, y).is_some() {
                 "pointer"
             } else if hit.is_some_and(|h| h.object.is_some()) {
                 "default"
@@ -1295,6 +1331,9 @@ impl Editor for WordView {
     }
     fn focus(&self) {
         self.canvas.grab_focus();
+    }
+    fn tap(&self, x: f64, y: f64) {
+        self.press(1, x, y, false, false);
     }
     fn restyle(&self) {
         self.canvas.queue_draw();

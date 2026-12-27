@@ -4615,10 +4615,6 @@ msgstr ""
 msgid "Styles of this file"
 msgstr ""
 
-#: crates/app/src/macros.rs
-msgid "sub "
-msgstr ""
-
 #: crates/app/src/pdf/dialogs.rs
 msgid "Subject"
 msgstr ""
@@ -4846,6 +4842,10 @@ msgstr ""
 
 #: crates/app/src/pdf/panel.rs
 msgid "The file has no list of its chapters."
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "The file has no macro with the name “{}”."
 msgstr ""
 
 #: crates/app/src/word/merge.rs
@@ -5134,6 +5134,10 @@ msgstr ""
 
 #: crates/app/src/pdf/tools.rs
 msgid "Thin"
+msgstr ""
+
+#: crates/app/src/macros.rs
+msgid "This button starts a macro that is not in the file."
 msgstr ""
 
 #: crates/app/src/sheet/commands.rs

@@ -1052,6 +1052,25 @@ impl DocLayout {
         })
     }
 
+    /// The objects at a point of a page that stand on the page and not in a line: the paragraph of each, and which of the objects
+    /// of that paragraph it is. The one that is on top comes first.
+    pub fn floats_at(&self, page: usize, x: f64, y: f64) -> Vec<(usize, usize)> {
+        let Some(p) = self.pages.get(page) else { return Vec::new() };
+        let mut out = Vec::new();
+        for (i, o) in p.floats.iter().enumerate() {
+            if x >= o.x && x <= o.x + o.lay.art.w && y >= o.y && y <= o.y + o.lay.art.h {
+                out.insert(0, (o.para, p.floats[..i].iter().filter(|q| q.para == o.para).count()));
+            }
+        }
+        out
+    }
+
+    /// Whether a point of a page is on the text from `pos` to `end` in one line.
+    pub fn is_on(&self, page: usize, (x, y): (f64, f64), pos: Pos, end: usize) -> bool {
+        let Some((a, b)) = self.caret(pos).zip(self.caret(Pos::new(pos.at, end))) else { return false };
+        a.page == page && b.page == page && x >= a.x.min(b.x) && x <= a.x.max(b.x) && y >= b.y && y <= b.y + b.h
+    }
+
     /// First and last position of the line that a position is on.
     pub fn line_ends(&self, pos: Pos) -> (usize, usize) {
         let mut best = (pos.off, pos.off);

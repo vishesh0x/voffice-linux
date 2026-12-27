@@ -2,15 +2,26 @@
 
 use crate::strip::Zoom;
 use documents_core::macros::cells::Functions;
+use documents_core::macros::press::Press;
 use documents_core::macros::remote::Work;
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use voffice_draw::export::Pages;
 use voffice_files::Content;
 
 type Say = Box<dyn Fn(&str)>;
+
+/// A press on a button or on another thing of the document that starts a macro.
+pub struct Pressed {
+    pub press: Press,
+    /// The code name of the sheet; empty in a text document.
+    pub module: String,
+    /// The name of the button, and its words.
+    pub name: String,
+    pub text: String,
+}
 
 /// The way from an editor back to its window.
 #[derive(Default)]
@@ -20,6 +31,9 @@ pub struct Host {
     folio: RefCell<Option<Box<dyn Fn()>>>,
     say: RefCell<Option<Say>>,
     stamp: RefCell<Option<Say>>,
+    press: RefCell<Option<Box<dyn Fn(Pressed) -> bool>>>,
+    /// The file has macros that a button can start.
+    pub macros: Cell<bool>,
     /// The folder of the file. Dialogs for files start there.
     pub folder: RefCell<Option<std::path::PathBuf>>,
 }
@@ -65,6 +79,15 @@ impl Host {
         if let Some(f) = &*self.stamp.borrow() {
             f(&crate::i18n::t(t));
         }
+    }
+
+    /// A button of the document is pressed. False: it starts nothing, and the press is one like any other.
+    pub fn press(&self, p: impl FnOnce() -> Option<Pressed>) -> bool {
+        self.macros.get() && p().is_some_and(|p| self.press.borrow().as_ref().is_some_and(|f| f(p)))
+    }
+
+    pub fn on_press(&self, f: impl Fn(Pressed) -> bool + 'static) {
+        self.press.replace(Some(Box::new(f)));
     }
 
     pub fn connect(&self, w: &adw::ApplicationWindow, changed: impl Fn() + 'static, folio: impl Fn() + 'static, say: impl Fn(&str) + 'static, stamp: impl Fn(&str) + 'static) {
@@ -150,6 +173,8 @@ pub trait Editor {
     /// The functions of the macros in the file that formulas can use.
     fn own_functions(&self, _f: Option<Functions>) {}
     fn focus(&self);
+    /// A press with the mouse at a point of the view. The tests use it.
+    fn tap(&self, _x: f64, _y: f64) {}
     /// The light and dark setting changed.
     fn restyle(&self) {}
     /// Warnings that stay over the document: (text, button, action).

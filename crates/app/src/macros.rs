@@ -3,12 +3,14 @@
 //! The engine and the rules (nothing starts by itself, no files, no network, no other programs) are in voffice-core. Here is
 //! only what the person sees.
 
+use crate::editor::Pressed;
 use crate::macro_dialog::Shown;
 use crate::ui;
 use crate::window::DocWin;
 use adw::prelude::*;
 use documents_core::macros::cells::Functions;
 use documents_core::macros::policy::{wants, Answered, Permit, Policy, Want};
+use documents_core::macros::press::Missing;
 use documents_core::macros::remote::{remote, Remote, Reply, Talk};
 use documents_core::macros::{self, Answer, Buttons, Macro, Message, Project, Sign, Start};
 use gtk::{gio, glib, pango};
@@ -95,6 +97,7 @@ pub fn look(w: &Rc<DocWin>) {
         let (Some(w), Some(p)) = (me.upgrade(), p.filter(|p| !p.modules.is_empty() || !p.others.is_empty())) else { return };
         let p = Arc::new(p);
         w.macros.replace(Some(p.clone()));
+        w.host.macros.set(true);
         if let Some(permit) = policy(|x| x.permit(&p)) {
             own_functions(&w, &p, &permit);
         }
@@ -192,7 +195,8 @@ fn rows(p: &Project) -> Vec<Row> {
 fn line_of(text: &str, name: &str) -> usize {
     let is = |l: &str| {
         let l = l.to_lowercase();
-        l.split_once("sub ").is_some_and(|(_, n)| n.trim_start().strip_prefix(&name.to_lowercase()).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_')))
+        let mut words = l.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty()).skip_while(|w| *w != "sub");
+        words.next().is_some() && words.next() == Some(&name.to_lowercase())
     };
     text.lines().position(is).unwrap_or(0)
 }
@@ -283,7 +287,7 @@ pub fn show(w: &Rc<DocWin>, at: Option<(String, u32)>) {
             if let Some(d) = d.upgrade() {
                 d.close();
             }
-            glib::spawn_future_local(async move { run_macro(&w, &x.module, &x.name).await });
+            glib::spawn_future_local(async move { run_macro(&w, &x.module, &x.name, Vec::new(), None).await });
         })
     };
     let s = start.clone();
@@ -337,8 +341,23 @@ pub fn stop(w: &DocWin) -> bool {
     })
 }
 
-/// Runs a macro. What it does is one step for undo.
-pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str) {
+/// A button in the document is pressed. False: no macro belongs to it.
+pub fn pressed(w: &Rc<DocWin>, x: Pressed) -> bool {
+    let Some(p) = w.macros.borrow().clone() else { return false };
+    match x.press.find(&p, &x.module) {
+        Ok(f) => {
+            let w = w.clone();
+            glib::spawn_future_local(async move { run_macro(&w, &f.start.module, &f.start.name, f.args, Some((x.name, x.text))).await });
+        }
+        Err(Missing::Nothing) => return false,
+        Err(Missing::Elsewhere) => w.say(&t("This button starts a macro that is not in the file.")),
+        Err(Missing::Name(n)) => w.say(&t("The file has no macro with the name “{}”.").replace("{}", &n)),
+    }
+    true
+}
+
+/// Runs a macro. What it does is one step for undo. `button`: the name and the words of the button that starts it.
+pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str, args: Vec<String>, button: Option<(String, String)>) {
     thread_local!(static NEXT: Cell<u64> = const { Cell::new(0) });
     let Some(p) = w.macros.borrow().clone() else { return };
     let Some(permit) = permit(w, &p).await else { return };
@@ -377,7 +396,9 @@ pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str) {
     });
     let (q, module, macro_name, file) = (p.clone(), module.to_string(), name.to_string(), w.name());
     let r = gio::spawn_blocking(move || {
-        let out = work.run(&Start::new(&q, &permit, &module, &macro_name), &file, screen);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let start = Start { args: &args, pressed: button.as_ref().map(|b| (b.0.as_str(), b.1.as_str())), ..Start::new(&q, &permit, &module, &macro_name) };
+        let out = work.run(&start, &file, screen);
         (out, work)
     })
     .await;

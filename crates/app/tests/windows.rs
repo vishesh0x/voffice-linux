@@ -315,7 +315,7 @@ fn press(w: &DocWin, label: &str) {
 /// Asks for a macro as the window does, and does not wait for its end.
 fn start(w: &Rc<DocWin>, name: &'static str) {
     let w = w.clone();
-    glib::spawn_future_local(async move { voffice_app::macros::run_macro(&w, "Module1", name).await });
+    glib::spawn_future_local(async move { voffice_app::macros::run_macro(&w, "Module1", name, Vec::new(), None).await });
 }
 
 /// What the dialog says, for a test that fails.
@@ -389,6 +389,53 @@ fn shows(w: &DocWin, title: &str) {
 #[track_caller]
 fn find<T: IsA<gtk::Widget>>(d: &adw::Dialog, f: impl Fn(&T) -> bool) -> T {
     all_in(d).into_iter().filter_map(|x| x.downcast::<T>().ok()).find(|x| f(x)).expect("the control")
+}
+
+/// A button in a document starts its macro, after a yes for the file.
+fn button(app: &adw::Application, file: &str, of: impl Fn(&DocWin) -> String) {
+    let w = open(app, &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(file));
+    let first = of(&w);
+    assert!(!first.contains("Asha"));
+    // A press beside the button goes to the text. The button is somewhere under the top. A sheet moves when a press is on a cell
+    // at the edge, so the search there stays near the corner.
+    let mut at = None;
+    let (rows, columns) = if file.ends_with(".ods") { (6..14, 8..20) } else { (1..60, 1..60) };
+    'all: for y in rows {
+        for x in columns.clone() {
+            w.ed.tap(f64::from(x) * 16.0, f64::from(y) * 10.0);
+            spin(1);
+            if w.win.visible_dialog().is_some() {
+                at = Some((f64::from(x) * 16.0 + 4.0, f64::from(y) * 10.0 + 4.0));
+                break 'all;
+            }
+        }
+    }
+    let (x, y) = at.expect("no button starts a macro");
+    press(&w, "Keep them off");
+    quiet(&w);
+    assert_eq!(of(&w), first);
+    w.ed.tap(x, y);
+    press(&w, "Allow until the file closes");
+    quiet(&w);
+    until(|| of(&w).contains("Asha: Sign"));
+    w.ed.undo();
+    assert_eq!(of(&w), first);
+    // Now without a question.
+    w.ed.tap(x, y);
+    until(|| of(&w).contains("Asha: Sign"));
+    quiet(&w);
+    // The macro of the other button is not there: the window says so.
+    let said = |w: &DocWin| all_in(&w.win).into_iter().filter_map(|x| x.downcast::<gtk::Label>().ok()).any(|l| l.text().contains("has no macro with the name"));
+    assert!(!said(&w));
+    for k in 1..60 {
+        w.ed.tap(x + if file.ends_with(".odt") { f64::from(k) * 8.0 } else { 0.0 }, y + if file.ends_with(".odt") { 0.0 } else { f64::from(k) * 8.0 });
+        quiet(&w);
+        if said(&w) {
+            break;
+        }
+    }
+    assert!(said(&w), "nothing says that the macro is missing");
+    close(&w);
 }
 
 /// The macros of a file: off, then a question, the messages, an error, and Stop.
@@ -522,6 +569,14 @@ fn main() {
         macro_dialog(&app, text);
         println!("test macros-dialog ... ok");
         n += 1;
+    }
+    for (name, file) in [("macros-button-word", "button.odt"), ("macros-button-sheet", "button.ods")] {
+        if name.contains(&filter) {
+            println!("test {name} ...");
+            button(&app, file, text);
+            println!("test {name} ... ok");
+            n += 1;
+        }
     }
     let _ = std::fs::remove_dir_all(&dir);
     println!("\ntest result: ok. {n} passed; 0 failed");
