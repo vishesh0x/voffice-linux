@@ -3,6 +3,7 @@
 //! The engine and the rules (nothing starts by itself, no files, no network, no other programs) are in voffice-core. Here is
 //! only what the person sees.
 
+use crate::macro_dialog::Shown;
 use crate::ui;
 use crate::window::DocWin;
 use adw::prelude::*;
@@ -32,6 +33,8 @@ struct Run {
     /// The person stopped it.
     stopped: Cell<bool>,
     printed: RefCell<Vec<String>>,
+    /// The dialogs of the macro that show.
+    dialogs: RefCell<Vec<Rc<Shown>>>,
 }
 
 impl Run {
@@ -252,7 +255,7 @@ pub fn show(w: &Rc<DocWin>, at: Option<(String, u32)>) {
     for n in notes {
         view.add_top_bar(&adw::Banner::builder().title(n).revealed(true).build());
     }
-    let d = adw::Dialog::builder().title(t("Macros")).content_width(880).content_height(560).child(&view).build();
+    let d = adw::Dialog::builder().title(t("Macros")).content_width(880).content_height(560).width_request(340).height_request(280).child(&view).build();
     let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 560.0, adw::LengthUnit::Sp));
     b.add_setter(&body, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
     b.add_setter(&line, "orientation", Some(&gtk::Orientation::Horizontal.to_value()));
@@ -349,7 +352,7 @@ pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str) {
     let (far, screen) = remote(move |t| {
         glib::idle_add_once(move || heard(id, t));
     });
-    let run = Rc::new(Run { window: Rc::downgrade(w), remote: far, shown: Cell::new(0), asks: Cell::new(false), stopped: Cell::new(false), printed: RefCell::default() });
+    let run = Rc::new(Run { window: Rc::downgrade(w), remote: far, shown: Cell::new(0), asks: Cell::new(false), stopped: Cell::new(false), printed: RefCell::default(), dialogs: RefCell::default() });
     RUNS.with(|r| r.borrow_mut().push((id, run.clone())));
     // Nobody types into the document while the macro has it.
     let content = w.win.content();
@@ -366,7 +369,7 @@ pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str) {
     let (d, win) = (wait.clone(), w.win.clone());
     glib::timeout_add_local(Duration::from_millis(600), move || match run_of(id) {
         None => glib::ControlFlow::Break,
-        Some(r) if r.asks.get() => glib::ControlFlow::Continue,
+        Some(r) if r.asks.get() || !r.dialogs.borrow().is_empty() => glib::ControlFlow::Continue,
         Some(_) => {
             d.present(Some(&win));
             glib::ControlFlow::Break
@@ -381,7 +384,8 @@ pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str) {
     // What the macro said last is still on its way.
     glib::timeout_future(Duration::from_millis(1)).await;
     RUNS.with(|r| r.borrow_mut().retain(|x| x.0 != id));
-    wait.force_close();
+    run.dialogs.take().iter().for_each(|d| d.close());
+    ui::shut(&wait);
     if let Some(c) = &content {
         c.set_sensitive(true);
     }
@@ -435,6 +439,35 @@ fn heard(id: u64, talk: Talk) {
                 l.remove(0);
             }
             l.push(s);
+        }
+        Talk::Open(d, x) => {
+            let (a, b) = (Rc::downgrade(&run), Rc::downgrade(&run));
+            let say = move |e| {
+                if let Some(r) = a.upgrade() {
+                    r.remote.event(e);
+                }
+            };
+            let stop = move || {
+                if let Some(r) = b.upgrade() {
+                    r.end();
+                }
+            };
+            let from = t("From a macro in “{}”").replace("{}", &w.name());
+            let s = Shown::open(&w.win, d, *x, &from, say, stop);
+            run.dialogs.borrow_mut().push(s);
+        }
+        Talk::Change(d, c) => {
+            let s = run.dialogs.borrow().iter().find(|s| s.id == d).cloned();
+            if let Some(s) = s {
+                s.change(*c);
+            }
+        }
+        Talk::Close(d) => {
+            let s = run.dialogs.borrow().iter().position(|s| s.id == d);
+            if let Some(i) = s {
+                let s = run.dialogs.borrow_mut().remove(i);
+                s.close();
+            }
         }
         Talk::Message(m) => {
             glib::spawn_future_local(async move {

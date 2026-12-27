@@ -297,6 +297,20 @@ pub async fn tell(parent: &impl IsA<gtk::Widget>, title: &str, body: &str) {
     choose(parent, title, body, &[("cancel", "OK", adw::ResponseAppearance::Default)]).await;
 }
 
+/// Closes a dialog that the program itself opened. A dialog that is still on its way in does not close, so this tries again.
+pub fn shut(d: &impl IsA<adw::Dialog>) {
+    let d = d.clone().upcast::<adw::Dialog>();
+    d.force_close();
+    let left = std::cell::Cell::new(100);
+    glib::timeout_add_local(std::time::Duration::from_millis(30), move || {
+        if d.parent().is_none() || left.replace(left.get() - 1) == 0 {
+            return glib::ControlFlow::Break;
+        }
+        d.force_close();
+        glib::ControlFlow::Continue
+    });
+}
+
 /// Adds an action that runs `f`.
 pub fn action(g: &impl IsA<gio::ActionMap>, name: &str, f: impl Fn() + 'static) -> gio::SimpleAction {
     let a = gio::SimpleAction::new(name, None);

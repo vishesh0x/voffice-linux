@@ -778,6 +778,7 @@ msgstr ""
 msgid "Check the signatures"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/pdf/fields.rs
 msgid "Choices"
 msgstr ""
@@ -2215,6 +2216,10 @@ msgstr ""
 msgid "Legal"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
+msgid "Less"
+msgstr ""
+
 #: crates/app/src/sheet/dialogs.rs
 msgid "less than"
 msgstr ""
@@ -2556,6 +2561,7 @@ msgid "Monthly budget"
 msgstr ""
 
 #: crates/app/src/library.rs
+#: crates/app/src/macro_dialog.rs
 msgid "More"
 msgstr ""
 
@@ -4561,11 +4567,13 @@ msgstr ""
 msgid "start when the file opens or closes"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 #: crates/app/src/pdf/redact.rs
 msgid "Stop"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 msgid "Stop the macro"
 msgstr ""

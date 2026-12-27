@@ -778,6 +778,7 @@ msgstr "Periksa dokumen"
 msgid "Check the signatures"
 msgstr "Periksa tanda tangan"
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/pdf/fields.rs
 msgid "Choices"
 msgstr "Pilihan"
@@ -2215,6 +2216,10 @@ msgstr "Kiri, tengah, kanan, rata"
 msgid "Legal"
 msgstr "Legal"
 
+#: crates/app/src/macro_dialog.rs
+msgid "Less"
+msgstr ""
+
 #: crates/app/src/sheet/dialogs.rs
 msgid "less than"
 msgstr "kurang dari"
@@ -2556,6 +2561,7 @@ msgid "Monthly budget"
 msgstr "Anggaran bulanan"
 
 #: crates/app/src/library.rs
+#: crates/app/src/macro_dialog.rs
 msgid "More"
 msgstr "Lainnya"
 
@@ -4561,11 +4567,13 @@ msgstr "Jalankan Voffice lagi. Voffice bertanya apakah Anda mau mengambil kembal
 msgid "start when the file opens or closes"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 #: crates/app/src/pdf/redact.rs
 msgid "Stop"
 msgstr "Berhenti"
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 msgid "Stop the macro"
 msgstr ""

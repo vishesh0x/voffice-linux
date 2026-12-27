@@ -112,3 +112,12 @@ canvas:focus-visible { outline: none; }
 .tile-desk { background: @v_desk; border-radius: 4px; }
 .tile-page { background: #FFFFFF; box-shadow: 0 1px 4px alpha(black, .18); }
 stackswitcher > button { min-width: 0; padding-left: 8px; padding-right: 8px; }
+
+/* The dialogs of macros: made for the small controls of other systems. */
+.macro-room { font-size: 0.95em; }
+.macro-room button, .macro-room entry, .macro-room dropdown > button { min-height: 22px; padding-top: 2px; padding-bottom: 2px; }
+.macro-room button { padding-left: 8px; padding-right: 8px; }
+.macro-room entry { padding-left: 6px; padding-right: 6px; }
+.macro-room checkbutton { padding: 0; min-height: 18px; }
+.macro-room listview > row { padding: 2px 6px; }
+.macro-room frame > label { margin-left: 6px; }

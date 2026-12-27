@@ -778,6 +778,7 @@ msgstr "दस्तावेज़ जाँचें"
 msgid "Check the signatures"
 msgstr "हस्ताक्षर जाँचें"
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/pdf/fields.rs
 msgid "Choices"
 msgstr "विकल्प"
@@ -2215,6 +2216,10 @@ msgstr "बाएँ, बीच, दाएँ, न्यायोचित"
 msgid "Legal"
 msgstr "लीगल"
 
+#: crates/app/src/macro_dialog.rs
+msgid "Less"
+msgstr ""
+
 #: crates/app/src/sheet/dialogs.rs
 msgid "less than"
 msgstr "से कम"
@@ -2556,6 +2561,7 @@ msgid "Monthly budget"
 msgstr "मासिक बजट"
 
 #: crates/app/src/library.rs
+#: crates/app/src/macro_dialog.rs
 msgid "More"
 msgstr "और"
 
@@ -4561,11 +4567,13 @@ msgstr "Voffice को फिर शुरू करें। वह पूछ�
 msgid "start when the file opens or closes"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 #: crates/app/src/pdf/redact.rs
 msgid "Stop"
 msgstr "रोकें"
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 msgid "Stop the macro"
 msgstr ""

@@ -778,6 +778,7 @@ msgstr "Revisar el documento"
 msgid "Check the signatures"
 msgstr "Comprobar las firmas"
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/pdf/fields.rs
 msgid "Choices"
 msgstr "Opciones"
@@ -2215,6 +2216,10 @@ msgstr "Izquierda, centro, derecha, justificado"
 msgid "Legal"
 msgstr "Legal"
 
+#: crates/app/src/macro_dialog.rs
+msgid "Less"
+msgstr ""
+
 #: crates/app/src/sheet/dialogs.rs
 msgid "less than"
 msgstr "menor que"
@@ -2556,6 +2561,7 @@ msgid "Monthly budget"
 msgstr "Presupuesto mensual"
 
 #: crates/app/src/library.rs
+#: crates/app/src/macro_dialog.rs
 msgid "More"
 msgstr "Más"
 
@@ -4561,11 +4567,13 @@ msgstr "Inicia Voffice de nuevo. Te pregunta si quieres recuperar el trabajo que
 msgid "start when the file opens or closes"
 msgstr ""
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 #: crates/app/src/pdf/redact.rs
 msgid "Stop"
 msgstr "Parar"
 
+#: crates/app/src/macro_dialog.rs
 #: crates/app/src/macros.rs
 msgid "Stop the macro"
 msgstr ""

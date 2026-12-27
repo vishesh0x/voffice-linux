@@ -334,6 +334,63 @@ fn quiet(w: &DocWin) {
     panic!("the macro does not end: {:?}", says(w));
 }
 
+/// A dialog of a macro: its controls work, and the macro hears of them.
+fn macro_dialog(app: &adw::Application, of: impl Fn(&DocWin) -> String) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/dialog.odt");
+    let w = open(app, &path);
+    start(&w, "Order");
+    press(&w, "Allow until the file closes");
+    shows(&w, "Order");
+    let d = w.win.visible_dialog().unwrap();
+    // It cannot be done before there is a name: the macro turns the button on when it hears of the letters.
+    let entry = find::<gtk::Entry>(&d, |_| true);
+    let ok = find::<gtk::Button>(&d, |b| b.label().is_some_and(|l| l == "OK"));
+    assert!(!ok.is_sensitive());
+    entry.set_text("Ravi");
+    until(|| ok.is_sensitive());
+    assert!(says(&w).contains(&"4 letters".to_string()), "{:?}", says(&w));
+    find::<gtk::DropDown>(&d, |_| true).set_selected(1);
+    let radio = |t: &str| find::<gtk::CheckButton>(&d, |b| b.label().is_some_and(|l| l == t));
+    radio("By post").set_active(true);
+    radio("Large").set_active(true);
+    assert!(!radio("Small").is_active());
+    press(&w, "OK");
+    quiet(&w);
+    assert_eq!(of(&w), "Order: Ravi, Pune, 11");
+    w.ed.undo();
+    // Escape and the button of the window say Cancel.
+    start(&w, "Order");
+    shows(&w, "Order");
+    w.win.visible_dialog().unwrap().close();
+    quiet(&w);
+    assert_eq!(of(&w), "Order");
+    // The macro ends with its dialog.
+    start(&w, "Order");
+    shows(&w, "Order");
+    find::<gtk::Button>(&w.win.visible_dialog().unwrap(), |b| b.label().is_some_and(|l| l == "Stop")).emit_clicked();
+    quiet(&w);
+    close(&w);
+}
+
+fn until(f: impl Fn() -> bool) {
+    for _ in 0..200 {
+        spin(20);
+        if f() {
+            return;
+        }
+    }
+    panic!("it does not happen");
+}
+
+fn shows(w: &DocWin, title: &str) {
+    until(|| w.win.visible_dialog().is_some_and(|d| d.title() == title && d.is_mapped()));
+}
+
+#[track_caller]
+fn find<T: IsA<gtk::Widget>>(d: &adw::Dialog, f: impl Fn(&T) -> bool) -> T {
+    all_in(d).into_iter().filter_map(|x| x.downcast::<T>().ok()).find(|x| f(x)).expect("the control")
+}
+
 /// The macros of a file: off, then a question, the messages, an error, and Stop.
 fn macros(app: &adw::Application, file: &str, of: impl Fn(&DocWin) -> String) {
     let w = open(app, &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files").join(file));
@@ -459,6 +516,12 @@ fn main() {
             println!("test {name} ... ok");
             n += 1;
         }
+    }
+    if "macros-dialog".contains(&filter) {
+        println!("test macros-dialog ...");
+        macro_dialog(&app, text);
+        println!("test macros-dialog ... ok");
+        n += 1;
     }
     let _ = std::fs::remove_dir_all(&dir);
     println!("\ntest result: ok. {n} passed; 0 failed");
