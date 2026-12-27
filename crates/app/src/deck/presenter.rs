@@ -88,7 +88,7 @@ impl Presenter {
 
         let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
         side.append(&next_title);
-        next.set_size_request(220, 130);
+        next.set_size_request(120, 66);
         side.append(&next);
         let words = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -108,7 +108,7 @@ impl Presenter {
         words.append(&scroll);
         let right = gtk::Paned::builder().orientation(gtk::Orientation::Vertical).start_child(&side).end_child(&words).shrink_start_child(false).shrink_end_child(false).position(230).build();
         let middle = gtk::Paned::builder().start_child(&now).end_child(&right).shrink_start_child(false).shrink_end_child(false).position(680).wide_handle(true).vexpand(true).build();
-        now.set_size_request(300, 170);
+        now.set_size_request(200, 112);
         now.set_margin_end(14);
         right.set_margin_start(14);
 
@@ -132,7 +132,16 @@ impl Presenter {
         all.append(&foot);
         // With no window manager that draws a title bar, the window has its own. A full screen hides it.
         win.set_titlebar(Some(&adw::HeaderBar::new()));
-        win.set_child(Some(&all));
+        // Beside other windows on a tiling desktop there is no room for two columns.
+        let fit = adw::BreakpointBin::builder().child(&all).width_request(240).height_request(200).build();
+        let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 640.0, adw::LengthUnit::Sp));
+        narrow.add_setter(&middle, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
+        narrow.add_setter(&middle, "position", Some(&250.to_value()));
+        narrow.add_setter(&right, "position", Some(&160.to_value()));
+        narrow.add_setter(&right, "margin-start", Some(&0.to_value()));
+        narrow.add_setter(&now, "margin-end", Some(&0.to_value()));
+        fit.add_breakpoint(narrow);
+        win.set_child(Some(&fit));
 
         let size = settings::get("presenter-notes").and_then(|s| s.parse().ok()).filter(|s| SIZES.contains(s)).unwrap_or(16);
         let p = Rc::new(Presenter {

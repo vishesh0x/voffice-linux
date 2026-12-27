@@ -4,7 +4,7 @@
 # This file is distributed under the same licence as Voffice.
 msgid ""
 msgstr ""
-"Project-Id-Version: voffice 0.5.0\n"
+"Project-Id-Version: voffice 0.5.1\n"
 "Report-Msgid-Bugs-To: https://github.com/vishesh0x/voffice-linux/issues\n"
 "POT-Creation-Date: 2026-12-25 00:00+0000\n"
 "PO-Revision-Date: 2026-12-25 00:00+0000\n"

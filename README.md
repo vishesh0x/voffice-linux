@@ -4,13 +4,13 @@ Voffice opens, edits and saves documents, sheets, slides and PDF files. It is a 
 
 | Type | Opens and saves | Opens only |
 | --- | --- | --- |
-| Documents | docx, odt, rtf, md, txt, html, epub | doc, docm, dotx, fodt |
-| Sheets | xlsx, ods, csv | xls, xlsm, xltx, fods, tsv |
-| Slides | pptx, odp | ppt, pptm, potx, ppsx, fodp |
+| Documents | docx, docm, odt, rtf, md, txt, html, epub | doc, dotx, fodt |
+| Sheets | xlsx, xlsm, ods, csv | xls, xltx, fods, tsv |
+| Slides | pptx, pptm, odp | ppt, potx, ppsx, fodp |
 | PDF | pdf | |
 | Pictures | | png, jpg, gif, bmp, webp, tiff |
 
-A file of the third column, and an epub, opens as a copy. You save it under a new name in a format of the second column.
+A file of the third column, and an epub, opens as a copy. You save it under a new name in a format of the second column. A docm, xlsm or pptm file keeps its macros in a save; Voffice does not run them.
 
 ## Install
 

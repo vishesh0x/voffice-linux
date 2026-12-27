@@ -27,9 +27,7 @@
   <url type="help">https://github.com/vishesh0x/voffice-linux#readme</url>
   <url type="translate">https://github.com/vishesh0x/voffice-linux/tree/main/po</url>
   <url type="vcs-browser">https://github.com/vishesh0x/voffice-linux</url>
-  <!-- Screenshots: placeholder entries. Put real PNG captures (at least
-       1280x720) in docs/screenshots/ with these names before submitting
-       to Flathub or a distro; software centres hide apps without them. -->
+  <!-- Real pictures of this version, 1280 x 720 or larger: see docs/screenshots/README.md. -->
   <screenshots>
     <screenshot type="default">
       <caption>The library: recent files and templates</caption>
@@ -66,6 +64,20 @@
   <supports><control>pointing</control><control>keyboard</control><control>touch</control></supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.1" date="2026-12-27">
+      <description>
+        <p>Many new tools, pages that look as in LibreOffice, and an AppImage that fits Omarchy and other Wayland desktops.</p>
+        <ul>
+          <li>Spell check, equations, and letters to many people from a sheet</li>
+          <li>Presenter view with notes, the next slide and the time</li>
+          <li>PDF: remove a part of a page for good; make a clean PDF from photos or a scanner</li>
+          <li>Documents, sheets and slides look much closer to the original, with their own fonts</li>
+          <li>Every text of the program is in seven languages</li>
+          <li>The AppImage has the right size and look on Wayland, and windows fit in a part of the screen</li>
+          <li>New packages: Arch Linux and a source tarball</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-25">
       <description>
         <p>Packages for every Linux system, six interface languages, and conversion without a window.</p>

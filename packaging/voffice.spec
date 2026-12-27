@@ -14,7 +14,7 @@
 #       librsvg2-devel rpm-build
 
 %global app_id in.visheshraghuvanshi.Voffice
-%{!?voffice_version:%global voffice_version 0.5.0}
+%{!?voffice_version:%global voffice_version 0.5.1}
 
 Name:           voffice
 Version:        %{voffice_version}

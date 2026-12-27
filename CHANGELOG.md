@@ -7,6 +7,8 @@ The release workflow takes the notes for a version from its section here.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-27
+
 ### Added
 
 - Spell check in documents and slides, with the dictionaries of the
@@ -27,6 +29,7 @@ The release workflow takes the notes for a version from its section here.
 - All texts of the program are in German, Spanish, French, Hindi,
   Indonesian and Brazilian Portuguese.
 - Sheets: charts can move and change size.
+- Slides: choose a layout from small pictures.
 - Slides: "Notes for the speaker" in the menu "Slide" shows and hides
   the notes.
 - Source tarball in releases: `voffice-VERSION.tar.gz`, made by
@@ -52,7 +55,6 @@ The release workflow takes the notes for a version from its section here.
   .odt files. An .odt file keeps its recorded changes in a save.
 - Content controls of Word files show their cells and rows, and a save
   keeps them.
-
 - `--password-file FILE` for `--convert-to`: other users of the computer
   cannot see the password. With `-` it comes from the standard input.
 
@@ -75,6 +77,9 @@ The release workflow takes the notes for a version from its section here.
   GTK_THEME. When a start on Wayland fails, the next start uses X11.
 - Sheets: the square at the corner of the selection fills down and to
   the side in one drag. It filled in one direction only before.
+- Letters from a mail merge and text from scanned pages ask before they
+  close without a save.
+- Dialogs for files start in the folder of the document.
 - Windows fit in a half or a quarter of a small screen. The content was
   cut at the right side before.
 - A file whose name is not UTF-8 opens. It stopped the program before.
@@ -160,6 +165,7 @@ The release workflow takes the notes for a version from its section here.
   unsaved work, external-change detection, print and export as PDF.
 - Debian package built by `packaging/build-deb.sh`.
 
-[Unreleased]: https://github.com/vishesh0x/voffice-linux/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/vishesh0x/voffice-linux/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/vishesh0x/voffice-linux/releases/tag/v0.5.1
 [0.5.0]: https://github.com/vishesh0x/voffice-linux/releases/tag/v0.5.0
 [0.1.0]: https://github.com/vishesh0x/voffice-linux/releases/tag/v0.1.0

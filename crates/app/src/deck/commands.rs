@@ -259,8 +259,5 @@ pub fn add(v: &Rc<DeckView>) {
         let i = v.ed.borrow().slide();
         show::start(v, i, show::Notes::Auto);
     });
-    a.on("present-notes", |v| {
-        let i = v.ed.borrow().slide();
-        show::start(v, i, show::Notes::Always);
-    });
+    a.on("present-notes", |v| show::start(v, 0, show::Notes::Always));
 }
