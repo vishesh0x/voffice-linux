@@ -29,6 +29,7 @@ pub struct DocWin {
     title: adw::WindowTitle,
     banners: gtk::Box,
     split: adw::OverlaySplitView,
+    host: Rc<Host>,
     find: FindBar,
     place: gtk::MenuButton,
     message: gtk::Label,
@@ -338,7 +339,7 @@ impl DocWin {
         folio.append(&more);
         wide.extend([less.upcast(), more.upcast(), count.clone().upcast()]);
 
-        let split = adw::OverlaySplitView::builder().content(&ed.view()).min_sidebar_width(200.0).max_sidebar_width(300.0).sidebar_width_fraction(0.22).show_sidebar(side.is_some() && ed.side_first()).build();
+        let split = adw::OverlaySplitView::builder().content(&ed.view()).min_sidebar_width(200.0).max_sidebar_width(300.0).sidebar_width_fraction(0.22).pin_sidebar(true).show_sidebar(side.is_some() && ed.side_first()).build();
         if let Some(s) = &side {
             split.set_sidebar(Some(s));
         }
@@ -361,6 +362,7 @@ impl DocWin {
                 let b = adw::Breakpoint::new(if low { adw::BreakpointCondition::new_and(width, height) } else { width });
                 if most <= 720.0 {
                     b.add_setter(&split, "collapsed", Some(&true.to_value()));
+                    b.add_setter(&split, "show-sidebar", Some(&false.to_value()));
                 }
                 if most <= 600.0 {
                     for w in &wide {
@@ -397,6 +399,7 @@ impl DocWin {
         let w = Rc::new_cyclic(|me| DocWin {
             me: me.clone(),
             win: win.clone(),
+            host: host.clone(),
             ed,
             family,
             origin: RefCell::new(origin),
@@ -466,12 +469,19 @@ impl DocWin {
         self.ed.revision() != self.saved.get()
     }
 
+    /// Work that is in no file yet, such as letters from a mail merge: closing the window asks about it.
+    pub fn not_in_a_file(&self) {
+        self.saved.set(u64::MAX);
+        self.changed();
+    }
+
     /// The title, and what can be undone.
     fn refresh(&self) {
         let o = self.origin.borrow();
         let name = self.name();
         let dirty = self.dirty();
         self.title.set_title(&if dirty { format!("• {name}") } else { name.clone() });
+        self.host.folder.replace(o.path.as_ref().filter(|p| crate::remote::shown_folder(p).is_none()).and_then(|p| p.parent()).map(Path::to_path_buf));
         let folder = o.path.as_ref().and_then(|p| crate::remote::shown_folder(p).or_else(|| p.parent().map(library::short_folder)));
         self.title.set_subtitle(&match (&folder, dirty) {
             (None, _) => t("Not saved yet").into_owned(),
@@ -879,7 +889,7 @@ impl DocWin {
             voffice_files::default_ext(self.family, &self.origin.borrow().format)
         };
         let name = self.name();
-        let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Untitled".into());
+        let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| t("Untitled").into_owned());
         let list = gio::ListStore::new::<gtk::FileFilter>();
         let mut chosen = None;
         for (ext, label) in formats {
@@ -1290,7 +1300,7 @@ pub fn app_actions(app: &adw::Application) {
             "slides" => (Family::Slides, "Untitled slides"),
             _ => (Family::Word, "Untitled document"),
         };
-        new_file(&app, family, id, name);
+        new_file(&app, family, id, &t(name));
     });
     for (action, keys) in [
         ("app.library", &["<Control><Shift>n"][..]),

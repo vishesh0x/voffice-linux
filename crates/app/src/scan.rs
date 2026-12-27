@@ -678,7 +678,10 @@ impl Scan {
                 (None, None) => scan_export::docx(&all).and_then(|b| voffice_files::open_bytes("text.docx", b, None).map_err(|e| e.to_string())).and_then(|(c, _)| {
                     let Content::Word(_) = &c else { return Err(String::new()) };
                     let ext = crate::settings::default_format(voffice_files::Family::Word).unwrap_or("docx");
-                    window::show(&s.app, c, voffice_files::Origin::new_file(ext), &t("Text from paper")).map(|w| w.win.present())
+                    window::show(&s.app, c, voffice_files::Origin::new_file(ext), &t("Text from paper")).map(|w| {
+                        w.not_in_a_file();
+                        w.win.present();
+                    })
                 }),
             };
             if let Err(e) = r {

@@ -232,7 +232,8 @@ fn stem(v: &PdfView) -> String {
 pub fn insert_file(v: &Rc<PdfView>, at: usize) {
     let v = v.clone();
     go(async move {
-        let d = gtk::FileDialog::builder().title(&*t("Add pages from a PDF")).filters(&ui::filters(&[("PDF document", &["pdf"])])).build();
+        let d = v.host.dialog("Add pages from a PDF");
+        d.set_filters(Some(&ui::filters(&[("PDF document", &["pdf"])])));
         let Ok(f) = d.open_future(v.host.window().as_ref()).await else { return };
         let Some(path) = f.path() else { return };
         let n = v.ed.borrow().pages();
@@ -271,7 +272,7 @@ pub fn split(v: &Rc<PdfView>) {
         }
         let Some(a) = ui::form(&v.canvas, "Split into files", &tf!("The file has {n} pages. It stays as it is, and Voffice makes new files next to each other in a folder.", n = n), &[Field::Number("Pages in each file", 1.0, 1.0, (n - 1) as f64, 0)], "Pick a folder…").await else { return };
         let every = a[0].parse::<f64>().unwrap_or(1.0) as usize;
-        let d = gtk::FileDialog::builder().title(&*t("Folder for the new files")).build();
+        let d = v.host.dialog("Folder for the new files");
         let Ok(f) = d.select_folder_future(v.host.window().as_ref()).await else { return };
         let Some(dir) = f.path() else { return };
         let name = stem(&v);

@@ -18,11 +18,22 @@ pub struct Host {
     folio: RefCell<Option<Box<dyn Fn()>>>,
     say: RefCell<Option<Say>>,
     stamp: RefCell<Option<Say>>,
+    /// The folder of the file. Dialogs for files start there.
+    pub folder: RefCell<Option<std::path::PathBuf>>,
 }
 
 impl Host {
     pub fn window(&self) -> Option<adw::ApplicationWindow> {
         self.window.upgrade()
+    }
+
+    /// A dialog for a file or a folder that starts in the folder of the document.
+    pub fn dialog(&self, title: &str) -> gtk::FileDialog {
+        let d = gtk::FileDialog::builder().title(&*crate::i18n::t(title)).build();
+        if let Some(p) = &*self.folder.borrow() {
+            d.set_initial_folder(Some(&gio::File::for_path(p)));
+        }
+        d
     }
 
     /// The document changed.

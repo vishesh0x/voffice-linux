@@ -113,7 +113,8 @@ fn pick(v: &Rc<WordView>) {
     let v = v.clone();
     glib::spawn_future_local(async move {
         let kinds = ui::filters(&[("Sheets and CSV files", &["xlsx", "xlsm", "xls", "ods", "csv", "tsv"])]);
-        let d = gtk::FileDialog::builder().title(&*t("Choose the list")).filters(&kinds).build();
+        let d = v.host.dialog("Choose the list");
+        d.set_filters(Some(&kinds));
         let Ok(f) = d.open_future(v.host.window().as_ref()).await else { return };
         let Some(path) = f.path() else { return };
         read(&v, path).await;
@@ -214,7 +215,10 @@ fn one(v: &Rc<WordView>) {
     let doc = merge_doc(&v.ed.borrow().doc, &records);
     let ext = crate::settings::default_format(voffice_files::Family::Word).unwrap_or("docx");
     match crate::window::show(&app, Content::Word(Box::new(doc)), Origin::new_file(ext), &format!("{} ({})", base(v), t("letters"))) {
-        Ok(w) => w.win.present(),
+        Ok(w) => {
+            w.not_in_a_file();
+            w.win.present();
+        }
         Err(e) => v.host.say(&e),
     }
 }
@@ -242,7 +246,7 @@ fn files(v: &Rc<WordView>) {
         }
         let ext = FORMATS[(format.selected() as usize).min(FORMATS.len() - 1)].0;
         let names = merge_file_names(&base(&v), &l.names, &l.rows, l.names.get(name.selected() as usize).map(String::as_str));
-        let pick = gtk::FileDialog::builder().title(&*t("Folder for the letters")).build();
+        let pick = v.host.dialog("Folder for the letters");
         let Some(dir) = pick.select_folder_future(v.host.window().as_ref()).await.ok().and_then(|f| f.path()) else { return };
         let paths: Vec<PathBuf> = names.iter().map(|n| dir.join(format!("{n}.{ext}"))).collect();
         let there = paths.iter().filter(|p| p.exists()).count();
