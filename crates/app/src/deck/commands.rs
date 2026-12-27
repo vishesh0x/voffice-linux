@@ -220,7 +220,6 @@ pub fn add(v: &Rc<DeckView>) {
         // After a title slide comes one with a title and content, and after that the same again.
         v.edit(|e| e.add_slide(1));
     });
-    a.with("slide-new", |v, t| v.edit(|e| e.add_slide(t.parse().unwrap_or(1))));
     a.on("slide-copy", |v| v.edit(DeckEdit::duplicate_slide));
     a.on("slide-delete", |v| {
         if !v.edit(DeckEdit::delete_slide) {

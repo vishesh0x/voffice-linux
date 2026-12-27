@@ -248,11 +248,11 @@ pub fn pivot(v: &Rc<SheetView>) {
         let l = heads(&v, g, true);
         let mut across = words(&["Nothing"]);
         across.extend(l.iter().cloned());
-        let last = l.len() - 1;
+        let numbers = v.ed.borrow().numbers_column().min(l.len() - 1);
         let f = [
             Field::Pick("One row for each", l.clone(), 0),
             Field::Pick("One column for each", across, 0),
-            Field::Pick("Numbers from", l, last),
+            Field::Pick("Numbers from", l, numbers),
             Field::Pick("Show", words(&["Sum", "Count", "Average", "Smallest", "Largest"]), 0),
         ];
         if let Some(a) = ui::form(&v.canvas, "Summary table", "Voffice adds the table on a new sheet.", &f, "Make").await {

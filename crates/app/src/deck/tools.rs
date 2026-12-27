@@ -209,9 +209,19 @@ impl Tools {
                 v.canvas.grab_focus();
             }
         });
-        let layouts: Vec<(&str, String)> = LAYOUTS.iter().map(|l| (l.0, format!("ed.slide-new::{}", l.1))).collect();
-        let refs: Vec<(&str, &str)> = layouts.iter().map(|(a, b)| (*a, b.as_str())).collect();
-        let new = ui::menu_button("voffice-layout-symbolic", "New slide with a layout", &refs);
+        let new = ui::menu_button("voffice-layout-symbolic", "New slide with a layout", &[]);
+        let pop = gtk::Popover::new();
+        let (me, p) = (v.me.clone(), pop.downgrade());
+        pop.set_child(Some(&super::dialogs::layout_cards(move |k| {
+            if let Some(p) = p.upgrade() {
+                p.popdown();
+            }
+            if let Some(v) = me.upgrade() {
+                v.edit(|e| e.add_slide(k));
+                v.canvas.grab_focus();
+            }
+        })));
+        new.set_popover(Some(&pop));
 
         let words = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         let look = gtk::Box::new(gtk::Orientation::Horizontal, 2);

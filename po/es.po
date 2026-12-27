@@ -2080,10 +2080,6 @@ msgid "Last year"
 msgstr "El año pasado"
 
 #: crates/app/src/deck/dialogs.rs
-msgid "Layout"
-msgstr "Diseño"
-
-#: crates/app/src/deck/dialogs.rs
 msgid "Layout of this slide"
 msgstr "Diseño de esta diapositiva"
 

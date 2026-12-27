@@ -16,8 +16,15 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core/rust/core/tests/fixtures")
 }
 
+/// The tests run on threads of one program, and fontconfig has one list of fonts for all of them. A test that draws holds
+/// this, as the threads of the app do, so that the list does not grow while Pango reads it.
+fn drawing() -> std::sync::MutexGuard<'static, ()> {
+    voffice_draw::fonts::LIST.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[test]
 fn every_fixture_makes_a_pdf_with_its_pages() {
+    let _list = drawing();
     let mut all = Vec::new();
     files(&fixtures(), &mut all);
     let mut made = 0;
@@ -43,6 +50,7 @@ fn every_fixture_makes_a_pdf_with_its_pages() {
 
 #[test]
 fn a_caret_goes_to_each_letter_and_back() {
+    let _list = drawing();
     for name in ["complex/complex.docx", "corpus/report.docx", "corpus/hf-notes.odt", "text/rtl-emoji.txt"] {
         let (Content::Word(d), _) = open(&fixtures().join(name), None).unwrap() else { panic!() };
         let l = Layouter::default().run(&d, View { show_changes: true, ..Default::default() }, None);
@@ -68,6 +76,7 @@ fn a_caret_goes_to_each_letter_and_back() {
 
 #[test]
 fn down_from_the_start_visits_every_page_and_up_comes_back() {
+    let _list = drawing();
     let (Content::Word(d), _) = open(&fixtures().join("complex/complex.docx"), None).unwrap() else { panic!() };
     let l = Layouter::default().run(&d, View { show_changes: true, ..Default::default() }, None);
     let mut pos = Pos::default();
@@ -94,6 +103,7 @@ fn down_from_the_start_visits_every_page_and_up_comes_back() {
 
 #[test]
 fn a_budget_stops_the_layout_and_the_next_run_goes_on() {
+    let _list = drawing();
     use documents_core::doc::{Doc, Looks, PStyle, Para};
     let ps = (0..20_000).map(|i| Para::text_para(PStyle::Body, &format!("Paragraph {i} with some words in it."))).collect();
     let d = Doc::new(ps, Looks::default_looks());
@@ -134,6 +144,7 @@ fn a_font_inside_a_file_is_used() {
 
 #[test]
 fn hidden_text_takes_no_place_until_it_is_shown() {
+    let _list = drawing();
     use documents_core::doc::{Doc, Looks, PStyle, Para, Run};
     let hid = |s: &str| Run { hidden: true, ..Run::plain(s) };
     let line = |runs: Vec<Run>, hidden: bool| Para { hidden, ..Para::new(PStyle::Body, runs) };

@@ -346,20 +346,96 @@ pub fn chart(v: &Rc<DeckView>, id: Option<i32>) {
 
 // ---------------------------------------------------------------- the slide
 
-pub fn layout(v: &Rc<DeckView>) {
-    let v = v.clone();
-    go(async move {
-        let l = [Field::Pick("Layout", super::tools::LAYOUTS.iter().map(|l| l.0.to_string()).collect(), 1)];
-        if let Some(a) = ui::form(&v.canvas, "Layout of this slide", "The title and the text go to their new places.", &l, "Apply").await {
-            let k = super::tools::LAYOUTS[pick(&a[0]).min(8)].1 as i32;
-            if !v.edit(|e| {
-                e.select(None, false);
-                e.step(0, Touch::Slide, |e, i| e.change_layout(i as i32, k))
-            }) {
-                v.host.say("This slide cannot change its layout.");
+/// The layouts as small sketches. `f` gets the one that the person picks.
+pub fn layout_cards(f: impl Fn(u32) + Clone + 'static) -> gtk::FlowBox {
+    let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).max_children_per_line(3).min_children_per_line(2).row_spacing(8).column_spacing(8).margin_start(10).margin_end(10).margin_top(10).margin_bottom(10).homogeneous(true).build();
+    for (name, id) in super::tools::LAYOUTS {
+        let area = gtk::DrawingArea::builder().content_width(112).content_height(63).halign(gtk::Align::Center).accessible_role(gtk::AccessibleRole::Presentation).build();
+        area.set_draw_func(move |_, cr, w, h| sketch(cr, id, f64::from(w), f64::from(h)));
+        let col = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        col.append(&area);
+        let l = gtk::Label::builder().label(&*t(name)).wrap(true).justify(gtk::Justification::Center).max_width_chars(14).build();
+        l.add_css_class("caption");
+        col.append(&l);
+        let b = gtk::Button::builder().child(&col).focus_on_click(false).build();
+        b.add_css_class("flat");
+        ui::name(&b, name);
+        let f = f.clone();
+        b.connect_clicked(move |_| f(id));
+        flow.append(&gtk::FlowBoxChild::builder().child(&b).focusable(false).build());
+    }
+    flow
+}
+
+/// A slide with bars for the title, lines for the text and hills for a picture.
+fn sketch(cr: &gtk::cairo::Context, layout: u32, w: f64, h: f64) {
+    use documents_core::slides::layout::{boxes, Role};
+    use voffice_draw::ink::Ink;
+    let line = 0xFFB9_B2A6;
+    cr.fill_rect(0.0, 0.0, w, h, 0xFFFF_FFFF);
+    cr.frame_rect(0.5, 0.5, w - 1.0, h - 1.0, 1.0, line);
+    for b in boxes(layout) {
+        let (x, y, bw, bh) = (f64::from(b.x) * w, f64::from(b.y) * h, f64::from(b.w) * w, f64::from(b.h) * h);
+        let bar = |cr: &gtk::cairo::Context, part: f64, y: f64, tall: f64, color: u32| {
+            let n = bw * part;
+            cr.fill_rect(if b.center { x + (bw - n) / 2.0 } else { x }, y, n, tall, color);
+        };
+        match b.role {
+            Role::Title => bar(cr, 0.7, y + bh / 2.0 - 2.5, 5.0, 0xFF00_0000 | crate::brand::RED.0),
+            Role::Subtitle if b.center || bh < 12.0 => bar(cr, 0.6, y + bh / 2.0 - 1.0, 2.0, line),
+            Role::Heading1 | Role::Heading2 => bar(cr, 0.7, y + bh / 2.0 - 1.0, 3.0, 0xFF5C_5850),
+            Role::Picture => {
+                cr.fill_rect(x, y, bw, bh, 0xFFE7_E3DA);
+                cr.color(line);
+                cr.move_to(x + 4.0, y + bh - 3.0);
+                for (px, py) in [(0.35, 0.35), (0.55, 0.65), (0.7, 0.45), (0.95, 0.92)] {
+                    cr.line_to(x + bw * px, y + bh * py);
+                }
+                cr.line_to(x + bw - 4.0, y + bh - 3.0);
+                let _ = cr.fill();
+            }
+            _ => {
+                let mut at = y + 3.0;
+                for part in [0.9, 0.75, 0.85, 0.6] {
+                    if at + 2.0 > y + bh {
+                        break;
+                    }
+                    if b.bullet {
+                        cr.fill_rect(x, at, 2.0, 2.0, 0xFF5C_5850);
+                        cr.fill_rect(x + 5.0, at, (bw - 5.0) * part, 2.0, line);
+                    } else {
+                        cr.fill_rect(x, at, bw * part, 2.0, line);
+                    }
+                    at += 7.0;
+                }
             }
         }
+    }
+}
+
+pub fn layout(v: &Rc<DeckView>) {
+    let d = adw::Dialog::builder().title(&*t("Layout of this slide")).content_width(440).build();
+    let (me, d2) = (v.me.clone(), d.clone());
+    let flow = layout_cards(move |k| {
+        d2.close();
+        let Some(v) = me.upgrade() else { return };
+        if !v.edit(|e| {
+            e.select(None, false);
+            e.step(0, Touch::Slide, |e, i| e.change_layout(i as i32, k as i32))
+        }) {
+            v.host.say("This slide cannot change its layout.");
+        }
+        v.canvas.grab_focus();
     });
+    let l = gtk::Label::builder().label(&*t("The title and the text go to their new places.")).wrap(true).margin_start(14).margin_end(14).build();
+    l.add_css_class("words");
+    let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    col.append(&l);
+    col.append(&flow);
+    let tv = adw::ToolbarView::builder().content(&gtk::ScrolledWindow::builder().child(&col).hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).build()).build();
+    tv.add_top_bar(&adw::HeaderBar::new());
+    d.set_child(Some(&tv));
+    d.present(Some(&v.canvas));
 }
 
 /// All built-in themes as small pictures.
