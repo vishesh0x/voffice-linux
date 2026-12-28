@@ -39,6 +39,13 @@ pub fn started() {
 }
 
 /// The program, not started yet.
+/// Tells the core how far the clock of the person is from UTC, for the dates in templates and TODAY in a sheet.
+pub fn set_clock() {
+    if let Ok(now) = glib::DateTime::now_local() {
+        documents_core::numfmt::set_clock(now.utc_offset().as_seconds() as i32);
+    }
+}
+
 pub fn app(flags: gio::ApplicationFlags) -> adw::Application {
     gio::resources_register_include!("voffice.gresource").expect("the resources are part of the program");
     glib::set_application_name("Voffice");
@@ -49,6 +56,11 @@ pub fn app(flags: gio::ApplicationFlags) -> adw::Application {
         brand::start();
         settings::apply();
         window::app_actions(app);
+        // The zone can change on a journey, and summer time starts.
+        glib::timeout_add_seconds_local(60, || {
+            set_clock();
+            glib::ControlFlow::Continue
+        });
     });
     app.connect_window_added(|_, w| {
         // The first picture is on the screen after the frame clock has run.

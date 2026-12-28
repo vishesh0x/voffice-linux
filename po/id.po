@@ -195,6 +195,11 @@ msgstr "Tambah halaman kosong"
 msgid "Add column"
 msgstr "Tambah kolom"
 
+#: crates/app/src/sheet/mod.rs
+#: crates/app/src/sheet/tools.rs
+msgid "Add comment…"
+msgstr "Tambah komentar…"
+
 #: crates/app/src/pdf/tools.rs
 msgid "Add pages from a file…"
 msgstr "Tambah halaman dari berkas…"
@@ -248,6 +253,11 @@ msgstr "Setelah yang sebelumnya"
 #: crates/app/src/library.rs
 msgid "Agenda, notes, next steps"
 msgstr "Agenda, catatan, langkah berikutnya"
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/word/tools.rs
+msgid "Align centre"
+msgstr "Rata tengah"
 
 #: crates/app/src/deck/tools.rs
 #: crates/app/src/word/tools.rs
@@ -348,6 +358,10 @@ msgstr "Program lain sedang membuka berkas ini: {who}. Menyimpan di sini akan be
 msgid "Appear"
 msgstr "Muncul"
 
+#: crates/app/src/settings.rs
+msgid "Appearance"
+msgstr "Tampilan"
+
 #: crates/app/src/deck/dialogs.rs
 #: crates/app/src/sheet/dialogs.rs
 #: crates/app/src/sheet/filter.rs
@@ -422,6 +436,10 @@ msgstr "Paling banyak"
 #: crates/app/src/word/panel.rs
 msgid "Author"
 msgstr "Penulis"
+
+#: crates/app/src/settings.rs
+msgid "Auto-save to the original file"
+msgstr "Simpan otomatis ke file asli"
 
 #: crates/app/src/sheet/tools.rs
 #: crates/app/src/word/tools.rs
@@ -515,8 +533,8 @@ msgstr "Biru ke langit"
 #: crates/app/src/settings.rs
 #: crates/app/src/word/commands.rs
 #: crates/app/src/word/tools.rs
-msgid "Body text"
-msgstr "Teks isi"
+msgid "Body"
+msgstr "Isi"
 
 #: crates/app/src/deck/tools.rs
 #: crates/app/src/settings.rs
@@ -589,10 +607,6 @@ msgstr "Maju satu lapis"
 msgid "Bring to front"
 msgstr "Bawa ke depan"
 
-#: crates/app/src/library.rs
-msgid "Budget"
-msgstr "Anggaran"
-
 #: crates/app/src/deck/tools.rs
 #: crates/app/src/settings.rs
 #: crates/app/src/word/commands.rs
@@ -622,14 +636,13 @@ msgstr "Balon keterangan"
 msgid "Cancel"
 msgstr "Batal"
 
+#: crates/app/src/word/tools.rs
+msgid "Capitalize Each Word"
+msgstr "Huruf Besar Tiap Kata"
+
 #: crates/app/src/word/equation.rs
 msgid "Cases"
 msgstr "Kasus"
-
-#: crates/app/src/sheet/tools.rs
-#: crates/app/src/word/tools.rs
-msgid "Cell colour"
-msgstr "Warna sel"
 
 #: crates/app/src/sheet/typing.rs
 msgid "Cell text"
@@ -645,7 +658,6 @@ msgstr "Sentimeter"
 
 #: crates/app/src/deck/tools.rs
 #: crates/app/src/sheet/tools.rs
-#: crates/app/src/word/tools.rs
 msgid "Centre"
 msgstr "Tengah"
 
@@ -670,6 +682,10 @@ msgstr "Ganti kata ini"
 #: crates/app/src/word/dialogs.rs
 msgid "Change it in all places"
 msgstr "Ganti di semua tempat"
+
+#: crates/app/src/deck/tools.rs
+msgid "Change layout…"
+msgstr "Ubah tata letak…"
 
 #: crates/app/src/word/mod.rs
 msgid "Change the equation…"
@@ -788,7 +804,7 @@ msgstr "Hapus isi"
 #: crates/app/src/settings.rs
 #: crates/app/src/sheet/mod.rs
 #: crates/app/src/word/tools.rs
-msgid "Clear formats"
+msgid "Clear formatting"
 msgstr "Hapus format"
 
 #: crates/app/src/settings.rs
@@ -898,10 +914,6 @@ msgstr "Kolom {a}"
 msgid "Columns"
 msgstr "Kolom"
 
-#: crates/app/src/sheet/tools.rs
-msgid "Columns left"
-msgstr "Kolom kiri"
-
 #: crates/app/src/word/tools.rs
 msgid "Columns of equal width"
 msgstr "Kolom berlebar sama"
@@ -938,6 +950,14 @@ msgstr "Ukuran teks umum"
 #: crates/app/src/deck/tools.rs
 msgid "Comparison"
 msgstr "Perbandingan"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Compress"
+msgstr "Kompres"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Conditional formatting"
+msgstr "Format bersyarat"
 
 #: crates/app/src/deck/mod.rs
 msgid "Connector"
@@ -1065,9 +1085,22 @@ msgstr "Garis putus"
 msgid "Data"
 msgstr "Data"
 
+#: crates/app/src/sheet/dialogs.rs
+msgid "Data validation"
+msgstr "Validasi data"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Data validation…"
+msgstr "Validasi data…"
+
 #: crates/app/src/settings.rs
 msgid "Date of today"
 msgstr "Tanggal hari ini"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Decrease indent"
+msgstr "Kurangi indentasi"
 
 #: crates/app/src/word/equation.rs
 msgid "Degree"
@@ -1166,6 +1199,14 @@ msgstr "DOK"
 msgid "Document"
 msgstr "Dokumen"
 
+#: crates/app/src/pdf/dialogs.rs
+msgid "Document properties"
+msgstr "Properti dokumen"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Document properties…"
+msgstr "Properti dokumen…"
+
 #: crates/app/src/help.rs
 #: crates/app/src/settings.rs
 #: crates/app/src/window.rs
@@ -1201,10 +1242,6 @@ msgstr "Garis ganda di bawah"
 msgid "DRAFT"
 msgstr "DRAF"
 
-#: crates/app/src/pdf/tools.rs
-msgid "Draw"
-msgstr "Gambar"
-
 #: crates/app/src/pdf/redact.rs
 msgid "Draw a box over what must go, or find words."
 msgstr "Gambar kotak di atas bagian yang harus hilang, atau cari kata."
@@ -1228,6 +1265,10 @@ msgstr "Gambar tangan"
 #: crates/app/src/pdf/dialogs.rs
 msgid "Drawings, highlights and text become a part of the pages. After this, nobody can move, change or delete them one by one."
 msgstr "Gambar, sorotan, dan teks menjadi bagian dari halaman. Setelah ini tidak ada yang bisa memindahkan, mengubah, atau menghapusnya satu per satu."
+
+#: crates/app/src/word/tools.rs
+msgid "Drop cap"
+msgstr "Huruf awal besar"
 
 #: crates/app/src/deck/mod.rs
 #: crates/app/src/pdf/tools.rs
@@ -1335,10 +1376,6 @@ msgstr "sama dengan"
 msgid "Equation"
 msgstr "Persamaan"
 
-#: crates/app/src/word/tools.rs
-msgid "Equation…"
-msgstr "Persamaan…"
-
 #: crates/app/src/pdf/tools.rs
 msgid "Erase drawings"
 msgstr "Hapus gambar tangan"
@@ -1380,8 +1417,8 @@ msgid "Executive"
 msgstr "Executive"
 
 #: crates/app/src/library.rs
-msgid "Expenses"
-msgstr "Pengeluaran"
+msgid "Expense report"
+msgstr "Laporan pengeluaran"
 
 #: crates/app/src/window.rs
 msgid "Export as PDF"
@@ -1394,6 +1431,10 @@ msgstr "Ekspor sebagai PDF…"
 #: crates/app/src/window.rs
 msgid "EXPORTED"
 msgstr "DIEKSPOR"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Extract pages…"
+msgstr "Ekstrak halaman…"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Fade"
@@ -1418,6 +1459,7 @@ msgstr "Berkas"
 #: crates/app/src/help.rs
 #: crates/app/src/library.rs
 #: crates/app/src/settings.rs
+#: crates/app/src/window.rs
 msgid "Files"
 msgstr "Berkas"
 
@@ -1430,6 +1472,8 @@ msgid "Files with the same name in this folder: {n}"
 msgstr "Berkas bernama sama di folder ini: {n}"
 
 #: crates/app/src/deck/tools.rs
+#: crates/app/src/sheet/tools.rs
+#: crates/app/src/word/tools.rs
 msgid "Fill colour"
 msgstr "Warna isian"
 
@@ -1505,10 +1549,6 @@ msgstr "Kepala halaman pertama"
 msgid "First line (below zero: a hanging indent)"
 msgstr "Baris pertama (di bawah nol: indentasi menggantung)"
 
-#: crates/app/src/sheet/tools.rs
-msgid "First row"
-msgstr "Baris pertama"
-
 #: crates/app/src/word/tools.rs
 msgid "First row on every page"
 msgstr "Baris pertama di setiap halaman"
@@ -1517,21 +1557,39 @@ msgstr "Baris pertama di setiap halaman"
 msgid "Fit columns to text"
 msgstr "Paskan kolom dengan teks"
 
+#: crates/app/src/settings.rs
+#: crates/app/src/window.rs
+msgid "Fit page"
+msgstr "Pas halaman"
+
 #: crates/app/src/sheet/mod.rs
 msgid "Fit to text"
 msgstr "Paskan dengan teks"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/window.rs
+msgid "Fit width"
+msgstr "Sesuaikan lebar"
 
 #: crates/app/src/pdf/dialogs.rs
 msgid "Fix"
 msgstr "Kunci"
 
 #: crates/app/src/pdf/dialogs.rs
-msgid "Fix the marks on the pages"
-msgstr "Kunci tanda pada halaman"
+msgid "Flatten annotations into pages"
+msgstr "Ratakan anotasi ke halaman"
 
 #: crates/app/src/pdf/tools.rs
-msgid "Fix the marks on the pages…"
-msgstr "Kunci tanda pada halaman…"
+msgid "Flatten annotations into pages…"
+msgstr "Ratakan anotasi ke halaman…"
+
+#: crates/app/src/deck/tools.rs
+msgid "Flip left to right"
+msgstr "Balik horizontal"
+
+#: crates/app/src/deck/tools.rs
+msgid "Flip upside down"
+msgstr "Balik vertikal"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Float in"
@@ -1606,6 +1664,10 @@ msgstr "Bilah rumus"
 #: crates/app/src/word/equation.rs
 msgid "Fraction"
 msgstr "Pecahan"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Freeze"
+msgstr "Bekukan"
 
 #: crates/app/src/pdf/dialogs.rs
 msgid "From the bottom, %"
@@ -1703,8 +1765,8 @@ msgid "Gold to cream"
 msgstr "Emas ke krem"
 
 #: crates/app/src/library.rs
-msgid "Grades"
-msgstr "Nilai"
+msgid "Grade book"
+msgstr "Buku nilai"
 
 #: crates/app/src/word/dialogs.rs
 msgid "Grammar and style"
@@ -1726,7 +1788,7 @@ msgid "Grey"
 msgstr "Abu-abu"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Grid lines"
+msgid "Gridlines"
 msgstr "Garis kisi"
 
 #: crates/app/src/deck/tools.rs
@@ -1831,24 +1893,25 @@ msgstr "Teks tersembunyi tidak ditampilkan."
 msgid "Hidden text shows, with a wavy line under it. It does not print."
 msgstr "Teks tersembunyi ditampilkan dengan garis bergelombang di bawahnya. Teks itu tidak dicetak."
 
-#: crates/app/src/sheet/tools.rs
-msgid "Hide"
-msgstr "Sembunyikan"
-
 #: crates/app/src/sheet/mod.rs
 msgid "Hide columns"
 msgstr "Sembunyikan kolom"
 
 #: crates/app/src/deck/tools.rs
-msgid "Hide in the show"
-msgstr "Sembunyikan saat peragaan"
+msgid "Hide in slide show"
+msgstr "Sembunyikan saat presentasi"
 
 #: crates/app/src/sheet/mod.rs
 msgid "Hide rows"
 msgstr "Sembunyikan baris"
 
+#: crates/app/src/sheet/tools.rs
+msgid "Hide sheet"
+msgstr "Sembunyikan lembar"
+
 #: crates/app/src/pdf/commands.rs
 #: crates/app/src/pdf/mod.rs
+#: crates/app/src/word/tools.rs
 msgid "Highlight"
 msgstr "Sorot"
 
@@ -1857,20 +1920,12 @@ msgid "Highlight cells"
 msgstr "Sorot sel"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Highlight cells by their value"
-msgstr "Sorot sel menurut nilainya"
-
-#: crates/app/src/sheet/tools.rs
 msgid "Highlight cells…"
 msgstr "Sorot sel…"
 
-#: crates/app/src/word/tools.rs
-msgid "Highlight colour"
-msgstr "Warna sorotan"
-
-#: crates/app/src/sheet/tools.rs
-msgid "Hold in place"
-msgstr "Bekukan"
+#: crates/app/src/pdf/tools.rs
+msgid "Highlighter"
+msgstr "Stabilo"
 
 #: crates/app/src/library.rs
 msgid "Home"
@@ -1900,6 +1955,11 @@ msgstr "Di terminal, ketik: voffice --convert-to pdf *.docx"
 #: crates/app/src/settings.rs
 msgid "Inches"
 msgstr "Inci"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Increase indent"
+msgstr "Tambah indentasi"
 
 #: crates/app/src/word/dialogs.rs
 msgid "Indent in points"
@@ -1931,6 +1991,7 @@ msgstr "Sisipkan"
 msgid "Insert a field"
 msgstr "Sisipkan bidang"
 
+#: crates/app/src/sheet/tools.rs
 #: crates/app/src/word/tools.rs
 msgid "Insert column left"
 msgstr "Sisipkan kolom di kiri"
@@ -1943,6 +2004,11 @@ msgstr "Sisipkan kolom di kanan"
 msgid "Insert columns left"
 msgstr "Sisipkan kolom di kiri"
 
+#: crates/app/src/word/tools.rs
+msgid "Insert equation…"
+msgstr "Sisipkan persamaan…"
+
+#: crates/app/src/sheet/tools.rs
 #: crates/app/src/word/tools.rs
 msgid "Insert row above"
 msgstr "Sisipkan baris di atas"
@@ -2051,10 +2117,6 @@ msgstr "Bahasa Voffice"
 msgid "Languages"
 msgstr "Bahasa"
 
-#: crates/app/src/word/tools.rs
-msgid "Large first letter"
-msgstr "Huruf awal besar"
-
 #: crates/app/src/deck/presenter.rs
 msgid "Larger notes"
 msgstr "Catatan lebih besar"
@@ -2084,10 +2146,6 @@ msgstr "Tahun lalu"
 msgid "Layout of this slide"
 msgstr "Tata letak slide ini"
 
-#: crates/app/src/deck/tools.rs
-msgid "Layout…"
-msgstr "Tata letak…"
-
 #: crates/app/src/sheet/typing.rs
 msgid "Leave the cell as it was"
 msgstr "Biarkan sel seperti semula"
@@ -2103,11 +2161,6 @@ msgstr "Kiri, tengah, kanan, rata"
 #: crates/app/src/word/dialogs.rs
 msgid "Legal"
 msgstr "Legal"
-
-#: crates/app/src/settings.rs
-#: crates/app/src/word/tools.rs
-msgid "Less indent"
-msgstr "Kurangi indentasi"
 
 #: crates/app/src/sheet/dialogs.rs
 msgid "less than"
@@ -2145,11 +2198,6 @@ msgid "Letters made: {n}"
 msgstr "Surat yang dibuat: {n}"
 
 #: crates/app/src/settings.rs
-#: crates/app/src/window.rs
-msgid "Library"
-msgstr "Pustaka"
-
-#: crates/app/src/settings.rs
 msgid "Light"
 msgstr "Terang"
 
@@ -2175,10 +2223,6 @@ msgstr "Garis dan efek"
 #: crates/app/src/sheet/tools.rs
 msgid "Line chart"
 msgstr "Bagan garis"
-
-#: crates/app/src/deck/tools.rs
-msgid "Line colour"
-msgstr "Warna garis"
 
 #: crates/app/src/deck/tools.rs
 msgid "Line ends"
@@ -2256,7 +2300,6 @@ msgid "List: words with commas, or cells such as F1:F9"
 msgstr "Daftar: kata dengan koma, atau sel seperti F1:F9"
 
 #: crates/app/src/pdf/dialogs.rs
-#: crates/app/src/settings.rs
 #: crates/app/src/sheet/dialogs.rs
 msgid "Look"
 msgstr "Tampilan"
@@ -2330,10 +2373,6 @@ msgstr "Buat PDF dari foto kertas, atau dengan pemindai"
 msgid "Make a PDF…"
 msgstr "Buat PDF…"
 
-#: crates/app/src/pdf/tools.rs
-msgid "Make the file smaller"
-msgstr "Perkecil berkas"
-
 #: crates/app/src/word/merge.rs
 msgid "Make the letters"
 msgstr "Buat surat"
@@ -2374,10 +2413,6 @@ msgstr "Markdown"
 #: crates/app/src/pdf/redact.rs
 msgid "Marked: {n}. Pages: {p}."
 msgstr "Ditandai: {n}. Halaman: {p}."
-
-#: crates/app/src/pdf/tools.rs
-msgid "Marker pen"
-msgstr "Pena penanda"
 
 #: crates/app/src/pdf/panel.rs
 msgid "Marks"
@@ -2433,17 +2468,13 @@ msgstr "Milimeter"
 msgid "Minutes between automatic saves"
 msgstr "Menit antar penyimpanan otomatis"
 
-#: crates/app/src/deck/tools.rs
-msgid "Mirror left to right"
-msgstr "Cerminkan kiri-kanan"
-
-#: crates/app/src/deck/tools.rs
-msgid "Mirror top to bottom"
-msgstr "Cerminkan atas-bawah"
-
 #: crates/app/src/library.rs
 msgid "Money in and money out"
 msgstr "Uang masuk dan keluar"
+
+#: crates/app/src/library.rs
+msgid "Monthly budget"
+msgstr "Anggaran bulanan"
 
 #: crates/app/src/library.rs
 msgid "More"
@@ -2460,11 +2491,6 @@ msgstr "Tambah angka desimal"
 #: crates/app/src/word/dialogs.rs
 msgid "More for this word"
 msgstr "Lainnya untuk kata ini"
-
-#: crates/app/src/settings.rs
-#: crates/app/src/word/tools.rs
-msgid "More indent"
-msgstr "Tambah indentasi"
 
 #: crates/app/src/word/tools.rs
 msgid "More text formats"
@@ -2494,6 +2520,10 @@ msgstr "Pindahkan objek"
 msgid "Move down"
 msgstr "Bergerak ke bawah"
 
+#: crates/app/src/sheet/tools.rs
+msgid "Move earlier"
+msgstr "Pindahkan lebih awal"
+
 #: crates/app/src/deck/dialogs.rs
 msgid "Move in a circle"
 msgstr "Bergerak melingkar"
@@ -2503,11 +2533,10 @@ msgid "Move in a curve"
 msgstr "Bergerak melengkung"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Move left"
-msgstr "Pindah ke kiri"
+msgid "Move later"
+msgstr "Pindahkan lebih akhir"
 
 #: crates/app/src/deck/dialogs.rs
-#: crates/app/src/sheet/tools.rs
 msgid "Move right"
 msgstr "Pindah ke kanan"
 
@@ -2802,11 +2831,6 @@ msgstr "Catatan"
 msgid "Notes for the speaker"
 msgstr "Catatan untuk pembicara"
 
-#: crates/app/src/sheet/mod.rs
-#: crates/app/src/sheet/tools.rs
-msgid "Note…"
-msgstr "Catatan…"
-
 #: crates/app/src/sheet/dialogs.rs
 #: crates/app/src/sheet/tools.rs
 #: crates/app/src/window.rs
@@ -2996,6 +3020,10 @@ msgstr "Kata salah lainnya, tampil setelah ini selesai:"
 msgid "Otherwise only for the section with the caret"
 msgstr "Jika tidak, hanya untuk bagian tempat kursor"
 
+#: crates/app/src/deck/tools.rs
+msgid "Outline"
+msgstr "Garis luar"
+
 #: crates/app/src/sheet/tools.rs
 msgid "Over the average"
 msgstr "Di atas rata-rata"
@@ -3059,11 +3087,6 @@ msgstr "Pengaturan halaman…"
 msgid "Page tools"
 msgstr "Alat halaman"
 
-#: crates/app/src/settings.rs
-#: crates/app/src/window.rs
-msgid "Page width"
-msgstr "Lebar halaman"
-
 #: crates/app/src/pdf/mod.rs
 msgid "Page {a}"
 msgstr "Halaman {a}"
@@ -3119,8 +3142,8 @@ msgid "Pages in each file"
 msgstr "Halaman per berkas"
 
 #: crates/app/src/pdf/redact.rs
-msgid "Pages that become pictures: {p}. Nobody can select or search the text of these pages any more."
-msgstr "Halaman yang menjadi gambar: {p}. Teks di halaman ini tidak bisa lagi dipilih atau dicari."
+msgid "Pages that become pictures: {p}. The words that no black box touches can still be selected and searched."
+msgstr "Halaman yang menjadi gambar: {p}. Kata yang tidak tersentuh kotak hitam masih bisa dipilih dan dicari."
 
 #: crates/app/src/pdf/tools.rs
 msgid "Pages: turn, add, delete, save"
@@ -3209,6 +3232,10 @@ msgstr "Berkas PDF"
 msgid "PDF pages"
 msgstr "Halaman PDF"
 
+#: crates/app/src/pdf/tools.rs
+msgid "Pen"
+msgstr "Pena"
+
 #: crates/app/src/deck/tools.rs
 msgid "Pentagon arrow"
 msgstr "Panah segi lima"
@@ -3274,8 +3301,16 @@ msgid "Pink"
 msgstr "Merah muda"
 
 #: crates/app/src/library.rs
-msgid "Pitch"
-msgstr "Pitch"
+msgid "Pitch deck"
+msgstr "Pitch deck"
+
+#: crates/app/src/sheet/dialogs.rs
+msgid "Pivot table"
+msgstr "Tabel pivot"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Pivot table…"
+msgstr "Tabel pivot…"
 
 #: crates/app/src/pdf/dialogs.rs
 msgid "Place"
@@ -3350,8 +3385,8 @@ msgid "Press the pen with the line in the bar and write your name with the mouse
 msgstr "Tekan pena dengan garis di bilah lalu tulis nama Anda dengan tetikus. Kemudian klik tempatnya."
 
 #: crates/app/src/help.rs
-msgid "Press “Document” in the bar and then “Remove parts for good…”."
-msgstr "Tekan “Dokumen” di bilah lalu “Hapus bagian selamanya…”."
+msgid "Press “Document” in the bar and then “Redact…”."
+msgstr "Tekan “Dokumen” di bilah lalu “Samarkan…”."
 
 #: crates/app/src/help.rs
 msgid "Press “Insert” in the bar and then “Equation…”."
@@ -3403,12 +3438,16 @@ msgid "Product"
 msgstr "Hasil kali"
 
 #: crates/app/src/library.rs
-msgid "Proposal"
-msgstr "Proposal"
+msgid "Project proposal"
+msgstr "Proposal proyek"
+
+#: crates/app/src/library.rs
+msgid "Project update"
+msgstr "Laporan proyek"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Protect the sheet"
-msgstr "Lindungi lembar"
+msgid "Protect"
+msgstr "Lindungi"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Pulse"
@@ -3493,15 +3532,6 @@ msgstr "Terakhir"
 msgid "Recent files"
 msgstr "Berkas terakhir"
 
-#: crates/app/src/settings.rs
-#: crates/app/src/word/tools.rs
-msgid "Record changes"
-msgstr "Catat perubahan"
-
-#: crates/app/src/word/tools.rs
-msgid "Recorded changes"
-msgstr "Perubahan tercatat"
-
 #: crates/app/src/word/merge.rs
 msgid "Records in the list: {n}"
 msgstr "Rekaman dalam daftar: {n}"
@@ -3514,6 +3544,10 @@ msgstr "Persegi panjang"
 #: crates/app/src/ui.rs
 msgid "Red"
 msgstr "Merah"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Redact…"
+msgstr "Samarkan…"
 
 #: crates/app/src/settings.rs
 #: crates/app/src/window.rs
@@ -3546,8 +3580,12 @@ msgid "Remove a part for good"
 msgstr "Menghapus sebagian selamanya"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Remove duplicate rows"
-msgstr "Hapus baris ganda"
+msgid "Remove data validation"
+msgstr "Hapus validasi data"
+
+#: crates/app/src/sheet/tools.rs
+msgid "Remove duplicates"
+msgstr "Hapus duplikat"
 
 #: crates/app/src/pdf/redact.rs
 msgid "Remove for good"
@@ -3557,13 +3595,17 @@ msgstr "Hapus selamanya"
 msgid "Remove for good…"
 msgstr "Hapus selamanya…"
 
+#: crates/app/src/library.rs
+msgid "Remove from recents"
+msgstr "Hapus dari terbaru"
+
 #: crates/app/src/sheet/tools.rs
 msgid "Remove from the selected cells"
 msgstr "Hapus dari sel terpilih"
 
-#: crates/app/src/pdf/tools.rs
-msgid "Remove parts for good…"
-msgstr "Hapus bagian selamanya…"
+#: crates/app/src/library.rs
+msgid "Remove star"
+msgstr "Hapus bintang"
 
 #: crates/app/src/scan.rs
 msgid "Remove the page"
@@ -3572,10 +3614,6 @@ msgstr "Hapus halaman"
 #: crates/app/src/window.rs
 msgid "Remove the password"
 msgstr "Hapus kata sandi"
-
-#: crates/app/src/sheet/tools.rs
-msgid "Remove the rule for entries"
-msgstr "Hapus aturan isian"
 
 #: crates/app/src/pdf/redact.rs
 msgid "Remove what is marked?"
@@ -3673,6 +3711,20 @@ msgid "Root"
 msgstr "Akar"
 
 #: crates/app/src/deck/tools.rs
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/picture.rs
+msgid "Rotate left"
+msgstr "Putar ke kiri"
+
+#: crates/app/src/deck/tools.rs
+#: crates/app/src/pdf/tools.rs
+#: crates/app/src/picture.rs
+#: crates/app/src/word/mod.rs
+#: crates/app/src/word/tools.rs
+msgid "Rotate right"
+msgstr "Putar ke kanan"
+
+#: crates/app/src/deck/tools.rs
 msgid "Rounded rectangle"
 msgstr "Persegi panjang bulat"
 
@@ -3693,32 +3745,12 @@ msgid "Row {a}, column {b}"
 msgstr "Baris {a}, kolom {b}"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Rows above"
-msgstr "Baris di atas"
-
-#: crates/app/src/sheet/tools.rs
 msgid "Rows and columns before the cell"
 msgstr "Baris dan kolom sebelum sel"
-
-#: crates/app/src/sheet/dialogs.rs
-msgid "Rule for entries"
-msgstr "Aturan isian"
-
-#: crates/app/src/sheet/tools.rs
-msgid "Rule for entries…"
-msgstr "Aturan isian…"
 
 #: crates/app/src/library.rs
 msgid "Résumé"
 msgstr "Resume"
-
-#: crates/app/src/deck/tools.rs
-msgid "Same space across"
-msgstr "Jarak sama mendatar"
-
-#: crates/app/src/deck/tools.rs
-msgid "Same space down"
-msgstr "Jarak sama menurun"
 
 #: crates/app/src/deck/dialogs.rs
 #: crates/app/src/pdf/dialogs.rs
@@ -3750,10 +3782,6 @@ msgstr "Simpan sebagai berkas…"
 #: crates/app/src/window.rs
 msgid "Save as…"
 msgstr "Simpan sebagai…"
-
-#: crates/app/src/settings.rs
-msgid "Save automatically"
-msgstr "Simpan otomatis"
 
 #: crates/app/src/window.rs
 msgid "Save here"
@@ -3788,10 +3816,6 @@ msgstr "Simpan berkas untuk memasang kata sandinya."
 #: crates/app/src/pdf/redact.rs
 msgid "Save the file under a new name if you want to keep the first one."
 msgstr "Simpan berkas dengan nama baru jika Anda ingin menyimpan yang pertama."
-
-#: crates/app/src/pdf/tools.rs
-msgid "Save the pages as a file…"
-msgstr "Simpan halaman sebagai berkas…"
 
 #: crates/app/src/window.rs
 msgid "Save without password"
@@ -4090,10 +4114,6 @@ msgstr "Kecilkan agar muat"
 msgid "Sidebar"
 msgstr "Bilah sisi"
 
-#: crates/app/src/pdf/tools.rs
-msgid "Sign with your hand…"
-msgstr "Tanda tangani dengan tangan…"
-
 #: crates/app/src/pdf/dialogs.rs
 #: crates/app/src/pdf/mod.rs
 #: crates/app/src/pdf/panel.rs
@@ -4107,6 +4127,10 @@ msgstr "Papan tanda tangan"
 #: crates/app/src/pdf/dialogs.rs
 msgid "Signatures"
 msgstr "Tanda tangan"
+
+#: crates/app/src/pdf/tools.rs
+msgid "Signatures…"
+msgstr "Tanda tangan…"
 
 #: crates/app/src/pdf/mod.rs
 msgid "SIGNED"
@@ -4190,8 +4214,8 @@ msgid "Slope up"
 msgstr "Miring ke atas"
 
 #: crates/app/src/word/tools.rs
-msgid "Small capitals"
-msgstr "Kapital kecil"
+msgid "Small caps"
+msgstr "Huruf kapital kecil"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Small wide screen, 16:9"
@@ -4286,6 +4310,14 @@ msgstr "Spasi"
 msgid "Space between columns in {unit}"
 msgstr "Jarak antarkolom dalam {unit}"
 
+#: crates/app/src/deck/tools.rs
+msgid "Space evenly across"
+msgstr "Ratakan jarak mendatar"
+
+#: crates/app/src/deck/tools.rs
+msgid "Space evenly down"
+msgstr "Ratakan jarak menurun"
+
 #: crates/app/src/word/dialogs.rs
 msgid "Space in points"
 msgstr "Jarak dalam poin"
@@ -4332,21 +4364,21 @@ msgstr "Memisah"
 msgid "Split cell"
 msgstr "Pisah sel"
 
+#: crates/app/src/sheet/tools.rs
+msgid "Split into columns…"
+msgstr "Pisahkan ke kolom…"
+
 #: crates/app/src/pdf/dialogs.rs
 msgid "Split into files"
 msgstr "Pisah menjadi berkas"
-
-#: crates/app/src/pdf/tools.rs
-msgid "Split into files…"
-msgstr "Pisah menjadi berkas…"
 
 #: crates/app/src/sheet/dialogs.rs
 msgid "Split text into columns"
 msgstr "Pisah teks menjadi kolom"
 
-#: crates/app/src/sheet/tools.rs
-msgid "Split text into columns…"
-msgstr "Pisah teks menjadi kolom…"
+#: crates/app/src/pdf/tools.rs
+msgid "Split…"
+msgstr "Pisah…"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Spring"
@@ -4404,10 +4436,6 @@ msgstr "Mulai waktu lagi dari nol"
 #: crates/app/src/help.rs
 msgid "Start Voffice again. It asks if you want the work back that you did not save."
 msgstr "Jalankan Voffice lagi. Voffice bertanya apakah Anda mau mengambil kembali pekerjaan yang belum disimpan."
-
-#: crates/app/src/library.rs
-msgid "Status update"
-msgstr "Pembaruan status"
 
 #: crates/app/src/pdf/redact.rs
 msgid "Stop"
@@ -4478,14 +4506,6 @@ msgstr "Jumlah dan total lain"
 msgid "Sum {a}   Average {b}   Min {c}   Max {d}   Count {full}"
 msgstr "Jumlah {a}   Rata-rata {b}   Min {c}   Maks {d}   Cacah {full}"
 
-#: crates/app/src/sheet/dialogs.rs
-msgid "Summary table"
-msgstr "Tabel ringkasan"
-
-#: crates/app/src/sheet/tools.rs
-msgid "Summary table…"
-msgstr "Tabel ringkasan…"
-
 #: crates/app/src/library.rs
 msgid "Summary, parts and a table"
 msgstr "Ringkasan, bagian, dan tabel"
@@ -4529,16 +4549,8 @@ msgid "Take away all marks"
 msgstr "Buang semua tanda"
 
 #: crates/app/src/library.rs
-msgid "Take off this list"
-msgstr "Keluarkan dari daftar ini"
-
-#: crates/app/src/library.rs
-msgid "Take the star off"
-msgstr "Lepas bintang"
-
-#: crates/app/src/library.rs
-msgid "Task list"
-msgstr "Daftar tugas"
+msgid "Task tracker"
+msgstr "Pelacak tugas"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Teeter"
@@ -4892,7 +4904,7 @@ msgid "Theme font"
 msgstr "Fon tema"
 
 #: crates/app/src/deck/tools.rs
-msgid "Theme…"
+msgid "Themes…"
 msgstr "Tema…"
 
 #: crates/app/src/word/commands.rs
@@ -5129,21 +5141,9 @@ msgstr "Kali"
 msgid "Title"
 msgstr "Judul"
 
-#: crates/app/src/pdf/dialogs.rs
-msgid "Title and author"
-msgstr "Judul dan penulis"
-
-#: crates/app/src/pdf/tools.rs
-msgid "Title and author…"
-msgstr "Judul dan penulis…"
-
 #: crates/app/src/deck/tools.rs
 msgid "Title and content"
 msgstr "Judul dan isi"
-
-#: crates/app/src/word/tools.rs
-msgid "Title Case"
-msgstr "Setiap Kata Kapital"
 
 #: crates/app/src/deck/tools.rs
 msgid "Title only"
@@ -5189,9 +5189,18 @@ msgstr "Kiri atas"
 msgid "Top right"
 msgstr "Kanan atas"
 
+#: crates/app/src/sheet/tools.rs
+msgid "Top row"
+msgstr "Baris atas"
+
 #: crates/app/src/deck/dialogs.rs
 msgid "Top to bottom"
 msgstr "Atas ke bawah"
+
+#: crates/app/src/settings.rs
+#: crates/app/src/word/tools.rs
+msgid "Track changes"
+msgstr "Lacak perubahan"
 
 #: crates/app/src/sheet/tools.rs
 msgid "Traffic lights"
@@ -5213,23 +5222,9 @@ msgstr "Coba huruf yang lebih sedikit, atau buka berkas dengan Ctrl+O."
 msgid "Turn"
 msgstr "Putar"
 
-#: crates/app/src/deck/tools.rs
-#: crates/app/src/pdf/tools.rs
-#: crates/app/src/picture.rs
-msgid "Turn left"
-msgstr "Putar ke kiri"
-
 #: crates/app/src/word/dialogs.rs
 msgid "Turn on"
 msgstr "Nyalakan"
-
-#: crates/app/src/deck/tools.rs
-#: crates/app/src/pdf/tools.rs
-#: crates/app/src/picture.rs
-#: crates/app/src/word/mod.rs
-#: crates/app/src/word/tools.rs
-msgid "Turn right"
-msgstr "Putar ke kanan"
 
 #: crates/app/src/deck/dialogs.rs
 msgid "Turn see-through"
@@ -5527,11 +5522,6 @@ msgstr "Siapa mengerjakan apa, kapan"
 msgid "Whole document"
 msgstr "Seluruh dokumen"
 
-#: crates/app/src/settings.rs
-#: crates/app/src/window.rs
-msgid "Whole page"
-msgstr "Seluruh halaman"
-
 #: crates/app/src/picture.rs
 msgid "Whole picture"
 msgstr "Seluruh gambar"
@@ -5642,8 +5632,8 @@ msgid "Working…"
 msgstr "Sedang bekerja…"
 
 #: crates/app/src/sheet/tools.rs
-msgid "Wrap lines"
-msgstr "Lipat baris"
+msgid "Wrap text"
+msgstr "Bungkus teks"
 
 #: crates/app/src/help.rs
 msgid "Write an equation"

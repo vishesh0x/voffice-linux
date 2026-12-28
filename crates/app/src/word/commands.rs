@@ -9,7 +9,7 @@ use std::rc::Rc;
 use documents_core::edit::word::{Kind, WordEdit};
 
 pub const STYLES: [(PStyle, &str, &str); 13] = [
-    (PStyle::Body, "body", "Body text"),
+    (PStyle::Body, "body", "Body"),
     (PStyle::Title, "title", "Title"),
     (PStyle::Subtitle, "subtitle", "Subtitle"),
     (PStyle::H1, "h1", "Heading 1"),

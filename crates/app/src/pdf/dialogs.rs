@@ -379,7 +379,7 @@ pub fn flatten(v: &Rc<PdfView>) {
     let v = v.clone();
     go(async move {
         let fields = [Field::Switch("Also the form fields", false)];
-        let Some(a) = ui::form(&v.canvas, "Fix the marks on the pages", "Drawings, highlights and text become a part of the pages. After this, nobody can move, change or delete them one by one.", &fields, "Fix").await else { return };
+        let Some(a) = ui::form(&v.canvas, "Flatten annotations into pages", "Drawings, highlights and text become a part of the pages. After this, nobody can move, change or delete them one by one.", &fields, "Fix").await else { return };
         let forms = !a[0].is_empty();
         change(&v, "The marks are a part of the pages now.", move |b| pdf_annot::flatten_annots(b, &[], forms)).await;
     });
@@ -415,7 +415,7 @@ pub fn metadata(v: &Rc<PdfView>) {
         let get = |k: &str| m.iter().find(|x| x.0 == k).map(|x| x.1.clone()).unwrap_or_default();
         let fields = [Field::Text("Title", get("Title")), Field::Text("Author", get("Author")), Field::Text("Subject", get("Subject")), Field::Text("Keywords", get("Keywords"))];
         let program = Some(get("Creator")).filter(|c| !c.is_empty()).map(|c| tf!("Made with {c}.", c = c)).unwrap_or_default();
-        let Some(a) = ui::form(&v.canvas, "Title and author", &program, &fields, "Save").await else { return };
+        let Some(a) = ui::form(&v.canvas, "Document properties", &program, &fields, "Save").await else { return };
         v.edit(|e| e.apply(|b| pdf_edit::set_metadata(b, &a[0], &a[1], &a[2], &a[3])));
     });
 }

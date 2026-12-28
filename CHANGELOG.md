@@ -7,6 +7,19 @@ The release workflow takes the notes for a version from its section here.
 
 ## [Unreleased]
 
+### Changed
+
+- The names and the order of the tools are those of Voffice on Android,
+  for example "Track changes", "Pivot table", "Freeze", "Redact" and
+  "Rotate right".
+
+### Fixed
+
+- PDF: after "Redact" the words that no black box touches can still be
+  selected and searched. The page was only a picture before.
+- A new letter, meeting notes, a report and a proposal have the date of
+  today, and TODAY in a sheet follows the clock of your place.
+
 ## [0.5.1] - 2026-12-28
 
 ### Added

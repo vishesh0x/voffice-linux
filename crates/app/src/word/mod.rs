@@ -959,7 +959,7 @@ impl WordView {
             items.extend([("", ""), ("Change the equation…", "ed.equation")]);
         }
         if self.selected_object().is_some_and(|i| self.ed.borrow().doc.paras[i].image.is_some()) {
-            items.extend([("", ""), ("Replace picture…", "ed.picture-replace"), ("Turn right", "ed.picture-turn"), ("Save picture…", "ed.picture-save")]);
+            items.extend([("", ""), ("Replace picture…", "ed.picture-replace"), ("Rotate right", "ed.picture-turn"), ("Save picture…", "ed.picture-save")]);
         } else if self.ed.borrow().cell().is_some() {
             items.extend(tools::TABLE);
         } else {

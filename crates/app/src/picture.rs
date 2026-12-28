@@ -66,7 +66,7 @@ pub fn view(bytes: Vec<u8>, host: Rc<Host>) -> Ed {
         let Some(v) = me.upgrade() else { return };
         v.canvas.grab_focus();
         if g.current_button() == gdk::BUTTON_SECONDARY {
-            ui::context_menu(&v.canvas, x, y, &ui::menu(&[("Copy", "ed.copy"), ("Turn right", "ed.turn-right"), ("Turn left", "ed.turn-left"), ("", ""), ("Whole picture", "win.zoom::page"), ("Real size", "win.zoom::100")]));
+            ui::context_menu(&v.canvas, x, y, &ui::menu(&[("Copy", "ed.copy"), ("Rotate right", "ed.turn-right"), ("Rotate left", "ed.turn-left"), ("", ""), ("Whole picture", "win.zoom::page"), ("Real size", "win.zoom::100")]));
         } else if n == 2 {
             v.zoom_at(if matches!(v.mode.get(), Zoom::Page) { Zoom::Percent(100.0) } else { Zoom::Page }, x, y);
         }
@@ -239,8 +239,8 @@ impl Editor for PictureView {
     }
     fn tools(&self) -> Option<gtk::Widget> {
         let l: [gtk::Widget; 4] = [
-            ui::icon_button("object-rotate-left-symbolic", "Turn left (Ctrl+Shift+R)", "ed.turn-left").upcast(),
-            ui::icon_button("object-rotate-right-symbolic", "Turn right (Ctrl+R)", "ed.turn-right").upcast(),
+            ui::icon_button("object-rotate-left-symbolic", "Rotate left (Ctrl+Shift+R)", "ed.turn-left").upcast(),
+            ui::icon_button("object-rotate-right-symbolic", "Rotate right (Ctrl+R)", "ed.turn-right").upcast(),
             ui::separator().upcast(),
             ui::icon_button("edit-copy-symbolic", "Copy the picture (Ctrl+C)", "ed.copy").upcast(),
         ];

@@ -61,7 +61,7 @@ impl Tools {
             items.extend(own.iter().map(|n| (n.as_str(), format!("ed.style::own:VofficeCustom:{n}"))));
         }
         let refs: Vec<(&str, &str)> = items.iter().map(|(a, b)| (*a, b.as_str())).collect();
-        let style = gtk::MenuButton::builder().label(&*t("Body text")).tooltip_text(&*t("Paragraph style")).menu_model(&ui::menu(&refs)).focus_on_click(false).width_request(120).build();
+        let style = gtk::MenuButton::builder().label(&*t("Body")).tooltip_text(&*t("Paragraph style")).menu_model(&ui::menu(&refs)).focus_on_click(false).width_request(120).build();
         style.add_css_class("flat");
         ui::name(&style, "Paragraph style");
 
@@ -88,7 +88,7 @@ impl Tools {
             }
         });
         let me = Rc::downgrade(v);
-        let high = ui::color_button("voffice-marker-symbolic", "Highlight colour", Some("No highlight"), move |c| {
+        let high = ui::color_button("voffice-marker-symbolic", "Highlight", Some("No highlight"), move |c| {
             if let Some(v) = me.upgrade() {
                 let c = c.map_or(0, |c| (0xFF00_0000 | c) as i32);
                 v.edit(|e| e.format(Kind::Live(3), |r| r.hl = c));
@@ -102,17 +102,17 @@ impl Tools {
                 ("Strikethrough", "ed.strike"),
                 ("Superscript", "ed.superscript"),
                 ("Subscript", "ed.subscript"),
-                ("Small capitals", "ed.small-caps"),
+                ("Small caps", "ed.small-caps"),
                 ("Hidden text", "ed.hidden"),
                 ("Show hidden text", "ed.show-hidden"),
                 ("Change case", ""),
                 ("Sentence case", "ed.case::0"),
                 ("lower case", "ed.case::1"),
                 ("UPPER CASE", "ed.case::2"),
-                ("Title Case", "ed.case::3"),
+                ("Capitalize Each Word", "ed.case::3"),
                 ("", ""),
-                ("Large first letter", "ed.drop-cap"),
-                ("Clear formats", "ed.clear"),
+                ("Drop cap", "ed.drop-cap"),
+                ("Clear formatting", "ed.clear"),
                 ("", ""),
                 ("Check spelling and grammar…", "ed.check"),
                 ("Word count…", "ed.count"),
@@ -123,7 +123,7 @@ impl Tools {
             "Alignment and line spacing",
             &[
                 ("Align left", "ed.align::0"),
-                ("Centre", "ed.align::1"),
+                ("Align centre", "ed.align::1"),
                 ("Align right", "ed.align::2"),
                 ("Justify", "ed.align::3"),
                 ("Text from right to left", "ed.right-to-left"),
@@ -143,7 +143,7 @@ impl Tools {
             &[
                 ("Picture…", "ed.picture"),
                 ("Text box…", "ed.text-box"),
-                ("Equation…", "ed.equation"),
+                ("Insert equation…", "ed.equation"),
                 ("Link…", "ed.link"),
                 ("", ""),
                 ("Comment…", "ed.comment"),
@@ -172,7 +172,7 @@ impl Tools {
         tm.add_css_class("flat");
         table.append(&tm);
         let me = Rc::downgrade(v);
-        table.append(&ui::color_button("voffice-fill-symbolic", "Cell colour", Some("No colour"), move |c| {
+        table.append(&ui::color_button("voffice-fill-symbolic", "Fill colour", Some("No colour"), move |c| {
             if let Some(v) = me.upgrade() {
                 v.edit(|e| e.set_cells(Some(c.map_or(0, |c| (0xFF00_0000 | c) as i32)), None));
                 v.canvas.grab_focus();
@@ -188,7 +188,7 @@ impl Tools {
                 ("75 % of the text", "ed.picture-width::75"),
                 ("Full width", "ed.picture-width::100"),
                 ("", ""),
-                ("Turn right", "ed.picture-turn"),
+                ("Rotate right", "ed.picture-turn"),
                 ("Replace…", "ed.picture-replace"),
                 ("Save as a file…", "ed.picture-save"),
             ]))
@@ -197,7 +197,7 @@ impl Tools {
         // The review tools have a row of their own, which shows only when there is something to review.
         let review = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         review.add_css_class("format-bar");
-        let l = gtk::Label::builder().label(&*t("Recorded changes")).margin_start(8).margin_end(6).build();
+        let l = gtk::Label::builder().label(&*t("Track changes")).margin_start(8).margin_end(6).build();
         l.add_css_class("words");
         review.append(&l);
         review.append(&ui::icon_button("go-previous-symbolic", "Previous change", "ed.change-previous"));
@@ -208,7 +208,7 @@ impl Tools {
         review.append(&ui::text_button("Reject all", "Reject all changes", "ed.change-reject-all"));
         let show = gtk::CheckButton::builder().label(&*t("Show them")).action_name("ed.show-changes").margin_start(6).build();
         review.append(&show);
-        let review = ui::sideways(&review, "Recorded changes");
+        let review = ui::sideways(&review, "Track changes");
 
         let root = ui::bar(&[
             style.upcast_ref(),
@@ -224,13 +224,13 @@ impl Tools {
             ui::separator().upcast_ref(),
             ui::toggle("view-list-bullet-symbolic", "Bulleted list (Ctrl+Shift+8)", "ed.bullets").upcast_ref(),
             ui::toggle("view-list-ordered-symbolic", "Numbered list (Ctrl+Shift+7)", "ed.numbers").upcast_ref(),
-            ui::icon_button("format-indent-less-symbolic", "Less indent (Ctrl+Shift+M)", "ed.outdent").upcast_ref(),
-            ui::icon_button("format-indent-more-symbolic", "More indent (Ctrl+M)", "ed.indent").upcast_ref(),
+            ui::icon_button("format-indent-less-symbolic", "Decrease indent (Ctrl+Shift+M)", "ed.outdent").upcast_ref(),
+            ui::icon_button("format-indent-more-symbolic", "Increase indent (Ctrl+M)", "ed.indent").upcast_ref(),
             align.upcast_ref(),
             ui::separator().upcast_ref(),
             grid.upcast_ref(),
             insert.upcast_ref(),
-            ui::toggle("document-edit-symbolic", "Record changes (Ctrl+Shift+E)", "ed.track").upcast_ref(),
+            ui::toggle("document-edit-symbolic", "Track changes (Ctrl+Shift+E)", "ed.track").upcast_ref(),
             table.upcast_ref(),
             picture.upcast_ref(),
         ]);
@@ -261,7 +261,7 @@ impl Tools {
         let p = e.para(&e.range().0.at).unwrap_or_default();
         let look = e.doc.looks.of(&p);
         let own = p.style_id.as_deref().and_then(|i| i.strip_prefix("VofficeCustom:"));
-        let name = own.map_or_else(|| t(STYLES.iter().find(|s| s.0 == p.style).map_or("Body text", |s| s.2)), Into::into);
+        let name = own.map_or_else(|| t(STYLES.iter().find(|s| s.0 == p.style).map_or("Body", |s| s.2)), Into::into);
         let name = &*name;
         if self.style.label().as_deref() != Some(name) {
             self.style.set_label(name);

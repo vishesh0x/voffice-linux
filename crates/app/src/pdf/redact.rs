@@ -6,6 +6,7 @@ use super::{render, PdfView, Tool};
 use crate::i18n::t;
 use crate::ui;
 use adw::prelude::*;
+use documents_core::pdf::{Gray, RedactedPage};
 use documents_core::pdf_text::Rect;
 use gtk::{gio, glib};
 use std::cell::RefCell;
@@ -159,8 +160,9 @@ pub fn clear(v: &PdfView) {
     v.sync();
 }
 
-/// A page as a JPEG of 200 dots per inch, with the areas black.
-fn burned(bytes: &std::sync::Arc<Vec<u8>>, page: usize, size: (f64, f64), areas: &[Rect]) -> Result<Vec<u8>, String> {
+/// A page as a JPEG of 200 dots per inch, with the areas black, and the same picture in grey: the core looks there which words
+/// can stay as text.
+fn burned(bytes: &std::sync::Arc<Vec<u8>>, page: usize, size: (f64, f64), areas: &[Rect]) -> Result<RedactedPage, String> {
     let fail = || tf!("The picture of page {a} could not be made.", a = page + 1);
     let k = (200.0f64 / 72.0).min(5000.0 / size.0.max(size.1));
     let mut s = render::picture(bytes, page, size, k).ok_or_else(fail)?;
@@ -184,9 +186,11 @@ fn burned(bytes: &std::sync::Arc<Vec<u8>>, page: usize, size: (f64, f64), areas:
             rgb[(y * w + x0) * 3..(y * w + x1) * 3].fill(0);
         }
     }
+    let rgba: Vec<u8> = rgb.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+    let picture = Gray::of_rgba(&rgba, w, h, 600);
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88).encode(&rgb, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|_| fail())?;
-    Ok(out)
+    Ok(RedactedPage { index: page, jpeg: out, boxes: areas.to_vec(), picture })
 }
 
 pub fn now(v: &Rc<PdfView>) {
@@ -201,7 +205,7 @@ pub fn now(v: &Rc<PdfView>) {
     glib::spawn_future_local(async move {
         let pages = by_page.len();
         let body = [
-            t("Pages that become pictures: {p}. Nobody can select or search the text of these pages any more.").replace("{p}", &pages.to_string()),
+            t("Pages that become pictures: {p}. The words that no black box touches can still be selected and searched.").replace("{p}", &pages.to_string()),
             t("Voffice also takes these things out of the whole file, because the same words can be there: bookmarks, attached files, scripts, the title and the author, and the text for screen readers. Forms on the other pages become fixed text.").into_owned(),
             t("Save the file under a new name if you want to keep the first one.").into_owned(),
         ]
@@ -218,8 +222,8 @@ pub fn now(v: &Rc<PdfView>) {
         };
         v.host.say(&t("Working…"));
         let r = gio::spawn_blocking(move || {
-            let l = by_page.iter().map(|(p, a)| Ok((*p, burned(&bytes, *p, sizes[*p], a)?))).collect::<Result<Vec<_>, String>>()?;
-            documents_core::pdf::replace_pages_with_jpegs(&bytes, &l)
+            let l = by_page.iter().map(|(p, a)| burned(&bytes, *p, sizes[*p], a)).collect::<Result<Vec<_>, String>>()?;
+            documents_core::pdf::redact_pages(&bytes, &l)
         })
         .await
         .unwrap_or_else(|_| Err(t("This did not work with this file.").into_owned()));
@@ -235,4 +239,25 @@ pub fn now(v: &Rc<PdfView>) {
             Err(e) => v.host.say(&e),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use documents_core::pdf_text::page;
+
+    /// The words that no box touches can still be found; the covered one is gone.
+    #[test]
+    fn a_redacted_page_keeps_its_other_words() {
+        let pdf = std::sync::Arc::new(include_bytes!("../../../../core/rust/core/tests/fixtures/fonts.pdf").to_vec());
+        let before = page(&pdf, 0).unwrap();
+        let secret = before.find("Café")[0];
+        let new = burned(&pdf, 0, (612.0, 792.0), &[secret]).unwrap();
+        let out = documents_core::pdf::redact_pages(&pdf, &[new]).unwrap();
+        let after = page(&out, 0).unwrap();
+        assert!(after.find("Café").is_empty());
+        let words = |t: &str| t.split_whitespace().filter(|w| w.len() > 3 && !w.contains("Caf")).map(str::to_string).collect::<Vec<_>>();
+        let (b, a) = (words(&before.text()), words(&after.text()));
+        assert!(!b.is_empty() && b.iter().filter(|w| a.contains(w)).count() * 10 >= b.len() * 8, "{b:?}\n{a:?}");
+    }
 }

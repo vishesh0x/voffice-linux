@@ -32,13 +32,13 @@ pub const ARRANGE: &[(&str, &str)] = &[
 ];
 
 pub const SLIDE: &[(&str, &str)] = &[
-    ("Layout…", "ed.layout"),
-    ("Theme…", "ed.theme"),
+    ("Change layout…", "ed.layout"),
+    ("Themes…", "ed.theme"),
     ("Background…", "ed.background"),
     ("Background picture…", "ed.background-picture"),
     ("Slide size…", "ed.size"),
     ("Transition…", "ed.transition"),
-    ("Hide in the show", "ed.hide"),
+    ("Hide in slide show", "ed.hide"),
     ("Slide numbers", "ed.numbers-on"),
     ("", ""),
     ("Notes for the speaker", "ed.notes"),
@@ -177,7 +177,7 @@ impl Tools {
             }
         });
         let me = v.me.clone();
-        let line = ui::color_button("voffice-borders-symbolic", "Line colour", Some("No line"), move |c| {
+        let line = ui::color_button("voffice-borders-symbolic", "Outline", Some("No line"), move |c| {
             if let Some(v) = me.upgrade() {
                 v.edit(|e| {
                     e.style(24, |s| {
@@ -193,7 +193,7 @@ impl Tools {
             "Alignment and line spacing",
             &[
                 ("Align left", "ed.align::0"),
-                ("Centre", "ed.align::1"),
+                ("Align centre", "ed.align::1"),
                 ("Align right", "ed.align::2"),
                 ("Line spacing", ""),
                 ("Tight", "ed.line::0.9"),
@@ -273,13 +273,13 @@ impl Tools {
                 ("Top", "ed.line-up::top"),
                 ("Middle", "ed.line-up::middle"),
                 ("Bottom", "ed.line-up::bottom"),
-                ("Same space across", "ed.spread::across"),
-                ("Same space down", "ed.spread::down"),
+                ("Space evenly across", "ed.spread::across"),
+                ("Space evenly down", "ed.spread::down"),
                 ("Turn", ""),
-                ("Turn right", "ed.turn::90"),
-                ("Turn left", "ed.turn::-90"),
-                ("Mirror left to right", "ed.flip::h"),
-                ("Mirror top to bottom", "ed.flip::v"),
+                ("Rotate right", "ed.turn::90"),
+                ("Rotate left", "ed.turn::-90"),
+                ("Flip left to right", "ed.flip::h"),
+                ("Flip upside down", "ed.flip::v"),
                 ("Exact place and size…", "ed.place"),
             ]);
             l

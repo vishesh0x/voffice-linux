@@ -41,14 +41,14 @@ const TEMPLATES: [(&str, Family, &str, &str); 17] = [
     ("doc:resume", Family::Word, "Résumé", "Work, school and skills"),
     ("doc:meeting", Family::Word, "Meeting notes", "Agenda, notes, next steps"),
     ("doc:report", Family::Word, "Report", "Summary, parts and a table"),
-    ("doc:proposal", Family::Word, "Proposal", "Goal, plan and price"),
-    ("sheet:budget", Family::Sheet, "Budget", "Money in and money out"),
+    ("doc:proposal", Family::Word, "Project proposal", "Goal, plan and price"),
+    ("sheet:budget", Family::Sheet, "Monthly budget", "Money in and money out"),
     ("sheet:invoice", Family::Sheet, "Invoice", "Lines, tax and total"),
-    ("sheet:tasks", Family::Sheet, "Task list", "Who does what, by when"),
-    ("sheet:grades", Family::Sheet, "Grades", "Marks and averages"),
-    ("sheet:expenses", Family::Sheet, "Expenses", "Receipts for a trip"),
-    ("slides:pitch", Family::Slides, "Pitch", "An idea in a few slides"),
-    ("slides:update", Family::Slides, "Status update", "Done, doing, next"),
+    ("sheet:tasks", Family::Sheet, "Task tracker", "Who does what, by when"),
+    ("sheet:grades", Family::Sheet, "Grade book", "Marks and averages"),
+    ("sheet:expenses", Family::Sheet, "Expense report", "Receipts for a trip"),
+    ("slides:pitch", Family::Slides, "Pitch deck", "An idea in a few slides"),
+    ("slides:update", Family::Slides, "Project update", "Done, doing, next"),
     ("slides:lesson", Family::Slides, "Lesson", "Goals, steps, practice"),
     ("slides:event", Family::Slides, "Event", "When, where and what"),
 ];
@@ -421,7 +421,7 @@ impl Library {
             self.split.bind_property("collapsed", &l, "visible").invert_boolean().sync_create().build();
             b.append(&l);
         }
-        let star = ui::icon_button(if e.starred { "starred-symbolic" } else { "non-starred-symbolic" }, if e.starred { "Take the star off" } else { "Star" }, "");
+        let star = ui::icon_button(if e.starred { "starred-symbolic" } else { "non-starred-symbolic" }, if e.starred { "Remove star" } else { "Star" }, "");
         star.set_valign(gtk::Align::Center);
         let (p, on) = (e.path.clone(), !e.starred);
         star.connect_clicked(move |_| {
@@ -460,7 +460,7 @@ impl Library {
             });
         });
         ui::enable(&g, "trash", there);
-        let m = ui::menu_button("view-more-symbolic", "More", &[("Show in folder", "row.folder"), ("Take off this list", "row.forget"), ("", ""), ("Move to Trash…", "row.trash")]);
+        let m = ui::menu_button("view-more-symbolic", "More", &[("Show in folder", "row.folder"), ("Remove from recents", "row.forget"), ("", ""), ("Move to Trash…", "row.trash")]);
         m.set_valign(gtk::Align::Center);
         m.insert_action_group("row", Some(&g));
         b.append(&m);

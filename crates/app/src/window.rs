@@ -225,7 +225,7 @@ impl DocWin {
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         // What goes away in a narrow window. Each has another place: the main menu, or the keys.
         let mut wide: Vec<gtk::Widget> = Vec::new();
-        let home = ui::icon_button("go-home-symbolic", "Library", "app.library");
+        let home = ui::icon_button("go-home-symbolic", "Files", "app.library");
         header.pack_start(&home);
         wide.push(home.upcast());
         let side = ed.side();
@@ -263,11 +263,6 @@ impl DocWin {
         ui::name(&menu, "Main menu");
         header.pack_end(&menu);
         if family != Family::Picture {
-            let find = ui::icon_button("edit-find-symbolic", "Find (Ctrl+F)", "win.find");
-            header.pack_end(&find);
-            wide.push(find.upcast());
-        }
-        if family != Family::Picture {
             let save = gtk::Button::builder().label(&*t("Save")).tooltip_text(&*t("Save (Ctrl+S)")).action_name("win.save").build();
             header.pack_end(&save);
             // In a narrow window Save is in the main menu and on Ctrl+S.
@@ -286,6 +281,11 @@ impl DocWin {
             ui::name(p.upcast_ref::<gtk::Widget>(), "Present");
             wide.push(word.upcast());
             header.pack_end(&p);
+        }
+        if family != Family::Picture {
+            let find = ui::icon_button("edit-find-symbolic", "Find (Ctrl+F)", "win.find");
+            header.pack_end(&find);
+            wide.push(find.upcast());
         }
 
         let bars = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -314,8 +314,8 @@ impl DocWin {
             .direction(gtk::ArrowType::Up)
             .tooltip_text(&*t("Zoom"))
             .menu_model(&ui::menu(&[
-                ("Whole page", "win.zoom::page"),
-                ("Page width", "win.zoom::width"),
+                ("Fit page", "win.zoom::page"),
+                ("Fit width", "win.zoom::width"),
                 ("", ""),
                 ("50 %", "win.zoom::50"),
                 ("75 %", "win.zoom::75"),

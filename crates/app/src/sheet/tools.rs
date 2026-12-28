@@ -21,15 +21,15 @@ pub const SHEET: &[(&str, &str)] = &[
     ("Duplicate", "ed.sheet-copy"),
     ("Delete", "ed.sheet-delete"),
     ("", ""),
-    ("Move left", "ed.sheet-left"),
-    ("Move right", "ed.sheet-right"),
+    ("Move earlier", "ed.sheet-left"),
+    ("Move later", "ed.sheet-right"),
     ("Tab colour…", "ed.sheet-color"),
     ("", ""),
-    ("Hide", "ed.sheet-hide"),
+    ("Hide sheet", "ed.sheet-hide"),
     ("Show hidden sheet…", "ed.sheet-show"),
     ("", ""),
-    ("Grid lines", "ed.grid-lines"),
-    ("Protect the sheet", "ed.protect"),
+    ("Gridlines", "ed.grid-lines"),
+    ("Protect", "ed.protect"),
 ];
 
 pub const NUMBERS: [(&str, u8); 12] = [
@@ -93,7 +93,7 @@ impl Tools {
                 ("Middle", "ed.valign::2"),
                 ("Bottom", "ed.valign::0"),
                 ("Text in the cell", ""),
-                ("Wrap lines", "ed.wrap"),
+                ("Wrap text", "ed.wrap"),
                 ("Shrink to fit", "ed.shrink"),
                 ("Turn up", "ed.turn::90"),
                 ("Slope up", "ed.turn::45"),
@@ -110,8 +110,8 @@ impl Tools {
             "list-add-symbolic",
             "Insert",
             &[
-                ("Rows above", "ed.row-insert"),
-                ("Columns left", "ed.col-insert"),
+                ("Insert row above", "ed.row-insert"),
+                ("Insert column left", "ed.col-insert"),
                 ("Sheet", "ed.sheet-add"),
                 ("Chart", ""),
                 (CHARTS[0].0, CHARTS[0].2),
@@ -122,7 +122,7 @@ impl Tools {
                 (CHARTS[5].0, CHARTS[5].2),
                 ("", ""),
                 ("Picture…", "ed.picture"),
-                ("Note…", "ed.note"),
+                ("Add comment…", "ed.note"),
                 ("Today's date", "ed.date"),
                 ("Time now", "ed.time"),
             ],
@@ -138,17 +138,17 @@ impl Tools {
                 ("", ""),
                 ("Fill down", "ed.fill-down"),
                 ("Fill right", "ed.fill-right"),
-                ("Split text into columns…", "ed.split"),
-                ("Remove duplicate rows", "ed.duplicates"),
-                ("Summary table…", "ed.pivot"),
+                ("Split into columns…", "ed.split"),
+                ("Remove duplicates", "ed.duplicates"),
+                ("Pivot table…", "ed.pivot"),
                 ("", ""),
-                ("Rule for entries…", "ed.rule"),
-                ("Remove the rule for entries", "ed.rule-clear"),
+                ("Data validation…", "ed.rule"),
+                ("Remove data validation", "ed.rule-clear"),
             ],
         );
         let cond = ui::menu_button(
             "voffice-marker-symbolic",
-            "Highlight cells by their value",
+            "Conditional formatting",
             &[
                 ("Highlight cells…", "ed.cond"),
                 ("Largest 10", "ed.cond-top::0"),
@@ -165,21 +165,22 @@ impl Tools {
             ],
         );
         let mut sheet: Vec<(&str, &str)> = SHEET.to_vec();
-        sheet.extend([("Hold in place", ""), ("Rows and columns before the cell", "ed.freeze::cell"), ("First row", "ed.freeze::row"), ("First column", "ed.freeze::col"), ("Nothing", "ed.freeze::none")]);
+        sheet.extend([("Freeze", ""), ("Rows and columns before the cell", "ed.freeze::cell"), ("Top row", "ed.freeze::row"), ("First column", "ed.freeze::col"), ("Nothing", "ed.freeze::none")]);
         let sheet = ui::word_menu("Sheet", "The sheet and its view", &sheet);
+        // The order of the Voffice apps on all devices.
         let root = ui::bar(&[
-            number.upcast_ref(),
-            ui::icon_button("voffice-digits-more-symbolic", "More digits after the point", "ed.digits-more").upcast_ref(),
-            ui::icon_button("voffice-digits-less-symbolic", "Fewer digits after the point", "ed.digits-less").upcast_ref(),
-            ui::separator().upcast_ref(),
             size.root.upcast_ref(),
             ui::toggle("format-text-bold-symbolic", "Bold (Ctrl+B)", "ed.bold").upcast_ref(),
             ui::toggle("format-text-italic-symbolic", "Italic (Ctrl+I)", "ed.italic").upcast_ref(),
             ui::toggle("format-text-underline-symbolic", "Underline (Ctrl+U)", "ed.underline").upcast_ref(),
             paint("format-text-rich-symbolic", "Text colour", "Automatic", false).upcast_ref(),
-            paint("voffice-fill-symbolic", "Cell colour", "No colour", true).upcast_ref(),
+            paint("voffice-fill-symbolic", "Fill colour", "No colour", true).upcast_ref(),
             borders.upcast_ref(),
             align.upcast_ref(),
+            ui::separator().upcast_ref(),
+            number.upcast_ref(),
+            ui::icon_button("voffice-digits-more-symbolic", "More digits after the point", "ed.digits-more").upcast_ref(),
+            ui::icon_button("voffice-digits-less-symbolic", "Fewer digits after the point", "ed.digits-less").upcast_ref(),
             ui::toggle("voffice-merge-symbolic", "Merge cells", "ed.merge").upcast_ref(),
             ui::separator().upcast_ref(),
             sum.upcast_ref(),

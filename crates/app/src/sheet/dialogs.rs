@@ -255,7 +255,7 @@ pub fn pivot(v: &Rc<SheetView>) {
             Field::Pick("Numbers from", l, numbers),
             Field::Pick("Show", words(&["Sum", "Count", "Average", "Smallest", "Largest"]), 0),
         ];
-        if let Some(a) = ui::form(&v.canvas, "Summary table", "Voffice adds the table on a new sheet.", &f, "Make").await {
+        if let Some(a) = ui::form(&v.canvas, "Pivot table", "Voffice adds the table on a new sheet.", &f, "Make").await {
             let agg = [Agg::Sum, Agg::CountA, Agg::Average, Agg::Min, Agg::Max][pick(&a[3]).min(4)];
             v.force(|e| e.pivot(pick(&a[0]), pick(&a[1]).checked_sub(1), pick(&a[2]), agg));
         }
@@ -278,7 +278,7 @@ pub fn rule(v: &Rc<SheetView>) {
             Field::Text("Second number, for “between”", old.v2.clone()),
             Field::Text("Message for a wrong value", old.error.clone()),
         ];
-        let Some(a) = ui::form(&v.canvas, "Rule for entries", "", &f, "Apply").await else { return };
+        let Some(a) = ui::form(&v.canvas, "Data validation", "", &f, "Apply").await else { return };
         let kind = pick(&a[0]) as u8;
         let mut r = Validation { kind, op: pick(&a[2]) as u8, allow_blank: true, error: a[5].trim().into(), ..Default::default() };
         if kind == 0 {

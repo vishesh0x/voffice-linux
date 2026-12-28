@@ -1174,7 +1174,7 @@ impl SheetView {
                 if x < hw {
                     items.extend([("Row height…", "ed.height"), ("Fit to text", "ed.fit-height"), ("Hide rows", "ed.rows-hide"), ("Show hidden rows", "ed.rows-show")]);
                 }
-                items.extend([("", ""), ("Clear contents", "ed.clear"), ("Clear formats", "ed.clear-formats"), ("", ""), ("Sort A to Z", "ed.sort-up"), ("Sort Z to A", "ed.sort-down"), ("Note…", "ed.note")]);
+                items.extend([("", ""), ("Clear contents", "ed.clear"), ("Clear formatting", "ed.clear-formats"), ("", ""), ("Sort A to Z", "ed.sort-up"), ("Sort Z to A", "ed.sort-down"), ("Add comment…", "ed.note")]);
             }
         }
         ui::context_menu(&self.canvas, x, y, &ui::menu(&items));

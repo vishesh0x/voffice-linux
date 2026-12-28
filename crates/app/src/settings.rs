@@ -143,7 +143,7 @@ fn combo(title: &str, labels: &[String], selected: u32, f: impl Fn(u32) + 'stati
 pub fn show(app: &adw::Application) {
     let d = adw::PreferencesDialog::builder().title(&*t("Settings")).build();
     let page = adw::PreferencesPage::new();
-    let g = adw::PreferencesGroup::builder().title(&*t("Look")).description(&*t("The pages of your documents stay white in both.")).build();
+    let g = adw::PreferencesGroup::builder().title(&*t("Appearance")).description(&*t("The pages of your documents stay white in both.")).build();
     let looks = [t("As the system").into_owned(), t("Light").into_owned(), t("Dark").into_owned()];
     let at = match get("look").as_deref() { Some("light") => 1, Some("dark") => 2, _ => 0 };
     g.add(&combo(&t("Colours"), &looks, at, |i| {
@@ -155,7 +155,7 @@ pub fn show(app: &adw::Application) {
     g.add(&combo(&t("Units"), &unit_labels, at, |i| set("units", ["mm", "cm", "in"][i.min(2) as usize])));
     let zooms = ["", "width", "page"];
     let at = zooms.iter().position(|z| get("zoom").as_deref() == Some(*z)).unwrap_or(0) as u32;
-    g.add(&combo(&t("Size of the pages at the start"), &["100 %".to_string(), t("Page width").into_owned(), t("Whole page").into_owned()], at, move |i| set("zoom", zooms[(i as usize).min(2)])));
+    g.add(&combo(&t("Size of the pages at the start"), &["100 %".to_string(), t("Fit width").into_owned(), t("Fit page").into_owned()], at, move |i| set("zoom", zooms[(i as usize).min(2)])));
     let mut names = vec![t("As the system").into_owned()];
     names.extend(LANGUAGES.iter().map(|l| l.1.to_string()));
     let at = get("language").and_then(|c| LANGUAGES.iter().position(|l| l.0 == c)).map_or(0, |i| i + 1) as u32;
@@ -199,7 +199,7 @@ pub fn show(app: &adw::Application) {
             }
         }));
     }
-    let auto = adw::SwitchRow::builder().title(&*t("Save automatically")).subtitle(&*t("Only files that already have a name. A save that would leave something out still asks first.")).active(autosave()).build();
+    let auto = adw::SwitchRow::builder().title(&*t("Auto-save to the original file")).subtitle(&*t("Only files that already have a name. A save that would leave something out still asks first.")).active(autosave()).build();
     auto.connect_active_notify(|r| set("autosave", if r.is_active() { "true" } else { "false" }));
     g.add(&auto);
     let every = adw::SpinRow::with_range(1.0, 60.0, 1.0);
@@ -335,7 +335,7 @@ const KEYS: [Part; 5] = [
         "Files",
         &[
             ("New document", "<Control>n"),
-            ("Library", "<Control><Shift>n"),
+            ("Files", "<Control><Shift>n"),
             ("Open", "<Control>o"),
             ("Save", "<Control>s"),
             ("Save as", "<Control><Shift>s"),
@@ -373,19 +373,19 @@ const KEYS: [Part; 5] = [
             ("Subscript", "<Control><Shift>b"),
             ("Larger text", "<Control>bracketright"),
             ("Smaller text", "<Control>bracketleft"),
-            ("Clear formats", "<Control>backslash"),
+            ("Clear formatting", "<Control>backslash"),
             ("Heading 1 to 4", "<Control><Alt>1"),
-            ("Body text", "<Control><Alt>0"),
+            ("Body", "<Control><Alt>0"),
             ("Bulleted list", "<Control><Shift>8"),
             ("Numbered list", "<Control><Shift>7"),
-            ("More indent", "<Control>m"),
-            ("Less indent", "<Control><Shift>m"),
+            ("Increase indent", "<Control>m"),
+            ("Decrease indent", "<Control><Shift>m"),
             ("Left, centre, right, justify", "<Control>l"),
             ("Link", "<Control>k"),
             ("Comment", "<Control><Alt>m"),
             ("Footnote", "<Control><Alt>f"),
             ("Page break", "<Control>Return"),
-            ("Record changes", "<Control><Shift>e"),
+            ("Track changes", "<Control><Shift>e"),
             ("Check spelling and grammar", "F7"),
             ("Change case", "<Shift>F3"),
             ("Paste without formats", "<Control><Shift>v"),

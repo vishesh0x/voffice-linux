@@ -48,7 +48,7 @@ const HELP: [Group; 5] = [
         "PDF files",
         &[
             ("Fill in and sign a form", &["Click a field and type.", "Press the pen with the line in the bar and write your name with the mouse. Then click the place for it."]),
-            ("Remove a part for good", &["Press “Document” in the bar and then “Remove parts for good…”.", "Draw boxes, or find the words that must go. Look at the marks.", "Press “Remove for good…” and save the file. Nobody can get these parts back from the new file."]),
+            ("Remove a part for good", &["Press “Document” in the bar and then “Redact…”.", "Draw boxes, or find the words that must go. Look at the marks.", "Press “Remove for good…” and save the file. Nobody can get these parts back from the new file."]),
             ("Change the order of the pages", &["Open the list of pages at the side and drag a page to its new place."]),
         ],
     ),
