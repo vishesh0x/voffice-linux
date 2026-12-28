@@ -7,7 +7,7 @@ The release workflow takes the notes for a version from its section here.
 
 ## [Unreleased]
 
-## [0.5.1] - 2026-12-27
+## [0.5.1] - 2026-12-28
 
 ### Added
 
@@ -85,8 +85,12 @@ The release workflow takes the notes for a version from its section here.
   own older copy after a copy in a sheet or a presentation.
 - The spell check leaves words in a script that no dictionary has, for
   example Hindi words when only English is there.
+- A saved .odt file keeps the space between a bulleted and a numbered
+  list.
 - Shortcuts that did nothing work: subscript is now Ctrl+Shift+B, and
   Ctrl+G and Ctrl+Shift+G group and ungroup objects on a slide.
+- The templates on the page "New" stand beside one another. They were
+  one very wide card to a line before.
 - Letters from a mail merge and text from scanned pages ask before they
   close without a save.
 - Dialogs for files start in the folder of the document.

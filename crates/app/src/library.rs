@@ -484,7 +484,7 @@ impl Library {
             col.append(&st);
             if !small {
                 // The top of the page looks out of the lower edge of a small desk.
-                let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Contain).can_shrink(true).height_request(118).margin_top(12).margin_start(18).margin_end(18).valign(gtk::Align::End).accessible_role(gtk::AccessibleRole::Presentation).build();
+                let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).can_shrink(true).height_request(92).margin_top(12).margin_start(18).margin_end(18).valign(gtk::Align::End).accessible_role(gtk::AccessibleRole::Presentation).build();
                 pic.add_css_class("tile-page");
                 template_thumb(id, *family, &pic);
                 let desk = gtk::Box::builder().orientation(gtk::Orientation::Vertical).margin_top(4).overflow(gtk::Overflow::Hidden).build();
@@ -561,10 +561,18 @@ fn thumb(path: &Path, pic: &gtk::Picture) {
     });
 }
 
+/// The picture with the natural size of a small card. At its own size only one card fits beside another.
+fn as_card(t: &gdk::Texture) -> Option<gdk::Paintable> {
+    let (w, h) = (150.0, 150.0 * t.height() as f32 / t.width().max(1) as f32);
+    let s = gtk::Snapshot::new();
+    s.append_texture(t, &gtk::graphene::Rect::new(0.0, 0.0, w, h));
+    s.to_paintable(Some(&gtk::graphene::Size::new(w, h)))
+}
+
 fn template_thumb(id: &'static str, family: Family, pic: &gtk::Picture) {
     let key = PathBuf::from(id);
     if let Some(t) = THUMBS.with(|t| t.borrow().get(&key).cloned()) {
-        pic.set_paintable(Some(&t));
+        pic.set_paintable(as_card(&t).as_ref());
         return;
     }
     let pic = pic.downgrade();
@@ -583,7 +591,7 @@ fn template_thumb(id: &'static str, family: Family, pic: &gtk::Picture) {
         })
         .await;
         if let (Ok(Some(t)), Some(p)) = (made, pic.upgrade()) {
-            p.set_paintable(Some(&t));
+            p.set_paintable(as_card(&t).as_ref());
             THUMBS.with(|m| m.borrow_mut().insert(key, t));
         }
     });

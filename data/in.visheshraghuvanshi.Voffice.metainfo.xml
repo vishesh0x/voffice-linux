@@ -64,7 +64,7 @@
   <supports><control>pointing</control><control>keyboard</control><control>touch</control></supports>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.5.1" date="2026-12-27">
+    <release version="0.5.1" date="2026-12-28">
       <description>
         <p>Many new tools, pages that look as in LibreOffice, and an AppImage that fits Omarchy and other Wayland desktops.</p>
         <ul>
