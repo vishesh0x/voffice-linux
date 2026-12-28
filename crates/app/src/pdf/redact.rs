@@ -251,8 +251,8 @@ mod tests {
     fn a_redacted_page_keeps_its_other_words() {
         let pdf = std::sync::Arc::new(include_bytes!("../../../../core/rust/core/tests/fixtures/fonts.pdf").to_vec());
         let before = page(&pdf, 0).unwrap();
-        let secret = before.find("Café")[0];
-        let new = burned(&pdf, 0, (612.0, 792.0), &[secret]).unwrap();
+        let secret = before.find("Café");
+        let new = burned(&pdf, 0, (595.276, 841.89), &secret).unwrap();
         let out = documents_core::pdf::redact_pages(&pdf, &[new]).unwrap();
         let after = page(&out, 0).unwrap();
         assert!(after.find("Café").is_empty());
