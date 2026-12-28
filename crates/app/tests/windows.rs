@@ -499,6 +499,37 @@ fn macros(app: &adw::Application, file: &str, of: impl Fn(&DocWin) -> String) {
     close(&w);
 }
 
+/// A person writes the first macro of a file. It runs without a question, and the next save asks for a name that can hold it.
+fn write_macro(app: &adw::Application, file: &Path, text: &str, of: impl Fn(&DocWin) -> String) {
+    let w = open(app, file);
+    assert!(voffice_app::macros::note(&w).is_none());
+    gtk::prelude::WidgetExt::activate_action(&w.win, "win.macros", None).expect("the command");
+    press(&w, "Write a macro");
+    spin(50);
+    let d = w.win.visible_dialog().expect("the macros");
+    let view = all_in(&d).into_iter().find_map(|x| x.downcast::<gtk::TextView>().ok()).expect("the text");
+    let b = view.buffer();
+    let now = b.text(&b.start_iter(), &b.end_iter(), true).to_string();
+    assert!(now.contains("Sub Macro1()") && !now.contains("Attribute"), "{now}");
+    b.set_text(text);
+    press(&w, "Run");
+    quiet(&w);
+    assert!(of(&w).contains("written by a macro"), "{}", of(&w));
+    assert!(voffice_app::macros::note(&w).is_none() && w.dirty());
+    let (format, copy) = { let o = w.origin.borrow(); (o.format.clone(), o.as_copy) };
+    assert!(documents_core::macros::store::language(&format!("a.{format}")).is_some(), "{format}");
+    assert_eq!(copy, !file.to_string_lossy().ends_with(&format));
+    let origin = w.origin.borrow().clone();
+    let mut made = None;
+    w.ed.with_content(&mut |c| made = Some(voffice_files::prepare(c, &origin, &format!("a.{format}"))));
+    let made = made.expect("the document").expect("a save");
+    let p = documents_core::macros::read(&made.bytes).expect("the macros are in the file");
+    assert!(p.modules.iter().any(|m| m.text.contains("written by a macro")));
+    w.origin.borrow_mut().macros = None;
+    close(&w);
+}
+
+
 fn main() {
     let filter = std::env::args().skip(1).find(|a| !a.starts_with('-')).unwrap_or_default();
     let dir = std::env::temp_dir().join(format!("voffice-test-{}", std::process::id()));
@@ -560,6 +591,16 @@ fn main() {
         if name.contains(&filter) {
             println!("test {name} ...");
             macros(&app, file, text);
+            println!("test {name} ... ok");
+            n += 1;
+        }
+    }
+    let vba = "Sub Macro1()\n    ActiveDocument.Paragraphs(1).Range.Text = \"written by a macro\"\nEnd Sub\n";
+    let cell = "Sub Macro1()\n    Range(\"A1\").Value = \"written by a macro\"\nEnd Sub\n";
+    for (name, file, words) in [("macros-write-word", "complex/complex.docx", vba), ("macros-write-sheet", "complex/complex.xlsx", cell)] {
+        if name.contains(&filter) {
+            println!("test {name} ...");
+            write_macro(&app, &fixture(file), words, text);
             println!("test {name} ... ok");
             n += 1;
         }

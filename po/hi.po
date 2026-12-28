@@ -87,6 +87,10 @@ msgstr "हर रिकॉर्ड के लिए एक फ़ाइल…"
 msgid "A large, light text across each page."
 msgstr "हर पृष्ठ पर एक बड़ा, हल्का पाठ।"
 
+#: crates/app/src/macro_list.rs
+msgid "A macro is a small program that does the same steps for you each time."
+msgstr "मैक्रो एक छोटा प्रोग्राम है जो हर बार आपके लिए वही चरण करता है।"
+
 #: crates/app/src/window.rs
 msgid "A Markdown file keeps headings, lists, links and simple formats only."
 msgstr "Markdown फ़ाइल में केवल शीर्षक, सूचियाँ, लिंक और सरल फ़ॉर्मैट रहते हैं।"
@@ -301,6 +305,10 @@ msgstr "सभी पत्र एक दस्तावेज़ में, य
 #: crates/app/src/sheet/tools.rs
 msgid "All lines"
 msgstr "सभी रेखाएँ"
+
+#: crates/app/src/macro_list.rs
+msgid "All macros in it go away. You cannot undo this."
+msgstr "इसके सभी मैक्रो हट जाएँगे। इसे पूर्ववत नहीं किया जा सकता।"
 
 #: crates/app/src/pdf/dialogs.rs
 msgid "All pages of the file"
@@ -640,6 +648,7 @@ msgstr "कॉलआउट"
 
 #: crates/app/src/deck/dialogs.rs
 #: crates/app/src/library.rs
+#: crates/app/src/macro_list.rs
 #: crates/app/src/macros.rs
 #: crates/app/src/pdf/dialogs.rs
 #: crates/app/src/pdf/redact.rs
@@ -1068,11 +1077,11 @@ msgstr "CSV, केवल वर्तमान शीट"
 msgid "Ctrl"
 msgstr "Ctrl"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "Ctrl+Shift+{k}"
 msgstr "Ctrl+Shift+{k}"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "Ctrl+{}"
 msgstr "Ctrl+{}"
 
@@ -1141,6 +1150,7 @@ msgid "Degree"
 msgstr "डिग्री"
 
 #: crates/app/src/deck/mod.rs
+#: crates/app/src/macro_list.rs
 #: crates/app/src/pdf/panel.rs
 #: crates/app/src/pdf/tools.rs
 #: crates/app/src/sheet/dialogs.rs
@@ -1186,6 +1196,14 @@ msgstr "तालिका हटाएँ"
 #: crates/app/src/pdf/mod.rs
 msgid "Delete the mark"
 msgstr "निशान हटाएँ"
+
+#: crates/app/src/macro_list.rs
+msgid "Delete the module"
+msgstr "मॉड्यूल हटाएँ"
+
+#: crates/app/src/macro_list.rs
+msgid "Delete the module “{}”?"
+msgstr "मॉड्यूल “{}” हटाएँ?"
 
 #: crates/app/src/sheet/dialogs.rs
 msgid "Delete “{name}”?"
@@ -2382,7 +2400,7 @@ msgstr "स्कैनर खोजे जा रहे हैं…"
 msgid "lower case"
 msgstr "छोटे अक्षर"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 #: crates/app/src/settings.rs
 msgid "Macros"
 msgstr "मैक्रो"
@@ -2666,6 +2684,10 @@ msgstr "हर फ़ाइल का नाम"
 msgid "Name of the cell"
 msgstr "सेल का नाम"
 
+#: crates/app/src/macro_list.rs
+msgid "Name of the module"
+msgstr "मॉड्यूल का नाम"
+
 #: crates/app/src/sheet/dialogs.rs
 msgid "Name or what it does"
 msgstr "नाम या वह क्या करता है"
@@ -2701,6 +2723,10 @@ msgstr "नई अंत टिप्पणी"
 #: crates/app/src/word/dialogs.rs
 msgid "New footnote"
 msgstr "नई पादटिप्पणी"
+
+#: crates/app/src/macro_list.rs
+msgid "New module"
+msgstr "नया मॉड्यूल"
 
 #: crates/app/src/pdf/dialogs.rs
 msgid "New note"
@@ -3721,9 +3747,14 @@ msgstr "पासवर्ड हटाएँ"
 msgid "Remove what is marked?"
 msgstr "जो चिह्नित है उसे हटाएँ?"
 
+#: crates/app/src/macro_list.rs
 #: crates/app/src/sheet/dialogs.rs
 msgid "Rename"
 msgstr "नाम बदलें"
+
+#: crates/app/src/macro_list.rs
+msgid "Rename the module"
+msgstr "मॉड्यूल का नाम बदलें"
 
 #: crates/app/src/sheet/dialogs.rs
 msgid "Rename the sheet"
@@ -3854,11 +3885,11 @@ msgstr "पंक्ति {a}, कॉलम {b}"
 msgid "Rows and columns before the cell"
 msgstr "सेल से पहले की पंक्तियाँ और कॉलम"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "Run"
 msgstr "चलाएँ"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "Run the selected macro"
 msgstr "चुना हुआ मैक्रो चलाएँ"
 
@@ -4376,7 +4407,7 @@ msgstr "ठोस"
 msgid "Some files are no pictures"
 msgstr "कुछ फ़ाइलें तस्वीरें नहीं हैं"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "Some of the macros are damaged. Voffice could not read them."
 msgstr "कुछ मैक्रो खराब हैं। Voffice उन्हें पढ़ नहीं सका।"
 
@@ -4751,7 +4782,7 @@ msgstr "सेल में पाठ"
 msgid "Text in the middle"
 msgstr "पाठ बीच में"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "Text of the macro"
 msgstr "मैक्रो का पाठ"
 
@@ -4779,7 +4810,7 @@ msgstr "इससे तस्वीर का कुछ नहीं बचत�
 msgid "The active cell. Type a cell or a name and press Enter to go to it."
 msgstr "सक्रिय सेल। वहाँ जाने के लिए सेल या नाम लिखें और Enter दबाएँ।"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "The author of this file locked the text of the macros with a password."
 msgstr "इस फ़ाइल के लेखक ने मैक्रो के पाठ को पासवर्ड से लॉक किया है।"
 
@@ -4935,6 +4966,14 @@ msgstr "मैक्रो “{}” पूरा हुआ।"
 #: crates/app/src/macros.rs
 msgid "The macro “{}” is working…"
 msgstr "मैक्रो “{}” चल रहा है…"
+
+#: crates/app/src/window.rs
+msgid "The macros need a file of the kind .{a}. A save makes a new file."
+msgstr "मैक्रो के लिए .{a} प्रकार की फ़ाइल चाहिए। सहेजने पर एक नई फ़ाइल बनेगी।"
+
+#: crates/app/src/macro_list.rs
+msgid "The macros of this file cannot hold the letter “{}”."
+msgstr "इस फ़ाइल के मैक्रो में “{}” अक्षर नहीं रखा जा सकता।"
 
 #: crates/app/src/word/dialogs.rs
 msgid "The margins leave no room for text. Use smaller margins."
@@ -5161,7 +5200,7 @@ msgstr "यदि आप नहीं सहेजते, तो यह दस�
 msgid "This field cannot be changed."
 msgstr "यह फ़ील्ड बदला नहीं जा सकता।"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
 msgid "This file also has scripts in other languages. Voffice does not run them."
 msgstr "इस फ़ाइल में दूसरी भाषाओं की स्क्रिप्ट भी हैं। Voffice उन्हें नहीं चलाता।"
 
@@ -5185,7 +5224,11 @@ msgstr "इस फ़ाइल में मैक्रो हैं। वे 
 msgid "This file has no digital signature. A drawn signature is only a picture, so Voffice cannot check it."
 msgstr "इस फ़ाइल में डिजिटल हस्ताक्षर नहीं है। बनाया हुआ हस्ताक्षर केवल तस्वीर है, इसलिए Voffice उसे जाँच नहीं सकता।"
 
-#: crates/app/src/macros.rs
+#: crates/app/src/macro_list.rs
+msgid "This file has no macros"
+msgstr "इस फ़ाइल में कोई मैक्रो नहीं है"
+
+#: crates/app/src/macro_list.rs
 msgid "This file has no macros."
 msgstr "इस फ़ाइल में कोई मैक्रो नहीं है।"
 
@@ -5548,6 +5591,10 @@ msgstr "तस्वीर का उपयोग करें…"
 msgid "Use for the whole document"
 msgstr "पूरे दस्तावेज़ के लिए उपयोग करें"
 
+#: crates/app/src/macro_list.rs
+msgid "Use letters, digits and “_”. The first one is a letter."
+msgstr "अक्षर, अंक और “_” का उपयोग करें। पहला वर्ण अक्षर होना चाहिए।"
+
 #: crates/app/src/sheet/mod.rs
 msgid "Use the selected cells"
 msgstr "चुने हुए सेल का उपयोग करें"
@@ -5847,6 +5894,10 @@ msgstr "काम चल रहा है…"
 #: crates/app/src/sheet/tools.rs
 msgid "Wrap text"
 msgstr "टेक्स्ट रैप करें"
+
+#: crates/app/src/macro_list.rs
+msgid "Write a macro"
+msgstr "मैक्रो लिखें"
 
 #: crates/app/src/help.rs
 msgid "Write an equation"

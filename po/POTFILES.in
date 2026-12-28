@@ -14,6 +14,7 @@ crates/app/src/help.rs
 crates/app/src/lib.rs
 crates/app/src/library.rs
 crates/app/src/macro_dialog.rs
+crates/app/src/macro_list.rs
 crates/app/src/macros.rs
 crates/app/src/main.rs
 crates/app/src/pdf/commands.rs

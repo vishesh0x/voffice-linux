@@ -9,6 +9,7 @@ pub mod editor;
 pub mod help;
 pub mod library;
 pub mod macro_dialog;
+pub mod macro_list;
 pub mod macros;
 pub mod pdf;
 pub mod strip;

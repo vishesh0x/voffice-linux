@@ -500,7 +500,7 @@ impl DocWin {
         ui::enable(&self.actions, "undo", u);
         ui::enable(&self.actions, "redo", r);
         ui::enable(&self.actions, "folder", o.path.is_some());
-        ui::enable(&self.actions, "macros", self.macros.borrow().is_some());
+        ui::enable(&self.actions, "macros", self.macros.borrow().is_some() || crate::macro_list::can_write(self));
     }
 
     fn changed(&self) {
@@ -545,7 +545,8 @@ impl DocWin {
             return;
         }
         let started = std::time::Instant::now();
-        let ext = voffice_files::writable(self.family).first().map_or("", |e| e.0);
+        // New macros need a kind of file that can hold them.
+        let ext = if self.origin.borrow().macros.is_some() { voffice_files::default_ext(self.family, &self.origin.borrow().format) } else { voffice_files::writable(self.family).first().map_or("", |e| e.0) };
         // A password also protects the copy.
         let mut origin = self.origin.borrow().clone();
         origin.original = Default::default();
@@ -607,6 +608,8 @@ impl DocWin {
         let o = self.origin.borrow();
         if o.damaged {
             notes.insert(0, (t("This file is damaged. Here is what Voffice could read. Save it under a new name to keep it.").into_owned(), Some((t("Save as…").into_owned(), "win.save-as".into()))));
+        } else if o.as_copy && o.path.is_some() && o.macros.is_some() {
+            notes.insert(0, (tf!("The macros need a file of the kind .{a}. A save makes a new file.", a = o.format), None));
         } else if o.as_copy && o.path.is_some() {
             notes.insert(0, (tf!("This is a copy: Voffice cannot write .{a} files. A save makes a new file.", a = documents_core::office_logic::format_ext(&self.name())), None));
         }
@@ -652,7 +655,7 @@ impl DocWin {
             }
             Err(e) => w.say(&e),
         });
-        self.on("macros", |w| crate::macros::show(w, None));
+        self.on("macros", |w| crate::macro_list::show(w, None));
         self.on("undo", |w| {
             w.ed.undo();
             w.refresh();
@@ -900,7 +903,7 @@ impl DocWin {
         if formats.is_empty() {
             return false;
         }
-        let first = if self.origin.borrow().path.is_none() {
+        let first = if self.origin.borrow().path.is_none() && self.origin.borrow().macros.is_none() {
             crate::settings::default_format(self.family).unwrap_or_else(|| voffice_files::default_ext(self.family, &self.origin.borrow().format))
         } else {
             voffice_files::default_ext(self.family, &self.origin.borrow().format)
@@ -1038,6 +1041,7 @@ impl DocWin {
                     o.stamp = Some(stamp);
                     o.as_copy = false;
                     o.damaged = false;
+                    o.macros = None;
                     if voffice_files::drops_password(&origin, &name) {
                         o.password = None;
                     }

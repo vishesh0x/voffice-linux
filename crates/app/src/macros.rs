@@ -11,9 +11,10 @@ use adw::prelude::*;
 use documents_core::macros::cells::Functions;
 use documents_core::macros::policy::{wants, Answered, Permit, Policy, Want};
 use documents_core::macros::press::Missing;
+use documents_core::macros::store;
 use documents_core::macros::remote::{remote, Remote, Reply, Talk};
-use documents_core::macros::{self, Answer, Buttons, Macro, Message, Project, Sign, Start};
-use gtk::{gio, glib, pango};
+use documents_core::macros::{self, Answer, Buttons, Message, Project, Sign, Start};
+use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
@@ -139,6 +140,31 @@ fn want_text(x: Want) -> String {
     }
 }
 
+/// The person changed the macros of the file. They go into it at the next save.
+pub fn changed(w: &Rc<DocWin>, new: Project) {
+    let old = w.macros.borrow().clone().unwrap_or_default();
+    policy(|x| x.changed(&old, &new));
+    keep();
+    let p = Arc::new(new);
+    {
+        let mut o = w.origin.borrow_mut();
+        let to = store::format_for(&o.format);
+        // A .docx cannot hold macros, so the next save asks for a name that ends in .docm.
+        if let Some(f) = to.filter(|f| *f != o.format) {
+            o.format = f.into();
+            o.as_copy = true;
+        }
+        o.macros = Some(p.clone());
+    }
+    if let Some(y) = policy(|x| x.permit(&p)) {
+        own_functions(w, &p, &y);
+    }
+    w.host.macros.set(true);
+    w.macros.replace(Some(p));
+    w.not_in_a_file();
+    w.show_notes();
+}
+
 /// The yes of the person for the macros of this file: the one from before, or the answer to the question.
 async fn permit(w: &Rc<DocWin>, p: &Project) -> Option<Permit> {
     if let Some(y) = policy(|x| x.permit(p)) {
@@ -170,160 +196,6 @@ async fn permit(w: &Rc<DocWin>, p: &Project) -> Option<Permit> {
     own_functions(w, p, &y);
     w.show_notes();
     Some(y)
-}
-
-// -------------------------------------------------------------------- the list
-
-/// What a row of the list stands for: a module, or a macro in it.
-#[derive(Clone)]
-struct Row {
-    module: usize,
-    makro: Option<Macro>,
-}
-
-fn rows(p: &Project) -> Vec<Row> {
-    let all = macros::list(p);
-    let mut out = Vec::new();
-    for (i, m) in p.modules.iter().enumerate() {
-        out.push(Row { module: i, makro: None });
-        out.extend(all.iter().filter(|x| x.module == m.name && x.library == m.library).map(|x| Row { module: i, makro: Some(x.clone()) }));
-    }
-    out
-}
-
-/// The line where a macro starts, from 0.
-fn line_of(text: &str, name: &str) -> usize {
-    let is = |l: &str| {
-        let l = l.to_lowercase();
-        let mut words = l.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty()).skip_while(|w| *w != "sub");
-        words.next().is_some() && words.next() == Some(&name.to_lowercase())
-    };
-    text.lines().position(is).unwrap_or(0)
-}
-
-/// The window with the macros of a file. `at`: a module and a line of it that the person must see first.
-pub fn show(w: &Rc<DocWin>, at: Option<(String, u32)>) {
-    let Some(p) = w.macros.borrow().clone() else {
-        w.say(&t("This file has no macros."));
-        return;
-    };
-    let rows = Rc::new(rows(&p));
-    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::Browse).build();
-    list.add_css_class("navigation-sidebar");
-    ui::name(&list, "Macros");
-    for r in rows.iter() {
-        let m = &p.modules[r.module];
-        let (name, more) = match &r.makro {
-            Some(x) => (x.name.clone(), x.key.map(|k| if k.is_uppercase() { format!("Ctrl+Shift+{k}") } else { format!("Ctrl+{}", k.to_uppercase()) })),
-            None => (m.name.clone(), None),
-        };
-        let line = gtk::Box::builder().spacing(8).build();
-        let l = gtk::Label::builder().label(&name).xalign(0.0).hexpand(true).ellipsize(pango::EllipsizeMode::End).build();
-        if r.makro.is_some() {
-            line.append(&gtk::Image::builder().icon_name("media-playback-start-symbolic").accessible_role(gtk::AccessibleRole::Presentation).margin_start(8).build());
-        } else {
-            l.add_css_class("heading");
-        }
-        line.append(&l);
-        if let Some(k) = more {
-            let k = gtk::Label::new(Some(&k));
-            k.add_css_class("dim-label");
-            line.append(&k);
-        }
-        list.append(&line);
-    }
-    let text = gtk::TextView::builder().monospace(true).editable(false).cursor_visible(true).top_margin(10).bottom_margin(10).left_margin(12).right_margin(12).build();
-    ui::name(&text, "Text of the macro");
-    let left = gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never).width_request(240).min_content_height(130).build();
-    let right = gtk::ScrolledWindow::builder().child(&text).hexpand(true).vexpand(true).build();
-    let body = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    let line = gtk::Separator::new(gtk::Orientation::Vertical);
-    body.append(&left);
-    body.append(&line);
-    body.append(&right);
-
-    let run = gtk::Button::builder().label(t("Run")).tooltip_text(t("Run the selected macro")).build();
-    run.add_css_class("suggested-action");
-    let title = adw::WindowTitle::new(&t("Macros"), &w.name());
-    let head = adw::HeaderBar::builder().title_widget(&title).build();
-    head.pack_start(&run);
-    let view = adw::ToolbarView::builder().content(&body).build();
-    view.add_top_bar(&head);
-    let mut notes = Vec::new();
-    if p.damaged {
-        notes.push(t("Some of the macros are damaged. Voffice could not read them."));
-    }
-    if !p.others.is_empty() {
-        notes.push(t("This file also has scripts in other languages. Voffice does not run them."));
-    }
-    for n in notes {
-        view.add_top_bar(&adw::Banner::builder().title(n).revealed(true).build());
-    }
-    let d = adw::Dialog::builder().title(t("Macros")).content_width(880).content_height(560).width_request(340).height_request(280).child(&view).build();
-    let b = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 560.0, adw::LengthUnit::Sp));
-    b.add_setter(&body, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
-    b.add_setter(&line, "orientation", Some(&gtk::Orientation::Horizontal.to_value()));
-    d.add_breakpoint(b);
-
-    let (q, l, tx, go) = (p.clone(), rows.clone(), text.clone(), run.clone());
-    let now = Cell::new(usize::MAX);
-    list.connect_row_selected(move |_, row| {
-        let Some(r) = row.and_then(|r| l.get(r.index() as usize)) else { return };
-        go.set_sensitive(r.makro.is_some());
-        let m = &q.modules[r.module];
-        let b = tx.buffer();
-        if now.replace(r.module) != r.module {
-            b.set_text(&if q.locked { t("The author of this file locked the text of the macros with a password.") } else { m.text.clone() });
-        }
-        if let (Some(x), false) = (&r.makro, q.locked) {
-            mark(&tx, line_of(&m.text, &x.name));
-        }
-    });
-    let start = {
-        let (w, d, l, list) = (Rc::downgrade(w), d.downgrade(), rows.clone(), list.downgrade());
-        Rc::new(move || {
-            let (Some(w), Some(list)) = (w.upgrade(), list.upgrade()) else { return };
-            let Some(x) = list.selected_row().and_then(|r| l.get(r.index() as usize)).and_then(|r| r.makro.clone()) else { return };
-            if let Some(d) = d.upgrade() {
-                d.close();
-            }
-            glib::spawn_future_local(async move { run_macro(&w, &x.module, &x.name, Vec::new(), None).await });
-        })
-    };
-    let s = start.clone();
-    run.connect_clicked(move |_| s());
-    // The list opens a row with one click: a macro starts with two, or with Enter.
-    list.set_activate_on_single_click(false);
-    list.connect_row_activated(move |_, _| start());
-    // The macro that holds the line, or its module.
-    let of = |a: &(String, u32)| {
-        rows.iter().rposition(|r| {
-            let m = &p.modules[r.module];
-            m.name.eq_ignore_ascii_case(&a.0) && r.makro.as_ref().is_none_or(|x| line_of(&m.text, &x.name) < a.1 as usize)
-        })
-    };
-    let first = at.as_ref().and_then(of).or_else(|| rows.iter().position(|r| r.makro.is_some())).unwrap_or(0);
-    list.select_row(list.row_at_index(first as i32).as_ref());
-    if let (Some((_, n)), false) = (at, p.locked) {
-        let tx = text.clone();
-        glib::idle_add_local_once(move || mark(&tx, (n as usize).max(1) - 1));
-    }
-    d.present(Some(&w.win));
-    list.grab_focus();
-}
-
-/// Selects a line and brings it to the eye.
-fn mark(v: &gtk::TextView, line: usize) {
-    let b = v.buffer();
-    let Some(from) = b.iter_at_line(line as i32) else { return };
-    let mut to = from;
-    to.forward_to_line_end();
-    b.select_range(&from, &to);
-    let v = v.clone();
-    glib::idle_add_local_once(move || {
-        let mut i = v.buffer().iter_at_mark(&v.buffer().get_insert());
-        v.scroll_to_iter(&mut i, 0.1, false, 0.0, 0.0);
-    });
 }
 
 // -------------------------------------------------------------------- a macro works
@@ -436,7 +308,7 @@ pub async fn run_macro(w: &Rc<DocWin>, module: &str, name: &str, args: Vec<Strin
                 l.push(("see", see.as_str(), plain));
             }
             if ui::choose(&w.win, &t("The macro stopped with an error"), &body, &l).await == "see" {
-                show(w, Some((f.module, f.line)));
+                crate::macro_list::show(w, Some((f.module, f.line)));
             }
         }
         None if !printed.is_empty() => ui::tell(&w.win, &t("The macro is done"), &printed.join("\n")).await,
