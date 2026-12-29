@@ -11,13 +11,17 @@ The release workflow takes the notes for a version from its section here.
 
 - Slides: an empty place shows the words of its template, for example
   "Topic of the lesson", in the look that your text gets. A place for a
-  picture, a table or a chart has a button that adds it.
+  picture, a table or a chart has a button that adds it, and the picture
+  fills the place.
+- Slides: the list for a new slide shows the layouts of the file as small
+  pictures. "New slide" takes the layout of the slide before it.
+- Slides: the frame of an open text box has handles, so the box can get
+  another size while you type.
 
 ### Changed
 
 - Slides: one click on words or on an empty text place puts the cursor
   there. Drag the frame of a text box to move it while you type.
-
 - The names and the order of the tools are those of Voffice on Android,
   for example "Track changes", "Pivot table", "Freeze", "Redact" and
   "Rotate right".

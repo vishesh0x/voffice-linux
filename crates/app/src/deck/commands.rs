@@ -218,10 +218,7 @@ pub fn add(v: &Rc<DeckView>) {
     a.on("alt", dialogs::alt);
     a.on("animate", dialogs::animate);
 
-    a.on("slide-add", |v| {
-        // After a title slide comes one with a title and content, and after that the same again.
-        v.edit(|e| e.add_slide(1));
-    });
+    a.on("slide-add", |v| v.edit(DeckEdit::add_next_slide));
     a.on("slide-copy", |v| v.edit(DeckEdit::duplicate_slide));
     a.on("slide-delete", |v| {
         if !v.edit(DeckEdit::delete_slide) {

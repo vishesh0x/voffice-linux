@@ -887,6 +887,10 @@ msgid "Click two times in the space at the top or the bottom of a page."
 msgstr "Haz doble clic en el espacio de arriba o de abajo de una página."
 
 #: crates/app/src/help.rs
+msgid "Click words or a dashed box, and type. Press Esc to select the whole box."
+msgstr "Haz clic en las palabras o en un recuadro discontinuo y escribe. Pulsa Esc para seleccionar todo el recuadro."
+
+#: crates/app/src/help.rs
 msgid "Click, or press the space bar, for the next step. Press Esc to end the show."
 msgstr "Haz clic o pulsa la barra espaciadora para el paso siguiente. Pulsa Esc para terminar la presentación."
 
@@ -5782,6 +5786,10 @@ msgstr "Cuándo, dónde y qué"
 msgid "Where does the colour go?"
 msgstr "¿Dónde va el color?"
 
+#: crates/app/src/help.rs
+msgid "While you type, drag the frame to move the box, or drag a small square on the frame to change its size."
+msgstr "Mientras escribes, arrastra el marco para mover el recuadro, o arrastra un cuadradito del marco para cambiar su tamaño."
+
 #: crates/app/src/ui.rs
 msgid "White"
 msgstr "Blanco"
@@ -5922,6 +5930,10 @@ msgstr "Escribir una ecuación"
 #: crates/app/src/word/equation.rs
 msgid "Write as in LaTeX: x^2, a_1, \\frac{a}{b}, \\sqrt{x}, \\alpha. Select a part and press a button to put it inside."
 msgstr "Escribe como en LaTeX: x^2, a_1, \\frac{a}{b}, \\sqrt{x}, \\alpha. Selecciona una parte y pulsa un botón para ponerla dentro."
+
+#: crates/app/src/help.rs
+msgid "Write on a slide"
+msgstr "Escribir en una diapositiva"
 
 #: crates/app/src/help.rs
 msgid "Write one letter to many people"

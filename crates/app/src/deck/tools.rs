@@ -210,18 +210,26 @@ impl Tools {
             }
         });
         let new = ui::menu_button("voffice-layout-symbolic", "New slide with a layout", &[]);
-        let pop = gtk::Popover::new();
-        let (me, p) = (v.me.clone(), pop.downgrade());
-        pop.set_child(Some(&super::dialogs::layout_cards(move |k| {
-            if let Some(p) = p.upgrade() {
-                p.popdown();
-            }
-            if let Some(v) = me.upgrade() {
-                v.edit(|e| e.add_slide(k));
-                v.canvas.grab_focus();
-            }
-        })));
-        new.set_popover(Some(&pop));
+        let me = v.me.clone();
+        // Made new each time it opens, because the layouts come from the file.
+        new.set_create_popup_func(move |b| {
+            let Some(v) = me.upgrade() else { return };
+            let pop = gtk::Popover::new();
+            let (me, p) = (v.me.clone(), pop.downgrade());
+            pop.set_child(Some(&super::dialogs::layout_cards(&v, move |k| {
+                if let Some(p) = p.upgrade() {
+                    p.popdown();
+                }
+                if let Some(v) = me.upgrade() {
+                    v.edit(|e| match &k {
+                        super::dialogs::Layout::Own(part) => e.add_slide_of(part),
+                        super::dialogs::Layout::Usual(k) => e.add_slide(*k),
+                    });
+                    v.canvas.grab_focus();
+                }
+            })));
+            b.set_popover(Some(&pop));
+        });
 
         let words = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         let look = gtk::Box::new(gtk::Orientation::Horizontal, 2);

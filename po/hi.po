@@ -887,6 +887,10 @@ msgid "Click two times in the space at the top or the bottom of a page."
 msgstr "पृष्ठ के ऊपर या नीचे की जगह पर दो बार क्लिक करें।"
 
 #: crates/app/src/help.rs
+msgid "Click words or a dashed box, and type. Press Esc to select the whole box."
+msgstr "शब्दों या बिंदीदार बॉक्स पर क्लिक करें और लिखें। पूरा बॉक्स चुनने के लिए Esc दबाएँ।"
+
+#: crates/app/src/help.rs
 msgid "Click, or press the space bar, for the next step. Press Esc to end the show."
 msgstr "अगले चरण के लिए क्लिक करें या स्पेस बार दबाएँ। शो समाप्त करने के लिए Esc दबाएँ।"
 
@@ -5782,6 +5786,10 @@ msgstr "कब, कहाँ और क्या"
 msgid "Where does the colour go?"
 msgstr "रंग कहाँ जाए?"
 
+#: crates/app/src/help.rs
+msgid "While you type, drag the frame to move the box, or drag a small square on the frame to change its size."
+msgstr "लिखते समय बॉक्स को हिलाने के लिए उसका फ़्रेम खींचें, या आकार बदलने के लिए फ़्रेम का छोटा चौकोर खींचें।"
+
 #: crates/app/src/ui.rs
 msgid "White"
 msgstr "सफ़ेद"
@@ -5922,6 +5930,10 @@ msgstr "समीकरण लिखें"
 #: crates/app/src/word/equation.rs
 msgid "Write as in LaTeX: x^2, a_1, \\frac{a}{b}, \\sqrt{x}, \\alpha. Select a part and press a button to put it inside."
 msgstr "LaTeX की तरह लिखें: x^2, a_1, \\frac{a}{b}, \\sqrt{x}, \\alpha. कोई हिस्सा चुनें और उसे अंदर रखने के लिए बटन दबाएँ।"
+
+#: crates/app/src/help.rs
+msgid "Write on a slide"
+msgstr "स्लाइड पर लिखें"
 
 #: crates/app/src/help.rs
 msgid "Write one letter to many people"

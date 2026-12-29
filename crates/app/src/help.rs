@@ -40,6 +40,7 @@ const HELP: [Group; 5] = [
     (
         "Slides",
         &[
+            ("Write on a slide", &["Click words or a dashed box, and type. Press Esc to select the whole box.", "While you type, drag the frame to move the box, or drag a small square on the frame to change its size."]),
             ("Show your slides", &["Press F5. Shift+F5 starts at the slide that you see now.", "Click, or press the space bar, for the next step. Press Esc to end the show."]),
             ("See your notes while you present", &["With two screens, your notes, the next slide and the time are on your screen. The slides are on the other one.", "With one screen, press Alt+F5. You get two windows and can share only the one with the slides."]),
         ],

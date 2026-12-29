@@ -8,7 +8,7 @@ use adw::prelude::*;
 use documents_core::edit::deck::Touch;
 use documents_core::slides::arrange::Rect;
 use documents_core::slides::fx::{effect_count, Anim, Dir, EffectClass, Transition, TransitionKind, Trigger};
-use documents_core::slides::model::SCrop;
+use documents_core::slides::model::{Deck, SCrop};
 use documents_core::slides::style::Fill;
 use documents_core::slides::{size as sizes, theme as themes};
 use gtk::glib;
@@ -346,25 +346,75 @@ pub fn chart(v: &Rc<DeckView>, id: Option<i32>) {
 
 // ---------------------------------------------------------------- the slide
 
-/// The layouts as small sketches. `f` gets the one that the person picks.
-pub fn layout_cards(f: impl Fn(u32) + Clone + 'static) -> gtk::FlowBox {
+/// A layout that a person picks.
+#[derive(Clone)]
+pub enum Layout {
+    /// One of the file, by its part.
+    Own(String),
+    /// One that Voffice brings.
+    Usual(u32),
+}
+
+/// An empty slide of each layout of the file, with its name and part. Files with only empty paper have none to offer.
+fn own_layouts(v: &DeckView) -> (Vec<(String, String)>, Deck) {
+    let mut e = v.ed.borrow_mut();
+    let own = e.own_layouts();
+    if !own.iter().any(|l| l.boxes.iter().any(|b| matches!(b.0.as_str(), "title" | "ctrTitle"))) {
+        return Default::default();
+    }
+    let n = e.deck().slides.len();
+    // The slides are made in a copy of the file, which then keeps only them.
+    let mut copy = e.file().copy();
+    let made: Vec<(String, String)> = {
+        let ed = copy.editor();
+        ed.set_exact(true);
+        let mut at = n as i32 - 1;
+        let made = own.into_iter().filter(|l| ed.add_slide_of(at, &l.part) && { at += 1; true }).map(|l| (l.name, l.part)).collect();
+        (0..n).for_each(|_| ed.delete(0));
+        made
+    };
+    (made, copy.deck())
+}
+
+/// The layouts as small pictures: those of the file, or the usual ones as sketches. `f` gets the one that the person picks.
+pub fn layout_cards(v: &DeckView, f: impl Fn(Layout) + Clone + 'static) -> gtk::Widget {
     let flow = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).max_children_per_line(3).min_children_per_line(2).row_spacing(8).column_spacing(8).margin_start(10).margin_end(10).margin_top(10).margin_bottom(10).homogeneous(true).build();
-    for (name, id) in super::tools::LAYOUTS {
-        let area = gtk::DrawingArea::builder().content_width(112).content_height(63).halign(gtk::Align::Center).accessible_role(gtk::AccessibleRole::Presentation).build();
-        area.set_draw_func(move |_, cr, w, h| sketch(cr, id, f64::from(w), f64::from(h)));
+    let card = |name: &str, area: gtk::DrawingArea, pick: Layout| {
         let col = gtk::Box::new(gtk::Orientation::Vertical, 4);
         col.append(&area);
-        let l = gtk::Label::builder().label(&*t(name)).wrap(true).justify(gtk::Justification::Center).max_width_chars(14).build();
+        let l = gtk::Label::builder().label(name).wrap(true).justify(gtk::Justification::Center).max_width_chars(14).build();
         l.add_css_class("caption");
         col.append(&l);
         let b = gtk::Button::builder().child(&col).focus_on_click(false).build();
         b.add_css_class("flat");
-        ui::name(&b, name);
+        b.update_property(&[gtk::accessible::Property::Label(name)]);
         let f = f.clone();
-        b.connect_clicked(move |_| f(id));
+        b.connect_clicked(move |_| f(pick.clone()));
         flow.append(&gtk::FlowBoxChild::builder().child(&b).focusable(false).build());
+    };
+    let area = |w: i32, h: i32| gtk::DrawingArea::builder().content_width(w).content_height(h).halign(gtk::Align::Center).accessible_role(gtk::AccessibleRole::Presentation).build();
+    let (own, deck) = own_layouts(v);
+    if own.is_empty() {
+        for (name, id) in super::tools::LAYOUTS {
+            let a = area(112, 63);
+            a.set_draw_func(move |_, cr, w, h| sketch(cr, id, f64::from(w), f64::from(h)));
+            card(&t(name), a, Layout::Usual(id));
+        }
+        return flow.upcast();
     }
-    flow
+    let deck = Rc::new(deck);
+    let high = (136.0 * deck.h_pt / deck.w_pt.max(1.0)).round().clamp(40.0, 240.0) as i32;
+    for (i, (name, part)) in own.into_iter().enumerate() {
+        let (a, deck) = (area(136, high), deck.clone());
+        a.set_draw_func(move |_, cr, w, h| {
+            if let Some(s) = deck.slides.get(i) {
+                super::places::small(cr, &deck, s, f64::from(w), f64::from(h));
+            }
+        });
+        card(&name, a, Layout::Own(part));
+    }
+    let win = gtk::ScrolledWindow::builder().child(&flow).hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).propagate_natural_width(true).max_content_height(460).build();
+    win.upcast()
 }
 
 /// A slide with bars for the title, lines for the text and hills for a picture.
@@ -414,14 +464,20 @@ fn sketch(cr: &gtk::cairo::Context, layout: u32, w: f64, h: f64) {
 }
 
 pub fn layout(v: &Rc<DeckView>) {
-    let d = adw::Dialog::builder().title(&*t("Layout of this slide")).content_width(440).build();
+    let d = adw::Dialog::builder().title(&*t("Layout of this slide")).content_width(500).build();
     let (me, d2) = (v.me.clone(), d.clone());
-    let flow = layout_cards(move |k| {
+    let flow = layout_cards(v, move |k| {
         d2.close();
         let Some(v) = me.upgrade() else { return };
         if !v.edit(|e| {
             e.select(None, false);
-            e.step(0, Touch::Slide, |e, i| e.change_layout(i as i32, k as i32))
+            match &k {
+                Layout::Own(part) => {
+                    e.set_layout_of(part);
+                    true
+                }
+                Layout::Usual(k) => e.step(0, Touch::Slide, |e, i| e.change_layout(i as i32, *k as i32)),
+            }
         }) {
             v.host.say("This slide cannot change its layout.");
         }

@@ -2,7 +2,7 @@
 
 use crate::brand;
 use crate::i18n::t;
-use documents_core::slides::model::{SLine, SShape};
+use documents_core::slides::model::{Deck, SLine, SShape, SlideM};
 use gtk::cairo::Context;
 use std::f64::consts::PI;
 use voffice_draw::ink::Ink;
@@ -153,6 +153,20 @@ pub fn hint(cr: &Context, sh: &SShape, w: f64, h: f64, k: f64) {
     }
     cr.translate(0.0, top);
     slide_text::text(cr, &n, w, high, k, false);
+}
+
+/// A small picture of a slide with what its empty places ask for.
+pub fn small(cr: &Context, deck: &Deck, s: &SlideM, w: f64, h: f64) {
+    voffice_draw::slide::slide(cr, deck, s, w, h);
+    let k = w / f64::from(deck.w_pt.max(1.0));
+    for sh in s.shapes.iter().filter(|s| waits(s)) {
+        cr.saved(|cr| {
+            let (sw, sh_) = (f64::from(sh.w) * w, f64::from(sh.h) * h);
+            cr.translate(f64::from(sh.x) * w, f64::from(sh.y) * h);
+            hint(cr, sh, sw, sh_, k);
+        });
+    }
+    cr.frame_rect(0.5, 0.5, w - 1.0, h - 1.0, 1.0, 0xFFB9_B2A6);
 }
 
 #[cfg(test)]
