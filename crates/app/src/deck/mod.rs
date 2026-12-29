@@ -446,8 +446,16 @@ impl DeckView {
                 cr.saved(|cr| {
                     turn(cr, sh, p);
                     let (x, y) = (p.0 + f64::from(sh.x) * p.2, p.1 + f64::from(sh.y) * p.3);
-                    cr.frame_rect(x - 1.0, y - 1.0, f64::from(sh.w) * p.2 + 2.0, f64::from(sh.h) * p.3 + 2.0, 1.0, red);
-                    if a == b && focus {
+                    // The frame and its small handles follow the pointer while the box gets another size.
+                    let r = v.boxes.first().map_or(Rect::new(sh.x, sh.y, sh.w, sh.h), |b| b.2);
+                    let (fx, fy, fw, fh) = (p.0 + f64::from(r.x) * p.2 - 1.0, p.1 + f64::from(r.y) * p.3 - 1.0, f64::from(r.w) * p.2 + 2.0, f64::from(r.h) * p.3 + 2.0);
+                    cr.frame_rect(fx, fy, fw, fh, 1.0, red);
+                    for (sx, sy) in SIDES.into_iter().filter(|s| has_handle(*s, fw, fh)) {
+                        let (hx, hy) = (fx + fw * f64::from(sx + 1) / 2.0, fy + fh * f64::from(sy + 1) / 2.0);
+                        cr.fill_rect(hx - 3.5, hy - 3.5, 7.0, 7.0, red);
+                        cr.fill_rect(hx - 2.5, hy - 2.5, 5.0, 5.0, 0xFFFF_FFFF);
+                    }
+                    if a == b && focus && v.boxes.is_empty() {
                         let l = slide_text::text_lines(sh, f64::from(sh.w) * p.2 / k, f64::from(sh.h) * p.3 / k);
                         turn_text(cr, sh, p, k);
                         if let (Some(line), Some(ln)) = (l.get(b.0), sh.lines.get(b.0)) {
@@ -592,7 +600,7 @@ impl DeckView {
             let (x, y, w, h) = (p.0 + f64::from(b.x) * p.2, p.1 + f64::from(b.y) * p.3, f64::from(b.w) * p.2, f64::from(b.h) * p.3);
             cr.frame_rect(x, y, w, h, 1.5, red);
             for (sx, sy) in SIDES {
-                if (sx == 0 && w < 40.0) || (sy == 0 && h < 40.0) {
+                if !has_handle((sx, sy), w, h) {
                     continue;
                 }
                 dot(x + w * f64::from(sx + 1) / 2.0, y + h * f64::from(sy + 1) / 2.0, false);
@@ -622,12 +630,12 @@ impl DeckView {
 
     /// The handle under a point of the widget.
     fn handle_at(&self, x: f64, y: f64) -> Option<Handle> {
-        if self.ed.borrow().text.is_some() {
-            return None;
-        }
+        // While text is open the handles are smaller, so that they leave the first letters alone.
+        let text = self.ed.borrow().text.is_some();
+        let far = if text { 5.0 } else { 9.0 };
         let f = self.frame_now()?;
         let p = self.place();
-        let near = |a: f64, b: f64| (x - a).abs() < 9.0 && (y - b).abs() < 9.0;
+        let near = |a: f64, b: f64| (x - a).abs() < far && (y - b).abs() < far;
         if let Some((a, b)) = f.line {
             let at = |q: Point| (p.0 + f64::from(q.x) * p.2, p.1 + f64::from(q.y) * p.3);
             let (a, b) = (at(a), at(b));
@@ -639,11 +647,11 @@ impl DeckView {
         let a = -f64::from(f.turn).to_radians();
         let (cx, cy) = (bx + w / 2.0, by + h / 2.0);
         let (qx, qy) = (cx + (x - cx) * a.cos() - (y - cy) * a.sin(), cy + (x - cx) * a.sin() + (y - cy) * a.cos());
-        let near = |a: f64, b: f64| (qx - a).abs() < 9.0 && (qy - b).abs() < 9.0;
-        if !f.many && near(cx, by - 24.0) {
+        let near = |a: f64, b: f64| (qx - a).abs() < far && (qy - b).abs() < far;
+        if !f.many && !text && near(cx, by - 24.0) {
             return Some(Handle::Turn);
         }
-        SIDES.into_iter().rev().filter(|(sx, sy)| !((*sx == 0 && w < 40.0) || (*sy == 0 && h < 40.0))).find(|(sx, sy)| near(bx + w * f64::from(sx + 1) / 2.0, by + h * f64::from(sy + 1) / 2.0)).map(Handle::Side)
+        SIDES.into_iter().rev().filter(|s| has_handle(*s, w, h)).find(|(sx, sy)| near(bx + w * f64::from(sx + 1) / 2.0, by + h * f64::from(sy + 1) / 2.0)).map(Handle::Side)
     }
 
     /// The place in the text of a shape under a point of the widget, and whether the point is in the shape's box.
@@ -672,7 +680,8 @@ impl DeckView {
         }
         // In the text that is open. Its frame moves the box, as in other programs for slides.
         let open = self.ed.borrow().text;
-        if let Some(t) = open {
+        let handle = self.handle_at(x, y);
+        if let Some(t) = open.filter(|_| handle.is_none()) {
             if self.on_frame(t.shape, x, y) {
                 let o = self.ed.borrow_mut().object(t.id);
                 self.edit(|e| e.select(Some(t.id), false));
@@ -686,7 +695,7 @@ impl DeckView {
                 return;
             }
         }
-        if let Some(h) = self.handle_at(x, y) {
+        if let Some(h) = handle {
             let Some(f) = self.frame_now() else { return };
             let (boxes, id, keep) = {
                 let mut e = self.ed.borrow_mut();
@@ -1349,12 +1358,13 @@ impl DeckView {
                 return;
             }
             let open = v.ed.borrow().text;
-            let name = if open.is_some_and(|t| v.on_frame(t.shape, x, y)) {
+            let handle = v.handle_at(x, y);
+            let name = if handle.is_none() && open.is_some_and(|t| v.on_frame(t.shape, x, y)) {
                 "move"
-            } else if open.and_then(|t| v.text_at(t.shape, x, y)).is_some_and(|t| t.1) {
+            } else if handle.is_none() && open.and_then(|t| v.text_at(t.shape, x, y)).is_some_and(|t| t.1) {
                 "text"
             } else {
-                match v.handle_at(x, y) {
+                match handle {
                     Some(Handle::Side(s)) => {
                         let t = v.frame_now().map_or(0.0, |f| f.turn);
                         side_cursor(s, t)
@@ -1505,6 +1515,11 @@ enum Handle {
     Side((i32, i32)),
     Turn,
     End(bool),
+}
+
+/// A small box has handles only at its corners.
+fn has_handle(side: (i32, i32), w: f64, h: f64) -> bool {
+    !((side.0 == 0 && w < 40.0) || (side.1 == 0 && h < 40.0))
 }
 
 const SIDES: [(i32, i32); 8] = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
