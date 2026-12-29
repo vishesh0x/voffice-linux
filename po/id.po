@@ -858,13 +858,29 @@ msgstr "Klik sebuah bidang lalu ketik."
 msgid "Click an equation two times to change it."
 msgstr "Klik dua kali sebuah persamaan untuk mengubahnya."
 
-#: crates/app/src/deck/mod.rs
-msgid "Click here and type"
-msgstr "Klik di sini lalu ketik"
-
 #: crates/app/src/pdf/dialogs.rs
 msgid "Click on the page where the signature goes."
 msgstr "Klik di halaman tempat tanda tangan ditaruh."
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a chart"
+msgstr "Klik untuk menambah bagan"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a picture"
+msgstr "Klik untuk menambah gambar"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a table"
+msgstr "Klik untuk menambah tabel"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add text"
+msgstr "Klik untuk menambah teks"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add title"
+msgstr "Klik untuk menambah judul"
 
 #: crates/app/src/help.rs
 msgid "Click two times in the space at the top or the bottom of a page."

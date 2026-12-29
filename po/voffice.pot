@@ -858,12 +858,28 @@ msgstr ""
 msgid "Click an equation two times to change it."
 msgstr ""
 
-#: crates/app/src/deck/mod.rs
-msgid "Click here and type"
-msgstr ""
-
 #: crates/app/src/pdf/dialogs.rs
 msgid "Click on the page where the signature goes."
+msgstr ""
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a chart"
+msgstr ""
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a picture"
+msgstr ""
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a table"
+msgstr ""
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add text"
+msgstr ""
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add title"
 msgstr ""
 
 #: crates/app/src/help.rs

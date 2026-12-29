@@ -7,7 +7,16 @@ The release workflow takes the notes for a version from its section here.
 
 ## [Unreleased]
 
+### Added
+
+- Slides: an empty place shows the words of its template, for example
+  "Topic of the lesson", in the look that your text gets. A place for a
+  picture, a table or a chart has a button that adds it.
+
 ### Changed
+
+- Slides: one click on words or on an empty text place puts the cursor
+  there. Drag the frame of a text box to move it while you type.
 
 - The names and the order of the tools are those of Voffice on Android,
   for example "Track changes", "Pivot table", "Freeze", "Redact" and
@@ -15,6 +24,8 @@ The release workflow takes the notes for a version from its section here.
 
 ### Fixed
 
+- Slides: in a file made from a template, a click on an empty text place
+  did nothing, and no text could go into it.
 - PDF: after "Redact" the words that no black box touches can still be
   selected and searched. The page was only a picture before.
 - A new letter, meeting notes, a report and a proposal have the date of

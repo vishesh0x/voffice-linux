@@ -858,13 +858,29 @@ msgstr "Haz clic en un campo y escribe."
 msgid "Click an equation two times to change it."
 msgstr "Haz doble clic en una ecuación para cambiarla."
 
-#: crates/app/src/deck/mod.rs
-msgid "Click here and type"
-msgstr "Haz clic aquí y escribe"
-
 #: crates/app/src/pdf/dialogs.rs
 msgid "Click on the page where the signature goes."
 msgstr "Haz clic en el lugar de la página donde va la firma."
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a chart"
+msgstr "Haz clic para añadir un gráfico"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a picture"
+msgstr "Haz clic para añadir una imagen"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add a table"
+msgstr "Haz clic para añadir una tabla"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add text"
+msgstr "Haz clic para añadir texto"
+
+#: crates/app/src/deck/places.rs
+msgid "Click to add title"
+msgstr "Haz clic para añadir un título"
 
 #: crates/app/src/help.rs
 msgid "Click two times in the space at the top or the bottom of a page."

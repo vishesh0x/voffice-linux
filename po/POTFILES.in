@@ -4,6 +4,7 @@ crates/app/src/canvas.rs
 crates/app/src/deck/commands.rs
 crates/app/src/deck/dialogs.rs
 crates/app/src/deck/mod.rs
+crates/app/src/deck/places.rs
 crates/app/src/deck/presenter.rs
 crates/app/src/deck/show.rs
 crates/app/src/deck/thumbs.rs
