@@ -16,6 +16,7 @@ fn save(out: &Path, name: &str, w: f64, h: f64, k: f64, f: impl FnOnce(&cairo::C
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    voffice_draw::meta::init();
     let out = Path::new(&a[2]);
     let k: f64 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1.0);
     std::fs::create_dir_all(out).unwrap();

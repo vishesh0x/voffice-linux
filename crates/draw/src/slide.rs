@@ -182,7 +182,7 @@ fn outline(cr: &Context, sh: &SShape, w: f64, h: f64, k: f64, fill: bool, line: 
         }
         if let (Some(pen), true) = (&pen, p.stroke) {
             set_pen(cr, pen);
-            trace(cr, p);
+            if o.open { trace(cr, &geom::cut_for_heads(p, pen.head, pen.tail, pen.width as f32)) } else { trace(cr, p) }
             let _ = cr.stroke();
         }
     }
@@ -268,8 +268,10 @@ pub fn shape(cr: &Context, deck: &Deck, s: &SlideM, sh: &SShape, w: f64, h: f64)
                 flips(cr);
                 let o = geom::outline(&sh.geom, bw as f32, bh as f32, &sh.adj);
                 if sh.geom != "rect" && !o.open {
-                    for p in o.paths.iter().filter(|p| p.fill).take(1) {
-                        trace(cr, p);
+                    // The picture lies in all parts of the shape.
+                    let whole = SubPath { cmds: o.paths.iter().filter(|p| p.fill).flat_map(|p| p.cmds.iter().copied()).collect(), fill: true, stroke: false, shade: 0 };
+                    if !whole.cmds.is_empty() {
+                        trace(cr, &whole);
                         cr.clip();
                     }
                 }

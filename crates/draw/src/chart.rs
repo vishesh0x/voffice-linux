@@ -91,8 +91,8 @@ impl Scale {
             return Scale { lo: low, hi: top, marks: (0..=((top - low) as usize).min(60)).map(|i| b.powf(low + i as f64)).collect(), log: Some(b), turned: a.reversed };
         }
         // Values that are all far from 0 have an axis that starts near them, as in Office.
-        let lo = if lo > 0.0 && (hi - lo) / hi.max(f64::MIN_POSITIVE) < 1.0 / 6.0 { lo - (hi - lo) / 2.0 } else { lo.min(0.0) };
-        let hi = if hi < 0.0 && (hi - lo) / lo.abs().max(f64::MIN_POSITIVE) < 1.0 / 6.0 { hi - (lo - hi) / 2.0 } else { hi.max(0.0) };
+        let lo = if lo > 0.0 && hi > lo && (hi - lo) / hi.max(f64::MIN_POSITIVE) < 1.0 / 6.0 { lo - (hi - lo) / 2.0 } else { lo.min(0.0) };
+        let hi = if hi < 0.0 && hi > lo && (hi - lo) / lo.abs().max(f64::MIN_POSITIVE) < 1.0 / 6.0 { hi - (lo - hi) / 2.0 } else { hi.max(0.0) };
         let (lo, hi) = (a.min.unwrap_or(lo), a.max.unwrap_or(hi));
         let hi = if hi <= lo { lo + 1.0 } else { hi };
         // A little room over the highest value.
@@ -452,9 +452,10 @@ impl Painter<'_> {
                 continue;
             }
             let (r0, r1) = if g.kind == Kind::Doughnut { (hole + ring * k as f64, hole + ring * (k + 1) as f64) } else { (0.0, r) };
-            let mut from = f64::from(g.angle).to_radians() - FRAC_PI_2;
+            let mut start = f64::from(g.angle).to_radians() - FRAC_PI_2;
             for (i, v) in vals.iter().enumerate().filter(|(_, v)| v.is_finite()) {
-                let to = from + v.abs() / sum * TAU;
+                let next = start + v.abs() / sum * if g.ccw { -TAU } else { TAU };
+                let (from, to) = (start.min(next), start.max(next));
                 let mid = (from + to) / 2.0;
                 let push = r * f64::from(s.explode) / 100.0;
                 let (x, y) = (cx + push * mid.cos(), cy + push * mid.sin());
@@ -487,7 +488,7 @@ impl Painter<'_> {
                     let d = if outer { r1 + h * 0.5 + w * 0.5 * mid.cos().abs() } else if l.at == "inEnd" { r1 - h * 0.8 - w * 0.3 * mid.cos().abs() } else { (r0 + r1) / 2.0 * if r0 > 0.0 { 1.0 } else { 1.2 } };
                     self.turned(&lay, x + d * mid.cos(), y + d * mid.sin(), 0.0, self.ink(&l.letters));
                 }
-                from = to;
+                start = next;
             }
         }
     }
