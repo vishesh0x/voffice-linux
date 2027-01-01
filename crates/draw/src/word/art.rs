@@ -251,6 +251,8 @@ impl FloatLay {
 pub fn spot_in(x: &Spot, y: &Spot, (w, h): (f64, f64), a: &Area) -> (f64, f64) {
     let at = |s: &Spot, size: f64, r: (f64, f64)| match s.align {
         1 => r.0,
+        // A cell has no end: what counts from it stands at the start.
+        2 | 3 if r.1 == f64::MAX => r.0,
         2 => (r.0 + r.1 - size) / 2.0,
         3 => r.1 - size,
         _ => r.0 + f64::from(s.by),

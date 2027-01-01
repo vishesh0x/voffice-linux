@@ -620,6 +620,8 @@ impl Layouter {
                         f.add_notes(row_notes.into_iter());
                         // A row taller than a page goes on over pages, cut between lines.
                         let (mut from, mut fresh) = (0.0, f.at_top());
+                        // A damaged file can ask for a row of any height: empty space goes on over some pages and not for ever.
+                        let h = h.min(text_end(&lay, row) + under + f.frame().max(1.0) * 20.0);
                         loop {
                             let lead = if from > 0.0 { over } else { 0.0 };
                             let (x, y, room) = (f.left(), f.y, f.room());

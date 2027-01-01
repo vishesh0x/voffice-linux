@@ -235,6 +235,34 @@ fn tables_in_tables_far_down_show_their_text() {
 }
 
 #[test]
+fn an_object_in_a_cell_stands_at_the_top_when_it_counts_from_the_end_or_the_middle() {
+    // A cell is as high as its text needs: it has no end that an object could count from.
+    for align in [2, 3] {
+        for from in 0..4 {
+            let spot = Spot { from, align, ..Default::default() };
+            let p = geo(text("In the cell"), |g| g.floats = vec![thing(60.0, 40.0, Spot::default(), spot, Wrap::Square)]);
+            let mut t = Table { rows: vec![vec!["In the cell".into()]], ..Default::default() };
+            t.rich = vec![((0, 0), vec![p])];
+            let q = Para { table: Some(t), ..Default::default() };
+            let l = lay(&doc(vec![q, text("After")]));
+            let y = lines(&l, 1)[0];
+            assert!(l.pages.len() == 1 && y.1 < 200.0, "{align} {from}: {y:?}");
+        }
+    }
+}
+
+#[test]
+fn a_row_of_any_height_ends() {
+    let mut p = geo(text("In the cell"), |g| g.floats = vec![thing(60.0, 1e30, Spot::default(), Spot::default(), Wrap::None)]);
+    p.before = Some(1e9);
+    let mut t = Table { rows: vec![vec!["In the cell".into()]], ..Default::default() };
+    t.rich = vec![((0, 0), vec![p])];
+    let q = Para { table: Some(t), ..Default::default() };
+    let l = lay(&doc(vec![q, text("After")]));
+    assert!(l.pages.len() < 60, "{}", l.pages.len());
+}
+
+#[test]
 fn a_section_that_goes_on_stays_on_the_page_and_its_columns_are_even() {
     let end = |t: &str, cols: i32, on: bool| {
         let mut p = text(t);
