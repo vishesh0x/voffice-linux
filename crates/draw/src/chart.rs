@@ -1098,6 +1098,9 @@ mod tests {
     fn an_axis_starts_at_0_unless_the_file_or_the_values_say_another_start() {
         let s = Scale::new(&Axis::default(), 2.0, 9.0, 5);
         assert_eq!((s.lo, s.hi), (0.0, 10.0));
+        // One value alone: its bar needs the 0.
+        assert_eq!(Scale::new(&Axis::default(), 3.2, 3.2, 5).lo, 0.0);
+        assert_eq!(Scale::new(&Axis::default(), -3.2, -3.2, 5).hi, 0.0);
         let s = Scale::new(&Axis::default(), 100.0, 104.0, 5);
         assert!(s.lo > 90.0 && s.hi >= 104.0, "{s:?}");
         let s = Scale::new(&Axis { min: Some(1.0), max: Some(3.0), step: Some(1.0), ..Axis::default() }, 0.0, 9.0, 5);
